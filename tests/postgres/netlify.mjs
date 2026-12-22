@@ -14,7 +14,8 @@ assert(!env.LIZZO_DATABASE_URL && !env.PGHOSTADDR && !env.PGSERVICE);
 const psql = (...options) => execFileSync("psql", [
   "-XAtq", "-v", "ON_ERROR_STOP=1", ...options,
 ], { encoding: "utf8" });
-psql("-f", "supabase/servidor/01_instalar.sql");
+const install = () => psql("-f", "supabase/servidor/01_instalar.sql").trim();
+assert.equal(install(), "12|12|12");
 const secret = psql("-f", "supabase/servidor/02_senha.sql").trim();
 assert(/^[0-9a-f]{64}$/.test(secret));
 env.LIZZO_DATABASE_URL = "postgresql://lizzo_server:" + secret + "@127.0.0.1:" + env.PGPORT + "/postgres";
@@ -23,6 +24,9 @@ env.LIZZO_TEST_PASSWORD = randomUUID() + randomUUID();
 execFileSync("psql", ["-Xq", "-v", "ON_ERROR_STOP=1"], {
   input: adminSql(env.LIZZO_TEST_OWNER + "@example.test", env.LIZZO_TEST_PASSWORD),
 });
+// Reabrir o instalador após o cadastro deve preservar o titular e a senha.
+assert.equal(install(), "12|12|12");
+assert.equal(psql("-c", "select count(*) from lizzo_app.stage_admin").trim(), "1");
 execFileSync(process.execPath, ["scripts/check-supabase.mjs"], { stdio: "inherit" });
 const socket = createServer().listen(0, "127.0.0.1");
 await once(socket, "listening");

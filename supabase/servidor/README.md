@@ -22,7 +22,7 @@ O objetivo é ter uma **homologação compartilhada** que funcione com os comput
 ## 2. Prepare o banco de homologação
 
 1. Crie um projeto de testes no [painel do Supabase](https://supabase.com/dashboard). Use um projeto separado de qualquer banco de clientes. Abra **SQL Editor → New query** com a conta responsável pelo projeto.
-2. Copie o conteúdo inteiro de [01_instalar.sql](01_instalar.sql) e execute uma vez. O script cria o esquema privado e o papel `lizzo_server` com privilégios limitados. Se já existirem, ele para para proteger os dados. Confira o esquema `lizzo_app` no Table Editor. Mantenha-o fora dos esquemas expostos pela Data API.
+2. Copie o conteúdo inteiro de [01_instalar.sql](01_instalar.sql) para **uma consulta nova** e execute. Confira no resultado se `tabelas`, `com_rls` e `politicas` mostram **12 | 12 | 12**. A instalação cria o esquema privado e o papel de servidor. Se já existirem, o script apenas confere a estrutura. Mantenha o esquema `lizzo_app` fora da Data API.
 3. Em nova consulta, execute [02_senha.sql](02_senha.sql) uma vez. Guarde o valor da coluna `senha_lizzo_server` no gerenciador de senhas. Executar novamente troca a senha. Nesse caso, atualize as configurações e faça novo deploy.
 4. Em **Connect**, abra **Transaction pooler** e escolha a URI do pooler compartilhado na porta `6543`. Mantenha referência, host e banco indicados pelo painel. Troque `postgres.` no nome de usuário por `lizzo_server.` e use a senha que acabou de gerar. O formato com valores fictícios é este.
 
@@ -31,6 +31,10 @@ postgresql://lizzo_server.REFERENCIA:SENHA@HOST_DO_POOLER:6543/postgres
 ```
 
 Use essa URI sem parâmetros no fim. A aplicação valida o certificado TLS das conexões remotas. Não use a chave de API do Supabase, a senha do usuário administrador do banco ou a senha de uma conta do Lizzo. A URI é um segredo de servidor. Não compartilhe no chat, em capturas de tela ou no Git.
+
+### Se a consulta anterior retornou 42P01 em accounts
+
+Uma consulta que procura apenas `accounts` fora do esquema correto pode falhar mesmo com a tabela `lizzo_app.accounts` já criada. Descarte o texto antigo do editor e abra uma nova consulta com o primeiro arquivo atualizado. Ele identifica todas as tabelas pelo nome completo e ativa a RLS explicitamente. Se retornar **12 | 12 | 12**, prossiga para o segundo arquivo apenas se ainda não gerou a senha. Se indicar instalação incompleta, pare e verifique a mensagem. Não apague as tabelas.
 
 ## 3. Crie o titular e confira a conexão
 
