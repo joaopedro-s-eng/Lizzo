@@ -1,4 +1,6 @@
-# Lizzo no Supabase
+# Modelo relacional alternativo com Supabase Auth
+
+> **Para conectar o aplicativo atual à Netlify, siga o [guia do servidor](servidor/README.md).** As 26 tabelas abaixo são um modelo alternativo de estudo e não são necessárias para a instalação online.
 
 Este roteiro cria o **modelo PostgreSQL de homologação**. É possível estudar e testar o código do Lizzo sem configurar o Supabase. A aplicação atual usa Cloudflare D1, R2 e login próprio. Aplicar o SQL não transfere os dados nem troca o banco usado pelo servidor.
 

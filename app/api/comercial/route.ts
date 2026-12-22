@@ -1,11 +1,10 @@
-import { env } from "cloudflare:workers";
+import { database as db, clientAddress } from "@/lib/runtime";
 import { z } from "zod";
 import { requireLogin, throttle, emailField } from "@/lib/auth";
 import { requireThat, BusinessError } from "@/lib/operations";
 import { uid, standard, title } from "@/lib/business";
 import { simpleModules, leadStates, priceCents } from "@/lib/plans";
 
-const db = () => env.DB!;
 const reply = (data: unknown, status = 200) =>
   Response.json(data, {
     status,
@@ -71,13 +70,13 @@ export async function POST(r: Request) {
     const data = (await r.json()) as Record<string, unknown>;
     if (data.action === "lead") {
       await throttle(
-        "form:" + (r.headers.get("cf-connecting-ip") || "local"),
+        "form:" + clientAddress(r),
         15,
       );
       const lead = leadInput.parse(data);
       await db()
         .prepare(
-          "INSERT OR IGNORE INTO leads(id,name,email,business,sector,phone,details,state,created) VALUES(?,?,?,?,?,?,?,'Nova',?)",
+          "INSERT INTO leads(id,name,email,business,sector,phone,details,state,created) VALUES(?,?,?,?,?,?,?,'Nova',?) ON CONFLICT(id) DO NOTHING",
         )
         .bind(
           lead.id,
@@ -136,7 +135,7 @@ export async function POST(r: Request) {
       batch.push(
         db()
           .prepare(
-            "INSERT INTO access(id,user,company,label,email,allowed,expires) VALUES(?,?,?,?,?,?,?)",
+            `INSERT INTO access(id,"user",company,label,email,allowed,expires) VALUES(?,?,?,?,?,?,?)`,
           )
           .bind(
             uid(),

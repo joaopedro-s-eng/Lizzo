@@ -1,17 +1,19 @@
-// Only addresses the loopback Worker. All organizations and identities are test fixtures.
+// Only addresses the loopback test server. All organizations and identities are test fixtures.
 import assert from "node:assert/strict";
 import { randomUUID as uid } from "node:crypto";
 import { readFileSync } from "node:fs";
 const port = Number(process.env.NEXO_TEST_PORT || "4177");
 assert.ok(Number.isInteger(port) && port > 0 && port <= 65535);
 const api = "http://127.0.0.1:" + port + "/api";
-const owner = uid(),
+const preset = process.env.LIZZO_TEST_OWNER;
+const owner = preset || uid(),
   staff = uid(),
   stranger = uid();
 const cookies = new Map();
 const headers = (user) =>
   cookies.has(user) ? { cookie: cookies.get(user) } : {};
-const pass = uid() + uid();
+const pass = preset ? process.env.LIZZO_TEST_PASSWORD : uid() + uid();
+assert(pass);
 async function auth(user, action, status = 200, overrides = {}, base = api) {
   const reply = await fetch(base + "/auth", {
     method: "POST",
@@ -37,6 +39,7 @@ async function auth(user, action, status = 200, overrides = {}, base = api) {
   if (reply.ok) {
     const cookie = reply.headers.get("set-cookie");
     assert(cookie?.includes("HttpOnly") && cookie.includes("SameSite=Lax"));
+    if (preset) assert(cookie.includes("; Secure") && cookie.startsWith("__Host-"));
     if (action === "logout") cookies.delete(user);
     else cookies.set(user, cookie.split(";")[0]);
   }
@@ -80,9 +83,14 @@ assert.equal(
   ).status,
   401,
 );
-assert.equal((await fetch(api + "/auth").then((r) => r.json())).setup, true);
-await auth(owner, "setup", 400, { password: "curta" });
-await auth(owner, "setup");
+if (preset) {
+  assert.equal((await fetch(api + "/auth").then((r) => r.json())).setup, false);
+  await auth(owner, "login");
+} else {
+  assert.equal((await fetch(api + "/auth").then((r) => r.json())).setup, true);
+  await auth(owner, "setup", 400, { password: "curta" });
+  await auth(owner, "setup");
+}
 assert.equal((await fetch(api + "/auth").then((r) => r.json())).setup, false);
 await auth(stranger, "setup", 403);
 await auth(stranger, "register", 403);

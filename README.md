@@ -1,12 +1,22 @@
 # Lizzo | Homologação
 
-Esta é a instalação local anterior, com seus próprios dados de testes. Para editar a versão ligada à branch `main` do GitHub, abra [Lizzo no VS Code](../Lizzo.code-workspace) e siga o [README compartilhado](../Lizzo/README.md). Consulte também o [guia do Supabase](supabase/README.md). Os dados locais desta instalação são independentes da nova cópia.
+Lizzo é um sistema de gestão modular e multiempresa. Cada negócio tem seus próprios usuários, módulos e dados de vendas, estoque, financeiro, agenda e logística.
+
+**Para testar em dupla pela internet**, siga o [guia de homologação com Netlify, GitHub e Supabase](supabase/servidor/README.md). A versão online usa Next.js, PostgreSQL e login próprio. A versão local abaixo usa Cloudflare D1 e R2. As duas instalações mantêm dados independentes.
+
+Para clonar pelo GitHub com SSH e abrir o projeto no VS Code, execute os comandos abaixo.
+
+```bash
+git clone git@github.com:joaopedro-s-eng/Sistema-gerenciamento-financeiro.git
+cd Sistema-gerenciamento-financeiro
+code Lizzo.code-workspace
+```
 
 A página inicial apresenta o plano Essencial por **R$ 140 por mês** e um orçamento personalizado. A versão é de teste. Não gera cobrança, renovação, nota fiscal ou envio automático de e-mail. Use apenas dados fictícios e uma senha exclusiva para a homologação.
 
-## Abrir sem depender do ChatGPT
+## Rodar localmente sem serviços externos
 
-1. Extraia o ZIP. Use Node.js 24 e npm. Abra um terminal na pasta onde está `package.json`.
+1. Abra a pasta clonada ou extraia o ZIP. Use Node.js 24 e npm. Abra um terminal na pasta onde está `package.json`.
 2. Execute `npm run homologar`. Na primeira execução o comando instala as dependências, compila e prepara um banco local novo. Aguarde a mensagem de servidor pronto.
 3. Acesse [a página inicial local](http://127.0.0.1:5194/). Os dados locais e os da prévia privada são separados.
 4. Abra [o cadastro inicial do administrador](http://127.0.0.1:5194/administracao) em uma janela sem sessão. Use um e-mail de teste e uma senha com 12 a 128 caracteres. Só há um titular nesta versão. Esse cadastro fecha automaticamente após o primeiro uso. Não existe senha padrão ou recuperação por e-mail.

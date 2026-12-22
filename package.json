@@ -15,7 +15,12 @@
     "db:init:local": "node scripts/init-hml.mjs",
     "homologar": "node scripts/hml-local.mjs",
     "test:hml": "node scripts/check-hml.mjs",
-    "test:operations": "node tests/operations.mjs"
+    "test:operations": "node tests/operations.mjs",
+    "build:netlify": "next build --webpack",
+    "start:netlify": "node --env-file-if-exists=.env.lizzo.local node_modules/next/dist/bin/next start -H 127.0.0.1",
+    "supabase:check": "node --env-file-if-exists=.env.lizzo.local scripts/check-supabase.mjs",
+    "supabase:admin": "node scripts/create-admin.mjs",
+    "test:netlify": "bash tests/postgres/netlify.sh"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",
@@ -32,6 +37,7 @@
     "lucide-react": "^1.31.0",
     "next": "16.3.4",
     "next-themes": "^0.4.6",
+    "pg": "8.23.1",
     "radix-ui": "^1.6.7",
     "react": "19.2.6",
     "react-day-picker": "^10.0.1",
@@ -49,6 +55,7 @@
     "@cloudflare/workers-types": "4.20260515.1",
     "@tailwindcss/postcss": "4.2.1",
     "@types/node": "22.19.19",
+    "@types/pg": "8.23.1",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "6.0.2",

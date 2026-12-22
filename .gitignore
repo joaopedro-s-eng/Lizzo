@@ -43,3 +43,18 @@ yarn-error.log*
 
 # OS metadata
 .DS_Store
+
+# Conexão do servidor e estado local
+/.netlify/
+/supabase/.temp/
+/supabase/.branches/
+/supabase/.env*
+/supabase/backups/
+*.dump
+*.sqlite*
+*.db
+*.p12
+*.pfx
+*.key
+*.log
+!.env.example

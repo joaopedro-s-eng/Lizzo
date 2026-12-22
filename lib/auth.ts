@@ -1,4 +1,5 @@
-import { env } from "cloudflare:workers";
+import type { Statement } from "@/lib/storage";
+import { database as db, mode, clientAddress } from "@/lib/runtime";
 import {
   createHash,
   randomBytes,
@@ -10,8 +11,6 @@ import { z } from "zod";
 import { BusinessError, requireThat } from "./operations";
 import { uid, title } from "./business";
 
-const db = () => env.DB!;
-const mode = () => (env as { NEXO_HML_INIT?: string }).NEXO_HML_INIT;
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 export const emailField = z
   .string()
@@ -36,6 +35,7 @@ const cookieName = (r: Request) =>
   isLocal(r) ? "nexo_hml" : "__Host-nexo_hml";
 
 async function boundary(request: Request) {
+  if (mode() === "postgres") return "lizzo-postgres";
   if (isLocal(request)) return "local";
   const identity = await getChatGPTUser();
   requireThat(identity, "Acesse a hospedagem privada antes de entrar.", 401);
@@ -56,7 +56,7 @@ export async function profile(r: Request): Promise<Profile | null> {
   const binding = await boundary(r);
   const row = await db()
     .prepare(
-      "SELECT a.id, a.email, a.name, EXISTS(SELECT 1 FROM stage_admin WHERE slot=1 AND user=a.id) AS owner FROM sessions s JOIN accounts a ON a.id=s.account WHERE s.digest=? AND s.binding=? AND s.expires>?",
+      `SELECT a.id, a.email, a.name, EXISTS(SELECT 1 FROM stage_admin WHERE slot=1 AND "user"=a.id) AS owner FROM sessions s JOIN accounts a ON a.id=s.account WHERE s.digest=? AND s.binding=? AND s.expires>?`,
     )
     .bind(key, binding, Date.now())
     .first<{ id: string; email: string; name: string; owner: number }>();
@@ -108,7 +108,7 @@ export async function throttle(scope: string, limit: number) {
   const row = await db()
     .prepare(
       `INSERT INTO login_limits(key,count,resets) VALUES(?,1,?)
- ON CONFLICT(key) DO UPDATE SET count=CASE WHEN resets<=? THEN 1 ELSE count+1 END, resets=CASE WHEN resets<=? THEN excluded.resets ELSE resets END RETURNING count`,
+ ON CONFLICT(key) DO UPDATE SET count=CASE WHEN login_limits.resets<=? THEN 1 ELSE login_limits.count+1 END, resets=CASE WHEN login_limits.resets<=? THEN excluded.resets ELSE login_limits.resets END RETURNING count`,
     )
     .bind(digest(scope), now + 900000, now, now)
     .first<{ count: number }>();
@@ -160,7 +160,7 @@ export async function authenticate(r: Request) {
       "source:" +
         binding +
         ":" +
-        (r.headers.get("cf-connecting-ip") || "loopback"),
+        clientAddress(r),
       60,
     );
     await throttle("account:" + data.email, 10);
@@ -169,7 +169,7 @@ export async function authenticate(r: Request) {
       .bind(data.email)
       .first<Account>();
     let id: string;
-    const writes: D1PreparedStatement[] = [];
+    const writes: Statement[] = [];
     if (data.action === "login") {
       const actual = derive(
         data.password,
@@ -197,7 +197,7 @@ export async function authenticate(r: Request) {
           data.token &&
             (await db()
               .prepare(
-                "SELECT 1 FROM access WHERE token=? AND email=? AND expires>? AND user IS NULL",
+                `SELECT 1 FROM access WHERE token=? AND email=? AND expires>? AND "user" IS NULL`,
               )
               .bind(inviteDigest(data.token), data.email, now)
               .first()),
@@ -223,7 +223,7 @@ export async function authenticate(r: Request) {
       if (data.action === "setup")
         writes.push(
           db()
-            .prepare("INSERT INTO stage_admin(slot,user,created) VALUES(1,?,?)")
+            .prepare(`INSERT INTO stage_admin(slot,"user",created) VALUES(1,?,?)`)
             .bind(id, now),
         );
     }

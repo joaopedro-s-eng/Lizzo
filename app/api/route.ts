@@ -1,4 +1,5 @@
-import { env } from "cloudflare:workers";
+import type { Statement } from "@/lib/storage";
+import { database, bucket } from "@/lib/runtime";
 import { z, ZodError } from "zod";
 import { requireLogin, inviteDigest, emailField } from "@/lib/auth";
 import {
@@ -15,7 +16,6 @@ import { scenarios, type AuditEvent, type Review } from "@/lib/homologacao";
 import { demoRecords } from "@/lib/demo";
 import { BusinessError, requireThat, transact } from "@/lib/operations";
 
-const database = () => env.DB!;
 const uuid = z.string().uuid();
 const response = (body: unknown, status = 200) =>
   Response.json(body, {
@@ -68,7 +68,7 @@ function company(row: OrgRecord, user: Context): Company {
 async function orgs(user: Context) {
   const { results } = await database()
     .prepare(
-      `SELECT c.*,a.allowed FROM companies c LEFT JOIN access a ON c.id=a.company AND a.user=? WHERE ((c.owner=? OR c.owner='platform') AND ?=1) OR a.user=? ORDER BY c.created`,
+      `SELECT c.*,a.allowed FROM companies c LEFT JOIN access a ON c.id=a.company AND a."user"=? WHERE ((c.owner=? OR c.owner='platform') AND ?=1) OR a."user"=? ORDER BY c.created`,
     )
     .bind(user.key, user.key, Number(user.isOwner), user.key)
     .all<OrgRecord>();
@@ -199,7 +199,7 @@ async function session(user: Context, requested?: string): Promise<Session> {
     ? (
         await database()
           .prepare(
-            "SELECT id,label,allowed,user IS NOT NULL AS active,expires FROM access WHERE company=?",
+            `SELECT id,label,allowed,"user" IS NOT NULL AS active,expires FROM access WHERE company=?`,
           )
           .bind(row.id)
           .all<{
@@ -220,7 +220,7 @@ async function session(user: Context, requested?: string): Promise<Session> {
         reviews: (
           await database()
             .prepare(
-              "SELECT check_id AS checkId,result,note,updated FROM acceptance WHERE company=?",
+              `SELECT check_id AS "checkId",result,note,updated FROM acceptance WHERE company=?`,
             )
             .bind(row.id)
             .all<Review>()
@@ -270,7 +270,7 @@ export async function GET(request: Request) {
         "Imagem indisponível.",
         403,
       );
-      const file = await env.BUCKET!.get(row.id + "/" + image);
+      const file = await bucket().get(row.id + "/" + image);
       requireThat(file, "Arquivo não encontrado.", 404);
       return new Response(file.body, {
         headers: {
@@ -289,11 +289,11 @@ async function commit(
   user: Context,
   row: OrgRecord,
   requestId: string,
-  statements: D1PreparedStatement[],
+  statements: Statement[],
   action: string,
   module: string | null,
 ) {
-  // A unique revision serializes competing writers. D1 rolls the whole batch back on conflict.
+  // A unique revision serializes competing writers. The database rolls the whole batch back on conflict.
   await database().batch([
     database()
       .prepare(
@@ -345,7 +345,7 @@ export async function POST(request: Request) {
         file.byteLength > 0 && file.byteLength <= 4000000,
         "A imagem deve ter até 4 MB.",
       );
-      await env.BUCKET!.put(id + "/" + image, file, {
+      await bucket().put(id + "/" + image, file, {
         httpMetadata: { contentType: type },
       });
       return response({ image });
@@ -357,7 +357,7 @@ export async function POST(request: Request) {
       const token = uuid.parse(data.token);
       const item = await database()
         .prepare(
-          "SELECT company,id FROM access WHERE token=? AND email=? AND user IS NULL AND expires>?",
+          `SELECT company,id FROM access WHERE token=? AND email=? AND "user" IS NULL AND expires>?`,
         )
         .bind(inviteDigest(token), user.email, Date.now())
         .first<{ company: string; id: string }>();
@@ -368,7 +368,7 @@ export async function POST(request: Request) {
       );
       const claim = await database()
         .prepare(
-          "UPDATE access SET user=?,token=NULL WHERE id=? AND token=? AND user IS NULL AND expires>?",
+          `UPDATE access SET "user"=?,token=NULL WHERE id=? AND token=? AND "user" IS NULL AND expires>?`,
         )
         .bind(user.key, item.id, inviteDigest(token), Date.now())
         .run();
@@ -418,7 +418,7 @@ export async function POST(request: Request) {
     if (repeat) return response(await session(user, id));
     requireThat(row.revision === data.revision, conflict, 409);
     let invite: string | undefined;
-    const statements: D1PreparedStatement[] = [];
+    const statements: Statement[] = [];
     if (op === "review") {
       const check = z
         .object({
