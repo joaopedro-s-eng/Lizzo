@@ -126,11 +126,30 @@ const input = z.object({
   token: z.string().uuid().optional(),
 });
 const errorText = "E-mail ou senha inválidos.";
+// Nunca inclua SQL, URI, identificadores de conta ou mensagens do driver na resposta.
+function loginFailure(error: unknown) {
+  const code = String((error as { code?: string } | null)?.code ?? "");
+  if (["LZ01", "LZ02", "LZ03"].includes(code)) return code;
+  if (/CERT|TLS|SSL|ISSUER|LEAF_SIGNATURE|SELF_SIGNED/.test(code)) return "LZ03";
+  if (["28P01", "28000"].includes(code)) return "LZ04";
+  if (["42501", "42P01", "3F000", "42703"].includes(code)) return "LZ05";
+  if (/^08|^53|^57|^E(CONN|TIME|AI_|NOTFOUND|HOST|NET)/.test(code)) return "LZ06";
+  return "LZ07";
+}
+
 export async function authenticate(r: Request) {
   try {
     const binding = await boundary(r);
     if (r.method === "GET") {
       const user = await profile(r);
+      if (mode() === "postgres") {
+        // A página pública deve detectar uma conexão quebrada antes do envio da senha.
+        // LIMIT 0 valida os nomes das tabelas e a permissão de leitura sem ler contas.
+        if (!user) await db().prepare(
+          "SELECT 1 FROM accounts, stage_admin, sessions, login_limits LIMIT 0",
+        ).first();
+        return reply({ signedIn: !!user, setup: false, ready: true });
+      }
       return reply({ signedIn: !!user, setup: !user && (await canSetup(r)) });
     }
     requireThat(
@@ -251,6 +270,14 @@ export async function authenticate(r: Request) {
       return authError("Confira o e-mail, a senha e os demais campos.", 400);
     if (e instanceof Error && /UNIQUE constraint/.test(e.message))
       return authError("Cadastro já realizado. Entre com a sua conta.", 409);
+    if (mode() === "postgres") {
+      const reference = loginFailure(e);
+      console.error("Lizzo: falha no serviço de login", reference);
+      return authError(
+        "O serviço de login está indisponível. Referência " + reference + ".",
+        503,
+      );
+    }
     console.error(
       "Falha interna na autenticação",
       e instanceof Error ? e.name : "unknown",

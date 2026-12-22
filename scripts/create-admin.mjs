@@ -6,6 +6,8 @@ if (!process.stdin.isTTY || !process.stdout.isTTY) {
   console.error("Use um terminal interativo para proteger a senha.");
   process.exit(1);
 }
+const reset = process.argv.includes("--reset");
+if (reset) console.log("Redefinição do titular. Executar o SQL no Supabase encerra as sessões desse titular.");
 let hidden = false;
 const output = new Writable({
   write(data, _, done) {
@@ -25,7 +27,7 @@ try {
   process.stdout.write("\n");
   if (secret !== confirm) throw new Error("As senhas não coincidem.");
   console.log("Copie somente de BEGIN a COMMIT para o SQL Editor. O resultado contém dados privados.");
-  console.log(adminSql(email, secret));
+  console.log(adminSql(email, secret, { reset }));
 } catch {
   console.error("Confira o e-mail, o tamanho da senha e a confirmação. Nenhum SQL foi gerado.");
   process.exitCode = 1;

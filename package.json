@@ -20,6 +20,7 @@
     "start:netlify": "node --env-file-if-exists=.env.lizzo.local node_modules/next/dist/bin/next start -H 127.0.0.1",
     "supabase:check": "node --env-file-if-exists=.env.lizzo.local scripts/check-supabase.mjs",
     "supabase:admin": "node scripts/create-admin.mjs",
+    "supabase:redefinir": "node scripts/create-admin.mjs --reset",
     "test:netlify": "bash tests/postgres/netlify.sh"
   },
   "dependencies": {

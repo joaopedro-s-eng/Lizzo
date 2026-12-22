@@ -79,3 +79,23 @@ O login ainda é próprio, sem recuperação por e-mail, MFA ou verificação de
 Antes de colocar clientes reais, separe produção e homologação com sites, bancos e segredos diferentes. Revise controles de acesso, backups, restauração, alertas, limites de gasto e regras de cadastro. O Supabase gratuito pode pausar projetos com pouca atividade por sete dias.
 
 Referências oficiais de [conexão do Supabase](https://supabase.com/docs/guides/database/connecting-to-postgres), [pausa de projetos](https://supabase.com/docs/guides/platform/free-project-pausing), [Next.js na Netlify](https://docs.netlify.com/build/frameworks/framework-setup-guides/nextjs/overview/), [deploy pelo Git](https://docs.netlify.com/deploy/create-deploys/) e [segredos das funções](https://docs.netlify.com/build/functions/environment-variables/).
+
+## Diagnóstico de login na Netlify
+
+A tela de entrada confere a conexão e a leitura das tabelas antes de enviar a senha. Uma resposta `ready: true` no GET de `/api/auth` confirma a leitura pelo servidor. O teste não valida a senha do titular e não cria empresas. O primeiro acesso bem-sucedido do titular cria a empresa de demonstração se a lista estiver vazia.
+
+| Referência na tela | O que conferir |
+|---|---|
+| LZ01 | A variável LIZZO_DATABASE_URL está ausente no ambiente das funções. |
+| LZ02 | Revise o formato da URI, usuário restrito, host e porta. |
+| LZ03 | Revise o certificado TLS. Para o pooler compartilhado do Supabase, o servidor inclui a CA pública de 2021, válida até abril de 2031. LIZZO_DATABASE_CA é opcional nesse caso. Se preenchida, tem prioridade. |
+| LZ04 | O banco recusou as credenciais de conexão do servidor. Confira a senha do papel lizzo_server na URI. |
+| LZ05 | Confira esquema, tabelas e permissões com 01_instalar.sql. |
+| LZ06 | Confira se o projeto está ativo, a região e o limite do pool de conexões. |
+| LZ07 | Falha interna sem classificação. Confira os logs da função na Netlify. |
+
+Alterações nas variáveis da Netlify exigem outro deploy. Não envie certificados junto com senhas em capturas. O arquivo do VS Code é local e não é enviado para a Netlify pelo Git.
+
+### Trocar a senha do titular
+
+No terminal da raiz do projeto, rode `npm run supabase:redefinir`. Digite o e-mail atual do titular e uma nova senha exclusiva. Esse comando gera SQL offline e não altera a conta sozinho. Cole o bloco de `begin` até `commit` no SQL Editor do projeto de homologação e execute uma vez. O script confere o e-mail, preserva empresas e registros, substitui a senha e encerra as sessões do titular. Não compartilhe o SQL gerado. A senha do servidor PostgreSQL permanece a mesma.

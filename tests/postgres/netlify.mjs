@@ -22,8 +22,19 @@ env.LIZZO_DATABASE_URL = "postgresql://lizzo_server:" + secret + "@127.0.0.1:" +
 env.LIZZO_TEST_OWNER = randomUUID();
 env.LIZZO_TEST_PASSWORD = randomUUID() + randomUUID();
 execFileSync("psql", ["-Xq", "-v", "ON_ERROR_STOP=1"], {
-  input: adminSql(env.LIZZO_TEST_OWNER + "@example.test", env.LIZZO_TEST_PASSWORD),
+  input: adminSql(env.LIZZO_TEST_OWNER + "@example.test", randomUUID()),
 });
+const ownerId = psql("-c", 'select "user" from lizzo_app.stage_admin').trim();
+psql("-c", "insert into lizzo_app.sessions select 'fixture', id, 'test', 1 from lizzo_app.accounts");
+const applyReset = email => execFileSync("psql", ["-Xq", "-v", "ON_ERROR_STOP=1"], {
+  input: adminSql(email, env.LIZZO_TEST_PASSWORD, { reset: true }), stdio: "pipe",
+});
+assert.throws(() => applyReset("outro@example.test"), /corresponde ao titular/);
+assert.equal(psql("-c", "select count(*) from lizzo_app.sessions").trim(), "1");
+applyReset(env.LIZZO_TEST_OWNER + "@example.test");
+assert.equal(psql("-c", "select count(*) from lizzo_app.sessions").trim(), "0");
+assert.equal(psql("-c", 'select "user" from lizzo_app.stage_admin').trim(), ownerId);
+console.log("PASS · Troca de senha preserva o titular, recusa outro e-mail e encerra sessões");
 // Reabrir o instalador após o cadastro deve preservar o titular e a senha.
 assert.equal(install(), "12|12|12");
 assert.equal(psql("-c", "select count(*) from lizzo_app.stage_admin").trim(), "1");
@@ -54,6 +65,11 @@ try {
     }
   }
   console.log("PASS · Páginas e arquivos estáticos do build Next.js");
+  const status = await fetch(url + "/api/auth");
+  assert.equal(status.status, 200);
+  assert.deepEqual(await status.json(), { signedIn: false, setup: false, ready: true });
+  assert.equal(psql("-c", "select count(*) from lizzo_app.login_limits").trim(), "0");
+  console.log("PASS · Consulta de disponibilidade sem alterar tentativas de login");
   await import("../operations.mjs");
 } finally {
   if (server.exitCode === null && server.signalCode === null) {

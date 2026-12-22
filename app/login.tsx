@@ -132,8 +132,11 @@ export default function Access({
         );
         change(state.signedIn ? "in" : "login");
       })
-      .catch(() => {
-        if (current) change("error");
+      .catch((reason: unknown) => {
+        if (!current) return;
+        if (reason instanceof Error && /Referência LZ[0-9]{2}\.$/.test(reason.message))
+          fail(reason.message);
+        change("error");
       });
     function sync(event: StorageEvent) {
       if (event.key === "nexo-account-changed") location.reload();
@@ -227,7 +230,7 @@ export default function Access({
           ) : phase === "error" ? (
             <>
               <h1>Conexão indisponível</h1>
-              <p>Não foi possível verificar a sua sessão.</p>
+              <p role="alert">{error || "Não foi possível verificar a sua sessão."}</p>
               <button className="outline" onClick={() => location.reload()}>
                 Tentar novamente
               </button>
