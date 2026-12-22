@@ -1,0 +1,76 @@
+{
+  "folders": [
+    {
+      "name": "Lizzo · Homologação",
+      "path": "."
+    }
+  ],
+  "settings": {
+    "files.exclude": {
+      "**/node_modules": true,
+      "**/.next": true,
+      "**/.vinext": true,
+      "**/dist": true,
+      "**/*.tsbuildinfo": true
+    }
+  },
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "Lizzo • Rodar localmente",
+        "type": "shell",
+        "command": "npm",
+        "args": [
+          "run",
+          "homologar"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder:Lizzo · Homologação}"
+        },
+        "problemMatcher": [],
+        "presentation": {
+          "reveal": "always",
+          "panel": "dedicated",
+          "clear": true
+        }
+      },
+      {
+        "label": "Lizzo • Recompilar",
+        "type": "shell",
+        "command": "npm",
+        "args": [
+          "run",
+          "build"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder:Lizzo · Homologação}"
+        },
+        "problemMatcher": [],
+        "presentation": {
+          "reveal": "always",
+          "panel": "dedicated",
+          "clear": true
+        }
+      },
+      {
+        "label": "Lizzo • Testar homologação",
+        "type": "shell",
+        "command": "npm",
+        "args": [
+          "run",
+          "test:hml"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder:Lizzo · Homologação}"
+        },
+        "problemMatcher": [],
+        "presentation": {
+          "reveal": "always",
+          "panel": "dedicated",
+          "clear": true
+        }
+      }
+    ]
+  }
+}
