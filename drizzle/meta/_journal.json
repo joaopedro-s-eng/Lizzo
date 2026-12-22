@@ -1,0 +1,34 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1797780406624,
+      "tag": "0000_lively_vapor",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797794905055,
+      "tag": "0001_medical_roland_deschain",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797795227899,
+      "tag": "0002_wonderful_luke_cage",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797795593367,
+      "tag": "0003_lean_the_stranger",
+      "breakpoints": true
+    }
+  ]
+}
