@@ -5,21 +5,21 @@ O login com e-mail e senha continua disponível. O Google é opcional e usa o Su
 ## Se o provedor Google já está habilitado
 
 1. Faça backup do banco de homologação. Se o login atual já funciona, confira se [03_perfis.sql](../supabase/servidor/03_perfis.sql) e [04_recuperacao.sql](../supabase/servidor/04_recuperacao.sql) já foram aplicados, nessa ordem. Execute apenas o que faltar. Em seguida, numa consulta nova do SQL Editor, execute [05_google.sql](../supabase/servidor/05_google.sql) inteiro. **Não repita a geração da senha do banco nem o cadastro do titular.** Para uma instalação do zero, siga o [guia do servidor](../supabase/servidor/README.md).
-2. Confira os dois endereços de retorno da tabela abaixo. No Supabase, em **Authentication → URL Configuration**, use `https://lizzosystem.netlify.app` como **Site URL** se este for o domínio principal desse projeto. Adicione o retorno exato do Lizzo em **Redirect URLs**.
+2. No Supabase, em **Authentication → URL Configuration**, preencha **Site URL** com a origem HTTPS do Lizzo, sem caminho ou barra final. Nos exemplos abaixo, substitua `https://gestao.example` pelo endereço público do seu site. Adicione o retorno completo do Lizzo em **Redirect URLs**.
 3. Configure as três variáveis de servidor abaixo. Mantenha a conexão PostgreSQL atual. Na Netlify use **Environment variables**, contexto **Production** e inclua **Functions**. Não copie configurações do banco para previews. Alterações de ambiente entram no próximo deploy.
 4. Depois da revisão, publique o código e confira o login com senha antes de vincular o Google. Teste com duas contas de homologação independentes. O deploy não aplica SQL.
 
 | Onde configurar | Qual endereço usar |
 | --- | --- |
 | Cliente OAuth Web no Google Cloud → URIs de redirecionamento autorizados | Copie a **Callback URL** do provedor Google no Supabase. O padrão é `https://<referencia-do-projeto>.supabase.co/auth/v1/callback`. |
-| Supabase → Redirect URLs para a Netlify | `https://lizzosystem.netlify.app/api/auth/google/callback` |
+| Supabase → Redirect URLs para a Netlify | Acrescente `/api/auth/google/callback` à origem do site. Exemplo em homologação — `https://gestao.example/api/auth/google/callback`. |
 | Supabase de desenvolvimento → Redirect URLs para D1 local | `http://127.0.0.1:5194/api/auth/google/callback` |
 
 O Google retorna ao Supabase. Depois o Supabase devolve um código ao Lizzo. Use o mesmo domínio durante todo o teste. Evite curingas na lista de retornos. Se o app Google estiver em teste, a conta escolhida precisa estar entre os usuários permitidos. Consulte a [configuração do Google](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) e os [redirecionamentos do Supabase](https://supabase.com/docs/guides/auth/redirect-urls).
 
 | Variável | Valor para o site principal |
 | --- | --- |
-| `LIZZO_APP_URL` | `https://lizzosystem.netlify.app`. A recuperação por e-mail usa a mesma origem. |
+| `LIZZO_APP_URL` | Use o mesmo endereço de **Site URL**, por exemplo `https://gestao.example`. A recuperação por e-mail usa essa origem. |
 | `SUPABASE_URL` | URL HTTPS do projeto exibida em **Connect**, como `https://<referencia-do-projeto>.supabase.co`. Não cole a URI com a senha do PostgreSQL. |
 | `SUPABASE_PUBLISHABLE_KEY` | Chave publicável do projeto, com prefixo `sb_publishable_`, em **Settings → API Keys**. Consulte os [tipos de chave](https://supabase.com/docs/guides/getting-started/api-keys). |
 
