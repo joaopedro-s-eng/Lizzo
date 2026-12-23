@@ -8,8 +8,9 @@ Este documento descreve a versão para **homologação com dados fictícios**. P
 | --- | --- | --- |
 | Visitante | Página comercial | Pode conhecer o sistema, enviar um pedido comercial ou iniciar cadastro e login. |
 | Titular do Lizzo | Empresas e clientes | Consulta o diretório cadastral, sem abrir operações. Os modelos internos e os pedidos comerciais têm abas próprias. |
-| Administrador com convite de empresa | Empresas e clientes | O filtro Com convite mostra os vínculos aceitos. Abrir com convite dá acesso apenas aos módulos liberados. |
-| Gestor da empresa | Ambiente da empresa | Módulos liberados na assinatura simulada e controle de convidados. |
+| Administrador com convite de empresa | Empresas e clientes | O filtro Com acesso autorizado mostra os vínculos aceitos. Abrir com convite dá acesso apenas aos módulos liberados. |
+| Fundador com suporte temporário | Empresas e clientes | Em uma loja autorizada pode configurar e operar os módulos. O dono mantém o controle dos acessos. |
+| Dono da empresa | Ambiente da empresa | Personalização completa da própria loja, equipe e suporte temporário. |
 | Colaborador | Empresa autorizada | Somente os módulos liberados para ele. O seletor permite mudar entre empresas autorizadas. |
 | Usuário autenticado sem empresa | Tela de acesso limitado | Pode abrir o perfil, ver o plano ou trocar de conta. Um convite válido permite ingressar em uma empresa. |
 | Quem abriu um link de convite | Confirmação de convite após login | Vinculação somente depois de aceitar. Voltar descarta o convite pendente nesse navegador. |
@@ -30,7 +31,7 @@ O [login pelo Supabase Auth](google.md) e a senha usam as mesmas permissões. Um
 
 ## 2. Empresas, modelos internos e clientes
 
-**Empresas e clientes.** A busca ignora acentos e considera empresa, segmento ou nome do responsável. A lista inclui clientes, vínculos a revisar e o Mercado Aurora interno. O filtro Com convite destaca os acessos disponíveis. A interface pagina de oito em oito sobre a resposta resumida do servidor. Use Atualizar lista para buscar as alterações feitas em outra sessão.
+**Empresas e clientes.** A busca ignora acentos e considera empresa, segmento ou nome do responsável. A lista inclui clientes, vínculos a revisar e o Mercado Aurora interno. O filtro Com acesso autorizado destaca os acessos disponíveis. A interface pagina de oito em oito sobre a resposta resumida do servidor. Use Atualizar lista para buscar as alterações feitas em outra sessão.
 
 **Proprietário cadastrado.** É a pessoa ligada à assinatura em `subscriptions.account`. Essa referência comercial não comprova titularidade jurídica. A janela de detalhes é de leitura e mostra nome, representação, segmento, plano, situação, mensalidade e cadastro quando disponíveis. E-mail, telefone, equipe, vendas, estoque e extratos não fazem parte da consulta do diretório. Sem um titular identificável, a linha pede revisão. Nenhuma empresa é transferida automaticamente.
 
@@ -38,11 +39,15 @@ O [login pelo Supabase Auth](google.md) e a senha usam as mesmas permissões. Um
 
 **Modelo interno.** Use Novo modelo, informe um nome e escolha Supermercado, Barbearia, Pizzaria, Serviços, Loja ou Personalizado. O sistema cria uma configuração sem cadastros. Em Personalização, altere marca, categoria, cores, módulos e campos. Desativar um módulo preserva seu histórico. Duplicar copia a configuração sem equipe, imagens, operações ou cadastros. Use um modelo interno separado para testar convites. Um modelo interno é um laboratório da equipe Lizzo. Não insira dados de clientes reais nele.
 
-**Plano Essencial.** A pessoa entra por Assinar, cria a conta ou usa uma existente, informa empresa e categoria, confirma a simulação e entra no ambiente vazio. A referência de preço é R$ 140 por mês. Nenhum valor é cobrado. A operação cria empresa, assinatura simulada e acesso do gestor na mesma transação. Repetir mantém a empresa da conta. O plano inclui Vendas, Estoque, Financeiro, Clientes e Relatórios. Hoje há uma assinatura simulada por conta. Convites para outros ambientes são independentes.
+**Plano Essencial.** A pessoa entra por Assinar, cria a conta ou usa uma existente, informa empresa e categoria, confirma a simulação e entra no ambiente vazio. A referência de preço é R$ 140 por mês. Nenhum valor é cobrado. A operação cria empresa, assinatura simulada e acesso do gestor na mesma transação. Repetir mantém a empresa da conta. O plano inicia com os 12 recursos de gestão ativos. A área Personalização permite ao dono configurar módulos, nomes, campos, marca e cores. Desativar preserva os registros e remove a permissão correspondente da equipe e dos convites pendentes. Reativar exige redistribuir essa permissão em Acessos. Hoje há uma assinatura simulada por conta. Convites para outros ambientes são independentes.
 
-**Pedido comercial.** Personalizar sistema registra contato, empresa, segmento e necessidades. Na aba Comercial, o titular consulta até 100 pedidos recentes e altera a situação entre Nova, Em contato e Concluída. Esse formulário não cria empresa, não compartilha a operação e não dispara e-mail. O envio de um modelo personalizado a uma empresa contratante ainda depende de um fluxo futuro de entrega.
+**Suporte do fundador.** Na própria loja, só o dono pode usar Acessos → Autorizar suporte → Autorizar por 24 horas. O sistema identifica o titular da plataforma no servidor e substitui o convite ou acesso anterior dele nesta empresa. O fundador atualiza Empresas e clientes, abre os detalhes e escolhe Abrir com suporte autorizado. Pode configurar a marca, os campos e módulos e operar os registros. O dono mantém a gestão da equipe e vê até dez alterações e autorizações recentes. Encerrar suporte bloqueia novas requisições. O prazo também é verificado no servidor. Um convite comum jamais libera Personalização.
 
-**Equipe e suporte operacional.** Em Acessos, o gestor informa o nome do convite, e-mail e módulos. O link pode ser usado uma vez durante 24 horas por uma conta com o e-mail correspondente. O cadastro direto com senha ainda não verifica a posse da caixa. Envie o link por canal privado e use apenas dados de teste. O convite permite consultar **e operar** os módulos escolhidos. O vínculo aceito continua até revogação. Para encerrar o suporte, remova o acesso. As requisições seguintes serão bloqueadas. A tela confere o acesso ao recuperar foco e a cada 30 segundos durante o uso. As consultas periódicas param na aba oculta ou após 90 segundos sem interação. Ao retomar, há nova conferência. A revogação não recolhe cópias exportadas.
+**Homologação.** A aba fica no painel principal do fundador. Selecione um exemplo ou modelo interno e abra o roteiro para registrar ou exportar resultados. Empresas de clientes ficam fora do seletor, mesmo com suporte autorizado.
+
+**Pedido comercial.** Consultar Personalizado registra contato, empresa, segmento e necessidades. Na aba Comercial, o titular consulta até 100 pedidos recentes e altera a situação entre Nova, Em contato e Concluída. Esse formulário não cria empresa, não compartilha a operação e não dispara e-mail. O Personalizado mantém o mesmo catálogo. A diferença prevista é a eficiência das rotinas e a quantidade de tokens de IA. Não há consumo real de tokens.
+
+**Convite comum.** Em Acessos, o gestor informa o nome do convite, e-mail e módulos. O link pode ser usado uma vez durante 24 horas por uma conta com o e-mail correspondente. O cadastro direto com senha ainda não verifica a posse da caixa. Envie o link por canal privado e use apenas dados de teste. O convite permite consultar **e operar** os módulos escolhidos. O vínculo aceito continua até revogação. Para encerrar um convite aceito, remova o acesso. As requisições seguintes serão bloqueadas. A tela confere o acesso ao recuperar foco e a cada 30 segundos durante o uso. As consultas periódicas param na aba oculta ou após 90 segundos sem interação. Ao retomar, há nova conferência. A revogação não recolhe cópias exportadas.
 
 ## 3. Meu perfil e recuperação
 
@@ -76,7 +81,7 @@ O seletor próximo ao topo oferece Claro, Escuro e Alto contraste na página pú
 | `GET /api/auth/google/callback` | Consome a tentativa uma única vez e confere a identidade antes de autorizar o retorno. |
 | `GET /api` | Resumo da plataforma ou sessão operacional conforme a identidade. `preferred` é uma preferência de usuário comum. |
 | `GET /api?id=…` | Sessão de ambiente autorizado. `access` verifica escopo e `image` exige direito sobre a empresa e a imagem. |
-| `POST /api` | Ambiente interno e criação de modelos restritos ao fundador. Convites e operações verificam permissões. A revisão da empresa evita sobrescrever mudanças concorrentes. |
+| `POST /api` | Ambiente interno e criação de modelos restritos ao fundador. Convites e operações verificam permissões. Personalização verifica o dono da assinatura ou suporte ativo. Só o dono da loja emite ou encerra suporte. A revisão evita sobrescrever mudanças concorrentes. |
 | `GET /api/perfil` | Retorna o perfil da própria sessão. A antiga consulta de pedidos é recusada. |
 | `POST /api/perfil` | Só aceita `save`, nome e representação. O servidor determina a conta pela sessão. Rejeita identificador de destino, e-mail, senha e ações de aprovação. |
 | `/api/comercial` | Formulário público, assinatura simulada da própria conta e gestão de pedidos comerciais pelo titular. |
@@ -86,7 +91,7 @@ Os dados de sessão têm resposta privada sem cache. As operações autenticadas
 ## 7. Próximos fluxos, em ordem sugerida
 
 1. **Identidade.** Homologar o retorno real do Google, validar a entrega do link de recuperação, verificar a caixa postal no cadastro com senha e exigir segundo fator para administradores.
-2. **Equipe e suporte.** Separar leitura de escrita, adicionar validade ao acesso já aceito, motivo, responsável, aprovação do gestor e histórico de acessos. Permitir vários fundadores com identidades individuais, sem compartilhar credenciais.
+2. **Equipe e suporte.** Separar leitura de escrita, adicionar validade ao convite comum já aceito, motivo e histórico detalhado. O suporte do fundador já tem autorização explícita, validade e revogação. Permitir vários fundadores com identidades individuais, sem compartilhar credenciais.
 3. **Entrega personalizada.** Formalizar o responsável pela empresa. Aplicar uma versão de modelo aprovada pelo cliente sem copiar dados operacionais. Exibir diferenças, registrar aceite e permitir reverter a configuração sem perder registros.
 4. **Privacidade e segurança.** Implementar as pendências descritas no guia de privacidade, com teste de restauração, revisão independente de autorização e registro de decisões antes de qualquer uso real.
 5. **Integrações.** Planejar cobrança e conciliação em ambiente de testes, notificações idempotentes, emissão e cancelamento fiscal, renovação e suspensão. Avaliar IA separadamente com escopo mínimo e autorização por empresa. Esses fluxos ainda não estão ativos.

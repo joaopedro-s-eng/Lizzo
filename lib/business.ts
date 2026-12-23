@@ -120,7 +120,10 @@ export const configSchema = z
       c.enabled.every(
         (id) => options.includes(id) || c.custom.some((m) => m.key === id),
       ) &&
-      new Set(c.custom.map((m) => m.key)).size === c.custom.length,
+      new Set(c.custom.map((m) => m.key)).size === c.custom.length &&
+      Object.keys(c.names).every(
+        (id) => options.includes(id) || c.custom.some((m) => m.key === id),
+      ),
     "Módulo inválido.",
   );
 export type Config = z.infer<typeof configSchema>;
@@ -212,7 +215,19 @@ export type Company = {
   config: Config;
   founder: boolean;
   manager: boolean;
+  supportUntil: number | null;
   demo: boolean;
+};
+export const canConfigure = (org: Company) =>
+  org.founder || org.manager || !!org.supportUntil;
+export type SupportInfo = {
+  expires: number | null;
+  events: {
+    revision: number;
+    created: number;
+    action: string;
+    module: string | null;
+  }[];
 };
 export type Member = {
   id: string;
@@ -236,7 +251,13 @@ export type Platform = {
   platform: true;
   user: string;
   representation: string;
-  spaces: { id: string; name: string; sector: string; internal: boolean }[];
+  spaces: {
+    id: string;
+    name: string;
+    sector: string;
+    internal: boolean;
+    supportUntil: number | null;
+  }[];
   subscriptions: number;
   directory: DirectoryCompany[];
 };
@@ -250,6 +271,7 @@ export type Session = {
   companies: Company[];
   entries: Entry[];
   members: Member[];
+  support?: SupportInfo;
   revision: number;
   hasAI: boolean;
 };

@@ -3,7 +3,12 @@ import { z } from "zod";
 import { requireLogin, throttle, emailField } from "@/lib/auth";
 import { requireThat, BusinessError } from "@/lib/operations";
 import { uid, standard, title } from "@/lib/business";
-import { simpleModules, leadStates, priceCents } from "@/lib/plans";
+import {
+  storeConfig,
+  essentialModules,
+  leadStates,
+  priceCents,
+} from "@/lib/plans";
 
 const reply = (data: unknown, status = 200) =>
   Response.json(data, {
@@ -119,7 +124,7 @@ export async function POST(r: Request) {
     const config = {
       ...standard("Personalizado", name),
       sector,
-      enabled: simpleModules,
+      enabled: essentialModules,
     };
     const owner = "platform";
     const batch = [
@@ -127,7 +132,7 @@ export async function POST(r: Request) {
         .prepare(
           "INSERT INTO companies (id,owner,config,revision,created) VALUES(?,?,?,0,?)",
         )
-        .bind(org, owner, JSON.stringify(config), Date.now()),
+        .bind(org, owner, storeConfig(config), Date.now()),
       db()
         .prepare(
           "INSERT INTO subscriptions(account,company,amount,state,created) VALUES (?,?,?,'simulada',?)",
@@ -145,7 +150,7 @@ export async function POST(r: Request) {
           org,
           user.name,
           user.email,
-          JSON.stringify(simpleModules),
+          JSON.stringify(essentialModules),
           Date.now(),
         ),
     );

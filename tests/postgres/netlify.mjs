@@ -172,7 +172,42 @@ try {
   console.log(
     "PASS · Consulta de disponibilidade sem alterar tentativas de login",
   );
-  await import("../operations.mjs");
+  const { fixtures: f } = await import("../operations.mjs");
+  await f.auth(f.owner, "login");
+  await f.auth(f.stranger, "login");
+  assert.match(f.company, /^[a-f0-9-]{36}$/);
+  // A base de teste começa com a configuração legada sem a versão do catálogo.
+  const legacy = JSON.stringify([
+    "sales",
+    "stock",
+    "finance",
+    "clients",
+    "reports",
+  ]);
+  psql(
+    "-c",
+    `UPDATE lizzo_app.companies SET config=jsonb_set(config::jsonb - 'catalogVersion','{enabled}','${legacy}')::text WHERE id='${f.company}'`,
+  );
+  psql(
+    "-c",
+    `UPDATE lizzo_app.access SET allowed='${legacy}' WHERE company='${f.company}'`,
+  );
+  const upgraded = await f.get(f.stranger, f.company);
+  assert.equal(upgraded.org.config.enabled.length, 12);
+  assert.equal(upgraded.entries.length, 1);
+  await f.storeOp(f.stranger, "support-grant", { confirm: true });
+  await f.get(f.owner, f.company);
+  psql(
+    "-c",
+    `UPDATE lizzo_app.access SET expires=1 WHERE company='${f.company}' AND "user"='${ownerId}'`,
+  );
+  await f.get(f.owner, f.company, 403);
+  assert.equal((await f.get(f.stranger, f.company)).support.expires, null);
+  assert(!(await f.get(f.owner)).spaces.some((row) => row.id === f.company));
+  console.log(
+    "PASS · Loja legada recebe o catálogo sem perder registros e autorização expirada perde o acesso",
+  );
+
   // Um link sintético expirado nunca pode abrir o formulário.
   const expired = randomUUID().replaceAll("-", "").repeat(2);
   const { createHash } = await import("node:crypto");

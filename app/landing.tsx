@@ -140,21 +140,21 @@ const features = [
   [
     SlidersHorizontal,
     "Personalização",
-    "No plano sob medida, escolha módulos, campos, cores e a marca da sua empresa.",
+    "Escolha os módulos, crie campos e personalize as cores e a marca da sua empresa em qualquer plano.",
   ],
 ] as const;
 const faq = [
   [
     "O que está incluído nos R$ 140 por mês?",
-    "O plano Essencial inclui vendas, estoque, financeiro, clientes e relatórios para uma empresa. O valor é mensal. Nesta versão de homologação, a assinatura é simulada e você não será cobrado.",
+    "O Essencial inclui todos os módulos de gestão, a criação de cadastros e a identidade visual da sua empresa. Você escolhe quais módulos usar. Nesta versão de homologação, a assinatura é simulada e você não será cobrado.",
   ],
   [
     "Como funciona a personalização?",
-    "Envie o formulário com a rotina do seu negócio e as funções que procura. A equipe analisa o pedido e define o escopo e o preço. O envio não contrata nenhum serviço.",
+    "O dono configura a própria loja em Personalização. Se precisar de ajuda, pode autorizar o fundador por até 24 horas em Acessos. O plano Personalizado prevê mais tokens de IA e rotinas mais eficientes. As consultas de IA ainda estão desativadas.",
   ],
   [
     "Cada empresa tem seu próprio acesso?",
-    "Sim. O acesso ao painel exige e-mail e senha. Os registros ficam separados por empresa, e as pessoas convidadas têm acesso apenas aos módulos liberados para elas.",
+    "Sim. O acesso ao painel exige login. Os registros ficam separados por empresa, e as pessoas convidadas têm acesso apenas aos módulos liberados para elas.",
   ],
   [
     "Posso emitir notas e cobrar por Pix?",
@@ -218,7 +218,7 @@ function LeadForm({ close, initial }: { close: () => void; initial: string }) {
       <div className="dialog">
         <div className="flex between dialog-head">
           <h2 id="lead-heading">
-            {done ? "Pedido registrado" : "Personalize seu sistema"}
+            {done ? "Pedido registrado" : "Consultar plano Personalizado"}
           </h2>
           <button
             disabled={busy}
@@ -243,8 +243,8 @@ function LeadForm({ close, initial }: { close: () => void; initial: string }) {
         ) : (
           <form className="stack" onSubmit={send}>
             <p>
-              Conte como sua empresa funciona e de quais recursos você precisa.
-              Use dados fictícios nesta homologação.
+              Todos os módulos já fazem parte do Essencial. Conte quais rotinas
+              você quer agilizar. Use dados fictícios nesta homologação.
             </p>
             <div className="field-grid">
               <label>
@@ -296,14 +296,14 @@ function LeadForm({ close, initial }: { close: () => void; initial: string }) {
               />
             </label>
             <label>
-              O que você quer personalizar?
+              Quais tarefas você quer agilizar?
               <textarea
                 rows={3}
                 name="details"
                 required
                 minLength={8}
                 maxLength={1500}
-                placeholder="Ex. Preciso de uma agenda e do cálculo de comissões por profissional."
+                placeholder="Ex. Quero resumir o fechamento da loja e revisar pedidos de reposição."
               />
             </label>
             {error && <p role="alert">{error}</p>}
@@ -341,7 +341,7 @@ export default function Landing() {
             ))}
           </nav>
           <div className="site-actions">
-            <ThemePicker/>
+            <ThemePicker />
             <a href="/entrar" className="site-enter">
               Entrar
             </a>
@@ -384,7 +384,7 @@ export default function Landing() {
                 onClick={() => open("")}
               >
                 <SlidersHorizontal />
-                Personalizar sistema
+                Consultar Personalizado
               </button>
             </div>
             <div className="hero-detail">
@@ -477,7 +477,7 @@ export default function Landing() {
                 onClick={() => open(sector.title)}
                 className="site-cta site-secondary"
               >
-                Solicitar personalização
+                Consultar Personalizado
               </button>
             </div>
             <div className="business-preview">
@@ -512,7 +512,7 @@ export default function Landing() {
       <section id="planos" className="section-space site-price">
         <div className="site-wrap">
           <span className="site-kicker">Planos</span>
-          <h2>Pronto para usar ou sob medida?</h2>
+          <h2>Todos os módulos em ambos os planos</h2>
           <div className="price-grid">
             {[false, true].map((custom) => (
               <article key={String(custom)}>
@@ -528,20 +528,20 @@ export default function Landing() {
                 </div>
                 <p>
                   {custom
-                    ? "Para empresas com processos próprios."
+                    ? "Para quem quer agilizar tarefas frequentes."
                     : "Para organizar o dia a dia de uma empresa."}
                 </p>
                 <ul>
                   {(custom
                     ? [
-                        "Módulos escolhidos com a nossa equipe",
-                        "Cadastros e campos específicos",
-                        "Identidade visual da sua empresa",
+                        "Tudo o que o Essencial inclui",
+                        "Maior franquia de IA em planejamento",
+                        "Rotinas mais eficientes em estudo",
                       ]
                     : [
-                        "Vendas e controle financeiro",
-                        "Estoque e cadastro de clientes",
-                        "Relatórios com exportação em CSV",
+                        "Todos os módulos de gestão",
+                        "Criação de módulos e campos",
+                        "Marca, cores e acessos da equipe",
                       ]
                   ).map((t) => (
                     <li key={t}>

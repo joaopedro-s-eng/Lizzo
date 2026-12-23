@@ -4,6 +4,7 @@ import { z, ZodError } from "zod";
 import { requireLogin, inviteDigest, emailField } from "@/lib/auth";
 import {
   configSchema,
+  canConfigure,
   type Config,
   type Company,
   type Platform,
@@ -17,6 +18,13 @@ import {
 import { scenarios, type AuditEvent, type Review } from "@/lib/homologacao";
 import { demoRecords } from "@/lib/demo";
 import { BusinessError, requireThat, transact } from "@/lib/operations";
+
+import {
+  supportAccess,
+  supportInfo,
+  supportStatements,
+} from "@/lib/company-support";
+import { companyConfig, storeConfig } from "@/lib/plans";
 
 const uuid = z.string().uuid();
 const response = (body: unknown, status = 200) =>
@@ -56,6 +64,7 @@ type OrgRecord = {
   created: number;
   revision: number;
   allowed: string | null;
+  expires: number | null;
   subscriber: string | null;
 };
 type Context = Awaited<ReturnType<typeof requireLogin>>;
@@ -63,14 +72,27 @@ type Context = Awaited<ReturnType<typeof requireLogin>>;
 const sampleId = "e3fb5b07-27f3-49f2-93e4-5d6c6cb17641";
 const studio = (user: Context) => "studio:" + user.key;
 function company(row: OrgRecord, user: Context): Company {
-  const config: Config = JSON.parse(row.config);
+  const config = companyConfig(row.config, !!row.subscriber);
   // A marca padrão antiga pode estar salva em empresas anteriores à mudança.
   if (config.brand === "Nexo") config.brand = "Lizzo";
   const demo = row.id === sampleId && row.owner === "demo";
   const founder =
     user.isOwner && !row.subscriber && (demo || row.owner === studio(user));
   const manager = !user.isOwner && row.subscriber === user.key;
-  if (!founder) {
+  const supportUntil =
+    user.isOwner &&
+    row.subscriber &&
+    row.allowed === supportAccess &&
+    row.expires &&
+    row.expires > Date.now()
+      ? row.expires
+      : null;
+  requireThat(
+    row.allowed !== supportAccess || !!supportUntil,
+    "Autorização de suporte indisponível.",
+    403,
+  );
+  if (!founder && !manager && !supportUntil) {
     const allowed: string[] = JSON.parse(row.allowed || "[]");
     config.enabled = config.enabled.filter((m) => allowed.includes(m));
     config.custom = config.custom.filter((m) => config.enabled.includes(m.key));
@@ -78,20 +100,30 @@ function company(row: OrgRecord, user: Context): Company {
       Object.entries(config.names).filter(([k]) => config.enabled.includes(k)),
     );
   }
-  return { id: row.id, config, founder, manager, demo };
+  return { id: row.id, config, founder, manager, supportUntil, demo };
 }
 async function orgs(user: Context) {
   const { results } = await database()
     .prepare(
-      `SELECT c.*,a.allowed,sub.account AS subscriber FROM companies c
+      `SELECT c.*,a.allowed,a.expires,sub.account AS subscriber FROM companies c
         LEFT JOIN access a ON c.id=a.company AND a."user"=?
         LEFT JOIN subscriptions sub ON sub.company=c.id
-        WHERE (c.owner<>'demo' AND a."user"=?)
+        WHERE (c.owner<>'demo' AND a."user"=? AND
+          (a.allowed<>? OR (?=1 AND sub.account IS NOT NULL AND a.expires>?)))
            OR (?=1 AND sub.company IS NULL AND c.demo_for IS NULL AND
                (c.owner=? OR (c.owner='demo' AND c.id=?)))
         ORDER BY c.created`,
     )
-    .bind(user.key, user.key, Number(user.isOwner), studio(user), sampleId)
+    .bind(
+      user.key,
+      user.key,
+      supportAccess,
+      Number(user.isOwner),
+      Date.now(),
+      Number(user.isOwner),
+      studio(user),
+      sampleId,
+    )
     .all<OrgRecord>();
   return results;
 }
@@ -146,12 +178,13 @@ async function platform(user: Context): Promise<Platform> {
     subscriptions: results.filter((row) => row.kind === "client").length,
     directory,
     spaces: rows.map((row) => {
-      const { config, founder } = company(row, user);
+      const { config, founder, supportUntil } = company(row, user);
       return {
         id: row.id,
         name: config.name,
         sector: config.sector,
         internal: founder,
+        supportUntil,
       };
     }),
   };
@@ -288,9 +321,9 @@ async function session(
             .prepare(
               `SELECT m.id,coalesce(a.name,m.label) AS label,m.allowed,m."user" IS NOT NULL AS active,m.expires
               FROM access m LEFT JOIN accounts a ON a.id=m."user"
-              WHERE m.company=? AND (m."user" IS NULL OR m."user"<>?)`,
+              WHERE m.company=? AND m.allowed<>? AND (m."user" IS NULL OR m."user"<>?)`,
             )
-            .bind(row.id, user.key)
+            .bind(row.id, supportAccess, user.key)
             .all<{
               id: string;
               label: string;
@@ -336,6 +369,7 @@ async function session(
       .map((r) => company(r, user)),
     entries,
     members,
+    support: active.manager ? await supportInfo(row.id) : undefined,
     revision: row.revision,
     hasAI: false,
   };
@@ -351,6 +385,7 @@ export async function GET(request: Request) {
       return response({
         founder: org.founder,
         manager: org.manager,
+        supportUntil: org.supportUntil,
         enabled: org.config.enabled,
         account: user.key,
       });
@@ -427,7 +462,7 @@ export async function POST(request: Request) {
       const id = uuid.parse(new URL(request.url).searchParams.get("id")),
         row = await getOrg(user, id);
       requireThat(
-        company(row, user).founder ||
+        canConfigure(company(row, user)) ||
           company(row, user).config.enabled.includes("stock"),
         "Sem permissão.",
         403,
@@ -495,13 +530,25 @@ export async function POST(request: Request) {
     const id = uuid.parse(data.id);
     const row = await getOrg(user, id),
       org = company(row, user),
-      config: Config = JSON.parse(row.config);
+      config = companyConfig(row.config, !!row.subscriber);
     if (op === "ask")
       throw new BusinessError(
         "Consultas externas estão desativadas na homologação.",
         403,
       );
-    if (["review", "create", "configure"].includes(op))
+    if (op === "support-grant" || op === "support-revoke")
+      requireThat(
+        org.manager,
+        "Somente o dono da empresa pode autorizar o suporte.",
+        403,
+      );
+    if (op === "configure")
+      requireThat(
+        canConfigure(org),
+        "Só o proprietário ou o suporte autorizado pode personalizar esta empresa.",
+        403,
+      );
+    if (["review", "create"].includes(op))
       requireThat(org.founder, "Disponível somente nos modelos internos.", 403);
     if (["invite", "revoke", "permissions"].includes(op)) {
       requireThat(
@@ -512,9 +559,9 @@ export async function POST(request: Request) {
       if (op !== "invite") {
         const target = await database()
           .prepare(
-            `SELECT 1 FROM access WHERE company=? AND id=? AND ("user" IS NULL OR "user"<>?)`,
+            `SELECT 1 FROM access WHERE company=? AND id=? AND allowed<>? AND ("user" IS NULL OR "user"<>?)`,
           )
-          .bind(id, uuid.parse(data.member), user.key)
+          .bind(id, uuid.parse(data.member), supportAccess, user.key)
           .first();
         requireThat(target, "Acesso indisponível.", 403);
       }
@@ -532,10 +579,22 @@ export async function POST(request: Request) {
       .bind(id, requestId, user.key)
       .first();
     if (repeat) return response(await session(user, id));
-    requireThat(row.revision === data.revision, conflict, 409);
+    // Enquanto o suporte trabalha, a tela do dono pode estar em uma revisão
+    // anterior. Encerrar o vínculo não substitui dados nem configurações da loja.
+    requireThat(
+      op === "support-revoke" || row.revision === data.revision,
+      conflict,
+      409,
+    );
     let invite: string | undefined;
     const statements: Statement[] = [];
-    if (op === "review") {
+    if (op === "support-grant" || op === "support-revoke") {
+      requireThat(
+        op === "support-revoke" || data.confirm === true,
+        "Confirme a autorização temporária.",
+      );
+      statements.push(...(await supportStatements(id, op === "support-grant")));
+    } else if (op === "review") {
       const check = z
         .object({
           checkId: title,
@@ -567,8 +626,33 @@ export async function POST(request: Request) {
       statements.push(
         database()
           .prepare("UPDATE companies SET config=? WHERE id=?")
-          .bind(JSON.stringify(next), id),
+          .bind(storeConfig(next), id),
       );
+      // Remover um módulo de uma loja também retira a permissão de colaboradores
+      // e convites pendentes. Reativar não deve restaurar um acesso sem revisão.
+      if (
+        row.subscriber &&
+        config.enabled.some((k) => !next.enabled.includes(k))
+      ) {
+        const { results } = await database()
+          .prepare(
+            'SELECT id,allowed FROM access WHERE company=? AND ("user" IS NULL OR "user"<>?) AND allowed<>?',
+          )
+          .bind(id, row.subscriber, supportAccess)
+          .all<{ id: string; allowed: string }>();
+        for (const member of results) {
+          const previous: string[] = JSON.parse(member.allowed);
+          const remaining = previous.filter((key) =>
+            next.enabled.includes(key),
+          );
+          if (remaining.length !== previous.length)
+            statements.push(
+              database()
+                .prepare("UPDATE access SET allowed=? WHERE company=? AND id=?")
+                .bind(JSON.stringify(remaining), id, member.id),
+            );
+        }
+      }
     } else if (op === "revoke") {
       statements.push(
         database()
@@ -582,9 +666,18 @@ export async function POST(request: Request) {
         "Escolha módulos ativos.",
       );
       if (op === "invite") {
+        requireThat(allowed.length > 0, "Escolha ao menos um módulo.");
         requireThat(
           emailField.parse(data.email) !== user.email,
           "Sua conta já tem acesso.",
+        );
+        // A autorização temporária vencida não deve ocupar o vínculo único.
+        statements.push(
+          database()
+            .prepare(
+              "DELETE FROM access WHERE company=? AND allowed=? AND expires<=?",
+            )
+            .bind(id, supportAccess, Date.now()),
         );
         invite = uid();
         statements.push(
@@ -628,6 +721,12 @@ export async function POST(request: Request) {
     ].includes(op)
       ? (data.entry as { kind: string }).kind
       : null;
+    if (org.supportUntil !== null)
+      requireThat(
+        org.supportUntil > Date.now(),
+        "A autorização de suporte expirou.",
+        403,
+      );
     await commit(user, row, requestId, statements, op, affectedModule);
     return response({ ...(await session(user, id)), invite });
   } catch (e) {

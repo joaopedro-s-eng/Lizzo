@@ -4,6 +4,7 @@ Lizzo é um sistema de gestão modular e multiempresa. Cada negócio tem seus pr
 
 O fundador entra em **Empresas e clientes**. A lista mostra a empresa, o responsável da assinatura, o plano e a situação de acesso. O Mercado Aurora fica como ambiente interno e não é atribuído ao fundador. Só o titular do perfil pode editar seu nome e cargo. A senha só muda após validação de um link enviado por e-mail.
 
+- [Relatório funcional do Essencial, Personalizado e suporte autorizado](docs/relatorio-funcional.md)
 - [Fluxos disponíveis, matriz de permissões e próximos passos](docs/fluxos.md)
 - [Como testar, atualizar uma instalação anterior e planejar a reversão](docs/homologacao.md)
 - [Privacidade, responsabilidades e pendências para uso real](docs/privacidade.md)
@@ -24,7 +25,7 @@ cd Sistema-gerenciamento-financeiro
 code Lizzo.code-workspace
 ```
 
-A página inicial apresenta o plano Essencial por **R$ 140 por mês** e um orçamento personalizado. Contratação e pagamentos são simulados. Não há renovação ou emissão fiscal. Só a recuperação de senha envia e-mail, se configurada. Use dados fictícios e uma senha exclusiva para a homologação.
+A página inicial apresenta o plano Essencial por **R$ 140 por mês** com os 12 recursos de gestão e o editor da empresa incluídos. O Personalizado mantém o mesmo catálogo e prevê ganho de eficiência e mais tokens de IA. A consulta comercial ainda não altera o plano. Contratação e pagamentos são simulados. Não há renovação ou emissão fiscal. Só a recuperação de senha envia e-mail, se configurada. Use dados fictícios e uma senha exclusiva para a homologação.
 
 ## Rodar localmente sem serviços externos
 
@@ -40,18 +41,19 @@ O servidor local escuta somente em 127.0.0.1. Não o exponha pela internet. O pr
 
 | Caminho | Resultado esperado |
 | --- | --- |
-| Página inicial → Personalizar sistema | O formulário coleta nome, contato, segmento, empresa e necessidades. O envio cria uma solicitação de teste. |
+| Página inicial → Consultar Personalizado | O formulário coleta nome, contato, segmento, empresa e necessidades. O envio cria uma solicitação de teste. |
 | Painel da plataforma → Comercial | A lista mostra os 100 pedidos mais recentes. Marque “Em contato” ou “Concluída”. Nenhuma mensagem é enviada. |
 | Página inicial → Assinar por R$ 140/mês | Em outra janela privada, crie uma conta de cliente ou faça login. Preencha nome e segmento da empresa e confirme a simulação. O valor cobrado é zero. |
-| Acessar minha empresa | A empresa começa vazia, com Vendas, Estoque, Financeiro, Clientes e Relatórios. Repetir a simulação mantém a mesma empresa para essa conta. |
+| Acessar minha empresa | A empresa começa vazia, com todos os 12 recursos de gestão ativos. IA segue sem consultas externas. Repetir a simulação mantém a mesma empresa para essa conta. |
 | Entrar | Clientes acessam os espaços autorizados. O fundador vê o diretório, pesquisa empresas e responsáveis e abre os detalhes cadastrais. O acesso à operação do cliente exige autorização. |
-| Personalização | Em um modelo interno, ajuste marca, campos, módulos e cores. A desativação conserva o histórico. A duplicação cria um modelo sem registros. |
+| Personalização | O dono configura a própria loja, incluindo marca, cores, módulos e campos. Desativar preserva os dados e retira as permissões correspondentes da equipe. A duplicação de modelos é interna. |
 | Acessos | Em um modelo interno ou como gestor da empresa, cadastre o nome e o e-mail de teste do colaborador. O link vale 24 horas e precisa ser aberto em uma janela com o e-mail correto. Aceite o convite após criar a conta ou entrar. O link é de uso único. |
 | Continuar com Google | Para contas existentes, entre com senha e escolha Meu perfil → Vincular Google. O botão depende da [configuração do ambiente](docs/google.md). |
 | Meu perfil | Altere seu nome e cargo. O e-mail de login é somente leitura. Nenhuma conta pode alterar o perfil pessoal de outra. |
 | Esqueci minha senha ou Meu perfil → Enviar link de redefinição | Siga o link de uso único em até 15 minutos. Redefinir encerra todas as sessões da conta. |
 | Tema | Escolha Claro, Escuro ou Alto contraste no seletor do topo. A preferência fica no navegador. |
-| Homologação | Execute os oito cenários em um modelo interno, registre cada resultado e exporte o JSON. A atividade recente registra as 15 últimas operações do fluxo principal. Não é um registro completo de auditoria. |
+| Acessos → Suporte do fundador | Só o dono pode autorizar por 24 horas e encerrar antes. O fundador atualiza a lista em Empresas e clientes e abre a empresa com suporte. O acesso permite personalização e operação. O dono mantém o controle da equipe. |
+| Painel da plataforma → Homologação | Execute os oito cenários em um modelo interno, registre cada resultado e exporte o JSON. A atividade recente registra as 15 últimas operações do fluxo principal. Não é um registro completo de auditoria. |
 
 Nunca compartilhe a senha de fundador. O acesso externo à publicação privada continua restrito ao titular. Para testar dois perfis sem compartilhar credenciais, use duas janelas com sessões independentes na instalação local.
 

@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import {
+  ClipboardCheck,
   ArrowUpRight,
   Boxes,
   Building2,
@@ -17,6 +18,7 @@ import { presets, standard, type Platform, type Session } from "@/lib/business";
 import { LeadInbox } from "./commercial";
 import { Mark, parse, post } from "./ui";
 import { Directory } from "./directory";
+import { ReviewHub } from "./homologacao";
 import { ThemePicker } from "./theme";
 
 export function PlatformHome({
@@ -91,6 +93,7 @@ export function PlatformHome({
     { key: "home", label: "Empresas e clientes", Icon: UsersRound },
     { key: "models", label: "Modelos internos", Icon: Layers3 },
     { key: "leads", label: "Comercial", Icon: Inbox },
+    { key: "review", label: "Homologação", Icon: ClipboardCheck },
   ];
   return (
     <div className="platform">
@@ -124,9 +127,7 @@ export function PlatformHome({
       <main className="platform-wrap">
         <div className="platform-title">
           <div>
-            <small className="platform-eyebrow">
-              ADMINISTRAÇÃO · HOMOLOGAÇÃO
-            </small>
+            <small className="platform-eyebrow">ADMINISTRAÇÃO · LIZZO</small>
             <h1>Painel da plataforma</h1>
             <p>
               {data.user} ·{" "}
@@ -160,7 +161,9 @@ export function PlatformHome({
             {problem || error}
           </p>
         )}
-        {tab === "leads" ? (
+        {tab === "review" ? (
+          <ReviewHub data={data} />
+        ) : tab === "leads" ? (
           <LeadInbox />
         ) : tab === "home" ? (
           <>
@@ -177,7 +180,7 @@ export function PlatformHome({
                   Icon: Boxes,
                 },
                 {
-                  label: "Acessos por convite",
+                  label: "Acessos autorizados",
                   value: shared.length,
                   Icon: ShieldCheck,
                 },

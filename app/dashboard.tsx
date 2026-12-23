@@ -35,6 +35,7 @@ import {
   formatMoney,
   numeric,
   dateLabel,
+  canConfigure,
   operational,
   label,
 } from "@/lib/business";
@@ -691,7 +692,7 @@ export default function Dashboard({ report = false }: { report?: boolean }) {
         <section className="card start-card">
           <Layers3 />
           <h2>Nenhum módulo operacional ativo</h2>
-          {s.org.founder ? (
+          {canConfigure(s.org) ? (
             <button className="primary" onClick={() => go("settings")}>
               Escolher módulos
             </button>

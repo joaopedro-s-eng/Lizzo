@@ -521,8 +521,8 @@ console.log(
 );
 const checkout = {
   action: "simulate",
-  business: "Teste Varejo",
-  sector: "Loja",
+  business: "Teste Pizzaria",
+  sector: "Pizzaria",
   confirmSimulation: true,
 };
 await commercial(stranger, checkout, 401);
@@ -537,16 +537,13 @@ const basic = await get(stranger, plan.company);
 assert(!basic.org.founder && !basic.evidence);
 assert.equal(basic.companies.length, 1);
 assert.equal(basic.entries.length, 0);
-assert.deepEqual(basic.org.config.enabled, [
-  "sales",
-  "stock",
-  "finance",
-  "clients",
-  "reports",
-]);
+assert.deepEqual([...basic.org.config.enabled].sort(), [...all].sort());
+assert.equal(basic.org.config.sector, "Pizzaria");
+assert.equal(basic.support.expires, null);
+assert.equal(basic.hasAI, false);
 await get(stranger, id, 403);
 await post(
-  { op: "configure", id: plan.company, revision: 0, config },
+  { op: "review", id: plan.company, revision: 0, check },
   403,
   stranger,
 );
@@ -625,6 +622,186 @@ await post(
 await get(owner, plan.company, 403);
 console.log(
   "PASS · Assinante controla acesso. Fundador sem acesso implícito, convite limitado e revogação",
+);
+// Empresa do assinante, independente do modelo interno e da conta fundadora.
+const storeOp = async (user, op, body = {}, status = 200) => {
+  const current = await get(user, plan.company);
+  return post(
+    { id: plan.company, revision: current.revision, op, ...body },
+    status,
+    user,
+  );
+};
+const original = basic.org.config;
+const five = ["sales", "stock", "finance", "clients", "reports"];
+const reduced = {
+  ...original,
+  enabled: five,
+  brand: "Alameda",
+  accent: "#1751af",
+  names: { sales: "Pedidos" },
+};
+await storeOp(stranger, "configure", { config: reduced });
+assert.deepEqual((await get(stranger, plan.company)).org.config, reduced);
+await storeOp(
+  stranger,
+  "configure",
+  { config: { ...reduced, enabled: ["commission"] } },
+  400,
+);
+await storeOp(
+  stranger,
+  "configure",
+  { config: { ...reduced, enabled: ["expiry"] } },
+  400,
+);
+const customOrder = {
+  key: "mod-encomendas",
+  label: "Encomendas",
+  fields: [{ key: "obs", label: "Observação", type: "text" }],
+};
+const expanded = {
+  ...reduced,
+  enabled: [...original.enabled, customOrder.key],
+  custom: [customOrder],
+};
+const full = await storeOp(stranger, "configure", { config: expanded });
+assert.deepEqual(full.org.config, expanded);
+assert(!full.org.founder && !full.evidence);
+await storeOp(
+  stranger,
+  "invite",
+  {
+    name: "Inválido",
+    email: staff + "@example.test",
+    allowed: ["@lizzo-support"],
+  },
+  400,
+);
+const employeeInvite = await storeOp(stranger, "invite", {
+  name: "Equipe",
+  email: staff + "@example.test",
+  allowed: ["kitchen", "sales"],
+});
+const memberSession = await post(
+  { op: "claim", token: employeeInvite.invite },
+  200,
+  staff,
+);
+assert(
+  !memberSession.support &&
+    !memberSession.org.manager &&
+    !memberSession.org.supportUntil,
+);
+await storeOp(staff, "configure", { config: original }, 403);
+await storeOp(staff, "support-grant", { confirm: true }, 403);
+await storeOp(staff, "support-revoke", {}, 403);
+await storeOp(staff, "review", { check }, 403);
+const off = await storeOp(stranger, "configure", {
+  config: { ...expanded, enabled: [] },
+});
+assert.equal(off.org.config.enabled.length, 0);
+assert.deepEqual((await get(staff, plan.company)).org.config.enabled, []);
+await storeOp(stranger, "configure", { config: expanded });
+assert.deepEqual((await get(staff, plan.company)).org.config.enabled, []);
+console.log(
+  "PASS · Doze recursos no Essencial, edição de identidade, campos e módulos pelo dono, sem promoção da equipe",
+);
+await storeOp(stranger, "support-grant", {}, 400);
+await get(owner, plan.company, 403);
+const granted = await storeOp(stranger, "support-grant", { confirm: true });
+assert(
+  granted.support.expires > Date.now() &&
+    granted.support.expires <= Date.now() + 86400000,
+);
+assert.equal(granted.members.length, 1);
+const another = await commercial(staff, {
+  ...checkout,
+  business: "Outra loja",
+});
+assert.notEqual(another.company, plan.company);
+await get(owner, another.company, 403);
+await get(stranger, another.company, 403);
+await post(
+  { op: "support-grant", id: another.company, revision: 0, confirm: true },
+  403,
+  stranger,
+);
+await storeOp(staff, "support-grant", { confirm: true }, 403);
+await storeOp(staff, "configure", { config: original }, 403);
+const support = await get(owner, plan.company);
+assert.equal(support.org.supportUntil, granted.support.expires);
+assert(
+  !support.evidence &&
+    !support.org.manager &&
+    !support.org.founder &&
+    !support.support,
+);
+assert.deepEqual(support.org.config, expanded);
+assert(
+  (await get(owner)).spaces.some(
+    (space) =>
+      space.id === plan.company &&
+      space.supportUntil === granted.support.expires,
+  ),
+);
+for (const op of [
+  "support-grant",
+  "support-revoke",
+  "review",
+  "invite",
+  "permissions",
+  "revoke",
+  "create",
+])
+  await storeOp(owner, op, { confirm: true, config: original, check }, 403);
+const adjusted = await storeOp(owner, "configure", {
+  config: { ...expanded, brand: "Marca de teste", enabled: ["clients"] },
+});
+assert.equal(adjusted.org.config.brand, "Marca de teste");
+const assisted = await storeOp(owner, "save", {
+  entry: { kind: "clients", name: "Cadastro assistido" },
+});
+assert.equal(assisted.entries.length, 1);
+const view = await get(stranger, plan.company);
+assert.deepEqual(
+  view.support.events.slice(0, 3).map((e) => e.action),
+  ["save", "configure", "support-grant"],
+);
+// O dono pode encerrar o suporte mesmo com a tela aberta antes da alteração do fundador.
+const ended = await post(
+  { op: "support-revoke", id: plan.company, revision: granted.revision },
+  200,
+  stranger,
+);
+assert.equal(ended.support.expires, null);
+assert.equal(ended.support.events[0].action, "support-revoke");
+assert.equal(ended.entries.length, 1);
+await get(owner, plan.company, 403);
+await post(
+  {
+    op: "configure",
+    id: plan.company,
+    revision: ended.revision,
+    config: expanded,
+  },
+  403,
+  owner,
+);
+assert(!(await get(owner)).spaces.some((space) => space.id === plan.company));
+assert.equal(
+  (
+    await fetch(api + "?access=1&id=" + plan.company, {
+      headers: headers(owner),
+    })
+  ).status,
+  403,
+);
+await storeOp(stranger, "configure", { config: expanded });
+await storeOp(stranger, "revoke", { member: ended.members[0].id });
+await get(staff, plan.company, 403);
+console.log(
+  "PASS · Só o dono autoriza suporte. Fundador personaliza e opera sem gerenciar acessos ou homologar, com histórico e revogação",
 );
 const profile = async (user, body, status = 200, view = "") =>
   receive(
@@ -830,6 +1007,10 @@ export const fixtures = {
   staff,
   photo: photo.image,
   latest: state,
+  company: plan.company,
+  stranger,
+  get,
+  storeOp,
   headers,
   auth,
 };

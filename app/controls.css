@@ -1049,3 +1049,27 @@ select {
     display: none;
   }
 }
+.support-card {
+  margin-bottom: 20px;
+}
+.support-card p, .support-card details {
+  line-height: 1.55;
+  color: var(--copy, #526374);
+}
+.support-card summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.support-card small {
+  display: block;
+  margin-block: 5px;
+}
+.config-warning {
+  margin: 16px 0;
+  padding: 12px 16px;
+  font-size: 14px;
+  line-height: 1.5;
+  border-radius: 10px;
+  color: var(--notice-text, #81501a);
+  background: var(--notice-surface, #fff7e5);
+}

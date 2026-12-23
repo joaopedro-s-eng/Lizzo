@@ -1,10 +1,27 @@
-export const simpleModules = [
-  "sales",
-  "stock",
-  "finance",
-  "clients",
-  "reports",
-];
+import { options, type Config } from "./business";
+
+// IA tem uma chave própria, mas ainda não há provedor de consultas ativo.
+export const essentialModules = options.filter((key) => key !== "ai");
+const legacyModules = ["sales", "stock", "finance", "clients", "reports"];
+
+// Só a antiga assinatura fixa precisa de atualização. Uma seleção salva, mesmo
+// igual à antiga ou vazia, é sempre uma escolha explícita do proprietário.
+export function companyConfig(raw: string, subscribed: boolean): Config {
+  const { catalogVersion, ...config } = JSON.parse(raw) as Config & {
+    catalogVersion?: number;
+  };
+  if (
+    subscribed &&
+    !catalogVersion &&
+    config.enabled.length === legacyModules.length &&
+    legacyModules.every((key) => config.enabled.includes(key))
+  )
+    config.enabled = [...essentialModules];
+  return config;
+}
+export function storeConfig(config: Config) {
+  return JSON.stringify({ ...config, catalogVersion: 2 });
+}
 export const leadStates = ["Nova", "Em contato", "Concluída"] as const;
 export const priceCents = 14000;
 export type Lead = {

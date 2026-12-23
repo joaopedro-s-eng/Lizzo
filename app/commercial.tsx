@@ -60,7 +60,7 @@ export function LeadInbox() {
     <details open className="card inbox-panel">
       <summary>
         <Inbox />
-        Solicitações de personalização{" "}
+        Consultas sobre o Personalizado{" "}
         <span>
           {count} {count === 1 ? "nova" : "novas"}
         </span>
@@ -188,8 +188,8 @@ export function Checkout() {
                 R$ 140 <small>/ mês</small>
               </strong>
               <p>
-                Vendas, estoque, financeiro, clientes e relatórios para uma
-                empresa.
+                Todos os módulos de gestão para uma empresa. Como dono, você
+                pode escolher os módulos, criar campos e ajustar a marca.
               </p>
               <p className="flex">
                 <Check />

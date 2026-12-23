@@ -26,7 +26,11 @@ function status(item: DirectoryCompany) {
   if (item.kind === "review") return "Revisar titular";
   return item.state === "simulada" ? "Simulada" : item.state || "Sem situação";
 }
-function details(item: DirectoryCompany, invited: boolean) {
+function details(
+  item: DirectoryCompany,
+  invited: boolean,
+  supportUntil?: number | null,
+) {
   const client = item.kind === "client";
   return [
     ["Segmento", item.sector],
@@ -61,20 +65,24 @@ function details(item: DirectoryCompany, invited: boolean) {
       "Acesso operacional",
       item.kind === "internal"
         ? "Ambiente interno"
-        : invited
-          ? "Por convite"
-          : "Restrito",
+        : supportUntil
+          ? "Suporte até " + new Date(supportUntil).toLocaleString("pt-BR")
+          : invited
+            ? "Por convite"
+            : "Restrito",
     ],
   ];
 }
 function CompanyInfo({
   item,
   invited,
+  supportUntil,
   open,
   close,
 }: {
   item: DirectoryCompany;
   invited: boolean;
+  supportUntil?: number | null;
   open: () => void;
   close: () => void;
 }) {
@@ -102,7 +110,7 @@ function CompanyInfo({
           </button>
         </div>
         <dl className="company-details">
-          {details(item, invited).map(([key, value]) => (
+          {details(item, invited, supportUntil).map(([key, value]) => (
             <div key={key}>
               <dt>{key}</dt>
               <dd>{value}</dd>
@@ -112,13 +120,19 @@ function CompanyInfo({
         <p>
           {internal
             ? "Este ambiente contém produtos e movimentações fictícias para testar o sistema."
-            : invited
-              ? "O proprietário controla quais módulos sua conta pode acessar."
-              : "Para acessar registros ou movimentações, o responsável precisa liberar os módulos para sua conta."}
+            : supportUntil
+              ? "O dono autorizou a personalização e a operação desta empresa. As alterações ficam registradas."
+              : invited
+                ? "O proprietário controla quais módulos sua conta pode acessar."
+                : "Para personalizar a loja, peça ao dono que autorize o suporte em Acessos."}
         </p>
         {(internal || invited) && (
           <button className="primary" onClick={open}>
-            {internal ? "Abrir ambiente interno" : "Abrir com convite"}
+            {internal
+              ? "Abrir ambiente interno"
+              : supportUntil
+                ? "Abrir com suporte autorizado"
+                : "Abrir com convite"}
             <ArrowUpRight />
           </button>
         )}
@@ -139,8 +153,8 @@ export function Directory({
   const [scope, filter] = useState("all");
   const [page, go] = useState(0);
   const [selected, select] = useState<string>();
-  const granted = new Set(
-    data.spaces.filter((s) => !s.internal).map((s) => s.id),
+  const granted = new Map(
+    data.spaces.filter((s) => !s.internal).map((s) => [s.id, s.supportUntil]),
   );
   const matches = data.directory.filter((c) => {
     if (
@@ -185,7 +199,7 @@ export function Directory({
         >
           <option value="all">Todas as empresas</option>
           <option value="client">Empresas clientes</option>
-          <option value="granted">Com convite</option>
+          <option value="granted">Com acesso autorizado</option>
           <option value="review">Revisar titular</option>
           <option value="internal">Ambiente interno</option>
         </select>
@@ -239,7 +253,13 @@ export function Directory({
               }
             >
               {allowed || internal ? <ShieldCheck /> : <LockKeyhole />}
-              {internal ? "Interno" : allowed ? "Por convite" : "Restrito"}
+              {internal
+                ? "Interno"
+                : granted.get(c.id)
+                  ? "Suporte"
+                  : allowed
+                    ? "Por convite"
+                    : "Restrito"}
             </span>
             <ChevronRight className="company-more" />
           </button>
@@ -287,6 +307,7 @@ export function Directory({
         <CompanyInfo
           item={active}
           invited={granted.has(active.id)}
+          supportUntil={granted.get(active.id)}
           close={() => select(undefined)}
           open={() => {
             select(undefined);

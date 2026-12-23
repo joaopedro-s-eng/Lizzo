@@ -23,6 +23,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import {
+  canConfigure,
   period,
   warnings,
   label,
@@ -51,7 +52,6 @@ import Dashboard from "./dashboard";
 import { PlatformHome } from "./platform";
 import { ProfileDialog } from "./profile";
 import { ThemePicker } from "./theme";
-import { ReviewPanel, ReviewDialog } from "./homologacao";
 import { FlaskConical } from "lucide-react";
 import { Records, FormDialog, Details, AskAI } from "./records";
 import { Admin, Configuration, Access, AdminDialog } from "./admin";
@@ -64,7 +64,8 @@ function SearchBox() {
     "home",
     ...operational(s.org.config),
     ...(s.org.config.enabled.includes("reports") ? ["reports"] : []),
-    ...(s.org.founder ? ["admin", "settings"] : []),
+    ...(s.org.founder ? ["admin"] : []),
+    ...(canConfigure(s.org) ? ["settings"] : []),
     ...(s.org.manager || (s.org.founder && !s.org.demo) ? ["access"] : []),
   ].filter((k) => label(s.org.config, k).toLowerCase().includes(term));
   const list = s.entries
@@ -111,7 +112,6 @@ function SearchBox() {
 function GlobalDialog({ m }: { m: DialogState }) {
   const { s, show } = useUI();
   const c = s.org.config;
-  if (m.type === "review" && s.org.founder) return <ReviewDialog id={m.key!} />;
   if (m.type === "search") return <SearchBox />;
   if (m.type === "new") {
     const mods = operational(c);
@@ -199,7 +199,7 @@ export default function Workspace() {
   useEffect(() => {
     if (s || portal)
       document.title = s
-        ? s.org.config.name + " · Homologação"
+        ? s.org.config.name + " · Lizzo"
         : "Administração · Lizzo";
   }, [s, portal]);
   function returnToPlatform() {
@@ -385,6 +385,7 @@ export default function Workspace() {
           account: string;
           founder: boolean;
           manager: boolean;
+          supportUntil: number | null;
           enabled: string[];
         };
         if (
@@ -392,6 +393,7 @@ export default function Workspace() {
           (next.account !== active.account ||
             next.founder !== active.org.founder ||
             next.manager !== active.org.manager ||
+            next.supportUntil !== active.org.supportUntil ||
             JSON.stringify(next.enabled) !==
               JSON.stringify(active.org.config.enabled))
         )
@@ -402,6 +404,10 @@ export default function Workspace() {
         inFlight = false;
       }
     }
+    const expires = active.org.supportUntil;
+    const expiryTimer = expires
+      ? setTimeout(() => location.reload(), Math.max(0, expires - Date.now()))
+      : undefined;
     const idleMs = 90000;
     const resume = () => {
       if (document.hidden) return;
@@ -423,6 +429,7 @@ export default function Workspace() {
     return () => {
       cancelled = true;
       clearInterval(timer);
+      clearTimeout(expiryTimer);
       for (const event of events) window.removeEventListener(event, activity);
       document.removeEventListener("visibilitychange", resume);
       window.removeEventListener("focus", resume);
@@ -561,6 +568,7 @@ export default function Workspace() {
     );
   const c = s.org.config,
     founder = s.org.founder,
+    editable = canConfigure(s.org),
     canManage = (founder && !s.org.demo) || s.org.manager;
   const can = (k: string) => c.enabled.includes(k);
   const visible = [
@@ -568,7 +576,8 @@ export default function Workspace() {
     ...operational(c),
     ...(can("reports") ? ["reports"] : []),
     ...(can("ai") ? ["ai"] : []),
-    ...(founder ? ["admin", "settings", "review"] : []),
+    ...(founder ? ["admin"] : []),
+    ...(editable ? ["settings"] : []),
     ...(canManage ? ["access"] : []),
   ];
   const key = visible.includes(page)
@@ -695,11 +704,10 @@ export default function Workspace() {
               </div>
             )}
           </nav>
-          {(founder || canManage) && (
+          {editable && (
             <div className="bottom-nav">
-              {founder && nav("review")}
               {founder && nav("admin")}
-              {founder && nav("settings")}
+              {nav("settings")}
               {canManage && nav("access")}
             </div>
           )}
@@ -766,7 +774,7 @@ export default function Workspace() {
                           : founder
                             ? "Modelo interno"
                             : s.org.manager
-                              ? "Gestor"
+                              ? "Dono da empresa"
                               : "Colaborador")}
                     </small>
                   </span>
@@ -790,7 +798,7 @@ export default function Workspace() {
                         Voltar à plataforma
                       </button>
                     )}
-                    {founder && (
+                    {editable && (
                       <>
                         <button onClick={() => go("settings")}>
                           <Settings />
@@ -817,7 +825,19 @@ export default function Workspace() {
           <div className="trial-bar">
             <div>
               <FlaskConical />
-              <b>{s.org.demo ? "Ambiente interno" : "Homologação"}</b>
+              <b>
+                {s.org.supportUntil
+                  ? "Suporte autorizado até " +
+                    new Date(s.org.supportUntil).toLocaleString("pt-BR", {
+                      day: "2-digit",
+                      month: "2-digit",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })
+                  : founder
+                    ? "Ambiente interno"
+                    : "Ambiente de testes"}
+              </b>
               <span>
                 Use apenas dados fictícios. Não há cobranças nem emissão fiscal.
               </span>
@@ -833,10 +853,8 @@ export default function Workspace() {
               <Dashboard report={key === "reports"} />
             ) : key === "admin" ? (
               <Admin />
-            ) : key === "review" ? (
-              <ReviewPanel />
             ) : key === "settings" ? (
-              <Configuration />
+              <Configuration key={s.revision} />
             ) : key === "access" ? (
               <Access />
             ) : key === "ai" ? (
