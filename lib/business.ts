@@ -154,7 +154,7 @@ export function label(c: Config, key: string) {
         home: "Visão geral",
         review: "Homologação",
         settings: "Personalização",
-        admin: "Painel do fundador",
+        admin: "Modelos internos",
         access: "Acessos",
         moves: "Movimentações de estoque",
       } as Record<string, string>
@@ -211,6 +211,7 @@ export type Company = {
   id: string;
   config: Config;
   founder: boolean;
+  manager: boolean;
   demo: boolean;
 };
 export type Member = {
@@ -220,7 +221,28 @@ export type Member = {
   active: boolean;
   expires: number;
 };
+export type DirectoryCompany = {
+  id: string;
+  name: string;
+  sector: string;
+  created: number | null;
+  kind: "client" | "review" | "internal";
+  contact: string | null;
+  representation: string | null;
+  amount: number | null;
+  state: string | null;
+};
+export type Platform = {
+  platform: true;
+  user: string;
+  representation: string;
+  spaces: { id: string; name: string; sector: string; internal: boolean }[];
+  subscriptions: number;
+  directory: DirectoryCompany[];
+};
 export type Session = {
+  platformAdmin: boolean;
+  representation: string;
   account: string;
   evidence?: import("./homologacao").Evidence;
   user: string;

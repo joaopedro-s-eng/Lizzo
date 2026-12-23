@@ -15,7 +15,7 @@ export const scenarios = [
     id: "acesso",
     title: "Permissões e revogação",
     instruction:
-      "Em um ensaio autorizado com duas identidades, confira a restrição por módulo. Revogue o convite aceito e confira se a segunda conta perdeu o acesso. A publicação privada atual só permite a conta titular.",
+      "Use um modelo interno com duas contas de teste. Confira a restrição por módulo e revogue o acesso. No ambiente interno, duplique o modelo antes de convidar.",
   },
   {
     id: "caixa",

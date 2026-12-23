@@ -38,7 +38,8 @@ export async function GET(r: Request) {
       });
     }
     return reply({
-      subscription: await subscription(user.key),
+      admin: user.isOwner,
+      subscription: user.isOwner ? null : await subscription(user.key),
       email: user.email,
     });
   } catch (e) {
@@ -69,10 +70,7 @@ export async function POST(r: Request) {
     );
     const data = (await r.json()) as Record<string, unknown>;
     if (data.action === "lead") {
-      await throttle(
-        "form:" + clientAddress(r),
-        15,
-      );
+      await throttle("form:" + clientAddress(r), 15);
       const lead = leadInput.parse(data);
       await db()
         .prepare(
@@ -108,6 +106,11 @@ export async function POST(r: Request) {
       data.action === "simulate" && data.confirmSimulation === true,
       "Confirme que esta é uma simulação.",
     );
+    requireThat(
+      !user.isOwner,
+      "Use uma conta de cliente para simular a contratação.",
+      403,
+    );
     const previous = await subscription(user.key);
     if (previous) return reply(previous);
     const org = uid(),
@@ -118,7 +121,7 @@ export async function POST(r: Request) {
       sector,
       enabled: simpleModules,
     };
-    const owner = user.isOwner ? user.key : "platform";
+    const owner = "platform";
     const batch = [
       db()
         .prepare(
@@ -131,22 +134,21 @@ export async function POST(r: Request) {
         )
         .bind(user.key, org, priceCents, Date.now()),
     ];
-    if (!user.isOwner)
-      batch.push(
-        db()
-          .prepare(
-            `INSERT INTO access(id,"user",company,label,email,allowed,expires) VALUES(?,?,?,?,?,?,?)`,
-          )
-          .bind(
-            uid(),
-            user.key,
-            org,
-            user.name,
-            user.email,
-            JSON.stringify(simpleModules),
-            Date.now(),
-          ),
-      );
+    batch.push(
+      db()
+        .prepare(
+          `INSERT INTO access(id,"user",company,label,email,allowed,expires) VALUES(?,?,?,?,?,?,?)`,
+        )
+        .bind(
+          uid(),
+          user.key,
+          org,
+          user.name,
+          user.email,
+          JSON.stringify(simpleModules),
+          Date.now(),
+        ),
+    );
     try {
       await db().batch(batch);
     } catch (e) {

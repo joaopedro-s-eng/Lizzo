@@ -84,7 +84,7 @@ export function Records({ kind }: { kind: string }) {
     kind === "calendar" || kind === "delivery" || kind === "kitchen";
   const fields = c.custom.find((x) => x.key === kind)?.fields;
   const statusesInData = [...new Set(entries.map(stateOf))];
-  let rows = entries.filter(
+  const rows = entries.filter(
     (e) =>
       (filter ? stateOf(e) === filter : e.status !== "Arquivado") &&
       (!only || e.direction === only) &&

@@ -1,4 +1,12 @@
 "use client";
+import {
+  GoogleMark,
+  GoogleSetup,
+  googleAccess,
+  googleMessages,
+  useGoogleAccess,
+} from "./google-access";
+import { ThemePicker } from "./theme";
 import { useState, useEffect, type FormEvent } from "react";
 import {
   Eye,
@@ -101,15 +109,31 @@ export default function Access({
     [busy, setBusy] = useState(false),
     [shown, toggle] = useState(false);
   const [invite, store] = useState("");
+  const { available: googleEnabled, localIssue } = useGoogleAccess();
+  const [notice, notify] = useState("");
+  async function enterGoogle() {
+    if (busy || !googleEnabled) return;
+    setBusy(true);
+    fail("");
+    try {
+      await googleAccess({
+        action: "login",
+        destination: invite ? "login" : destination,
+      });
+    } catch (e) {
+      fail((e as Error).message);
+      setBusy(false);
+    }
+  }
   useEffect(() => {
     let current = true;
+    const code = new URLSearchParams(location.search).get("google");
     const token = location.hash.startsWith("#convite=")
       ? location.hash.slice(9)
       : sessionStorage.getItem("nexo-invite") || "";
     if (token) {
       sessionStorage.setItem("nexo-invite", token);
       history.replaceState(null, "", "/entrar");
-      store(token);
     }
     fetch("/api/auth", { cache: "no-store" })
       .then(async (r) => {
@@ -120,21 +144,41 @@ export default function Access({
         }
         const state = await parse<{ setup: boolean; signedIn: boolean }>(r);
         if (!current) return;
+        if (code) {
+          history.replaceState(history.state, "", location.pathname);
+          if (code === "ok" && state.signedIn) {
+            localStorage.removeItem("nexo-active");
+            localStorage.setItem("nexo-account-changed", String(Date.now()));
+          } else if (code === "ok")
+            fail(
+              "O navegador não confirmou a sessão. Habilite os cookies e tente novamente.",
+            );
+          else if (Object.hasOwn(googleMessages, code)) {
+            if (state.signedIn) notify(googleMessages[code]);
+            else if (code !== "vinculado") fail(googleMessages[code]);
+          }
+        }
+        store(token);
         allowSetup(state.setup);
         setMode(
-          destination === "admin" && state.setup
-            ? "setup"
-            : token
-              ? "register"
-              : subscribe
-                ? "signup"
-                : "login",
+          code === "vincular"
+            ? "login"
+            : destination === "admin" && state.setup
+              ? "setup"
+              : token
+                ? "register"
+                : subscribe
+                  ? "signup"
+                  : "login",
         );
         change(state.signedIn ? "in" : "login");
       })
       .catch((reason: unknown) => {
         if (!current) return;
-        if (reason instanceof Error && /Referência LZ[0-9]{2}\.$/.test(reason.message))
+        if (
+          reason instanceof Error &&
+          /Referência LZ[0-9]{2}\.$/.test(reason.message)
+        )
           fail(reason.message);
         change("error");
       });
@@ -193,7 +237,23 @@ export default function Access({
     }
   }
   if (phase === "in")
-    return subscribe && !invite ? <Checkout /> : <Workspace />;
+    return (
+      <>
+        {subscribe && !invite ? <Checkout /> : <Workspace />}
+        {notice && (
+          <div className="toast" role="status">
+            {notice}
+            <button
+              type="button"
+              onClick={() => notify("")}
+              aria-label="Fechar aviso"
+            >
+              ×
+            </button>
+          </div>
+        )}
+      </>
+    );
   const creating = mode !== "login";
   return (
     <div className="login-shell">
@@ -204,12 +264,14 @@ export default function Access({
             <Mark />
             Lizzo
           </div>
+          <ThemePicker />
           <span>
             <FlaskConical />
             Homologação
           </span>
         </div>
         <div className="login-box">
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- A navegação nativa também funciona no Worker Vinext. */}
           <a className="back-home" href="/">
             Voltar ao início
           </a>
@@ -230,7 +292,9 @@ export default function Access({
           ) : phase === "error" ? (
             <>
               <h1>Conexão indisponível</h1>
-              <p role="alert">{error || "Não foi possível verificar a sua sessão."}</p>
+              <p role="alert">
+                {error || "Não foi possível verificar a sua sessão."}
+              </p>
               <button className="outline" onClick={() => location.reload()}>
                 Tentar novamente
               </button>
@@ -248,14 +312,34 @@ export default function Access({
               </h1>
               <p>
                 {mode === "setup"
-                  ? "Primeiro acesso à homologação. Esta conta vai administrar as empresas de teste."
+                  ? "Crie o primeiro administrador com uma senha. Depois, você poderá vincular o Google em Meu perfil."
                   : mode === "register"
                     ? "Use o e-mail que recebeu o convite e defina sua senha."
                     : subscribe
                       ? "Plano Essencial · R$ 140 por mês. Simulação sem cobrança."
-                      : "Acesse sua empresa com seu e-mail e senha."}
+                      : googleEnabled
+                        ? "Escolha como quer entrar."
+                        : "Entre com seu e-mail e senha."}
               </p>
-              <form onSubmit={submit} key={mode}>
+              {(googleEnabled || localIssue) && mode !== "setup" && (
+                <>
+                  <button
+                    type="button"
+                    className="outline google-button"
+                    onClick={enterGoogle}
+                    disabled={busy || !googleEnabled}
+                    aria-describedby={localIssue ? "google-setup" : undefined}
+                  >
+                    <GoogleMark />
+                    Continuar com Google
+                  </button>
+                  {localIssue && <GoogleSetup issue={localIssue} />}
+                  <div className="login-divider">
+                    <span>ou use seu e-mail</span>
+                  </div>
+                </>
+              )}
+              <form method="post" onSubmit={submit} key={mode}>
                 {creating && (
                   <label>
                     Nome
@@ -313,6 +397,11 @@ export default function Access({
                     </button>
                   </div>
                 </label>
+                {!creating && (
+                  <a className="text-link forgot-link" href="/recuperar-senha">
+                    Esqueci minha senha
+                  </a>
+                )}
                 {creating && (
                   <label>
                     Confirmar senha

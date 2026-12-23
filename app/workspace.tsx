@@ -9,6 +9,7 @@ import {
   Plus,
   Store,
   LogOut,
+  UserRound,
   RefreshCw,
   LoaderCircle,
   X,
@@ -28,6 +29,7 @@ import {
   operational,
   actions,
   type Session,
+  type Platform,
   type Range,
 } from "@/lib/business";
 import {
@@ -46,6 +48,9 @@ import {
   NoData,
 } from "./ui";
 import Dashboard from "./dashboard";
+import { PlatformHome } from "./platform";
+import { ProfileDialog } from "./profile";
+import { ThemePicker } from "./theme";
 import { ReviewPanel, ReviewDialog } from "./homologacao";
 import { FlaskConical } from "lucide-react";
 import { Records, FormDialog, Details, AskAI } from "./records";
@@ -59,7 +64,8 @@ function SearchBox() {
     "home",
     ...operational(s.org.config),
     ...(s.org.config.enabled.includes("reports") ? ["reports"] : []),
-    ...(s.org.founder ? ["admin", "settings", "access"] : []),
+    ...(s.org.founder ? ["admin", "settings"] : []),
+    ...(s.org.manager || (s.org.founder && !s.org.demo) ? ["access"] : []),
   ].filter((k) => label(s.org.config, k).toLowerCase().includes(term));
   const list = s.entries
     .filter((e) =>
@@ -150,6 +156,8 @@ function GlobalDialog({ m }: { m: DialogState }) {
 }
 
 export default function Workspace() {
+  const [portal, setPortal] = useState<Platform>();
+  const [profileOpen, editProfile] = useState(false);
   const [s, set] = useState<Session>(),
     [page, setPage] = useState("home"),
     [m, setM] = useState<DialogState | null>(null),
@@ -165,6 +173,7 @@ export default function Workspace() {
   const lock = useRef(false);
 
   const [retry, setRetry] = useState(0);
+  const [noCompany, setNoCompany] = useState(false);
   function message(text: string) {
     setNote(text);
   }
@@ -183,9 +192,22 @@ export default function Workspace() {
   }
   function adopt(session: Session) {
     set(session);
-    localStorage.setItem("nexo-active", session.org.id);
-
-    document.title = session.org.config.name + " · Homologação";
+    setPortal(undefined);
+    if (!session.platformAdmin)
+      localStorage.setItem("nexo-active", session.org.id);
+  }
+  useEffect(() => {
+    if (s || portal)
+      document.title = s
+        ? s.org.config.name + " · Homologação"
+        : "Administração · Lizzo";
+  }, [s, portal]);
+  function returnToPlatform() {
+    if (lock.current) return;
+    go("home");
+    set(undefined);
+    setReady(false);
+    setRetry((value) => value + 1);
   }
   async function openOrg(id: string, keep = false) {
     if (lock.current) return;
@@ -251,16 +273,31 @@ export default function Workspace() {
         setReady(true);
         return;
       }
-      let id = localStorage.getItem("nexo-active");
-      let r = await fetch("/api" + (id ? "?id=" + id : ""));
-      if (r.status === 403) r = await fetch("/api");
+      const preferred = localStorage.getItem("nexo-active");
+      const r = await fetch(
+        "/api" +
+          (preferred ? "?preferred=" + encodeURIComponent(preferred) : ""),
+        { cache: "no-store" },
+      );
       if (!current) return;
       if (r.status === 401) {
         location.reload();
         return;
       }
-      const value = await parse<Session>(r);
-      if (current) adopt(value);
+      if (r.status === 403) {
+        const detail = (await r.clone().json()) as { code?: string };
+        if (detail.code === "NO_COMPANY") {
+          if (current) setNoCompany(true);
+          return;
+        }
+      }
+      const value = await parse<Session | Platform>(r);
+      if (!current) return;
+      if ("platform" in value) {
+        localStorage.removeItem("nexo-active");
+
+        setPortal(value);
+      } else adopt(value);
     }
     start()
       .catch((e) => {
@@ -275,7 +312,13 @@ export default function Workspace() {
   }, [retry]);
   useEffect(() => {
     function handle(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && !m && s) {
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        e.key.toLowerCase() === "k" &&
+        !m &&
+        !profileOpen &&
+        s
+      ) {
         e.preventDefault();
         show({ type: "search" });
       }
@@ -293,7 +336,7 @@ export default function Workspace() {
       document.removeEventListener("keydown", handle);
       document.removeEventListener("click", away);
     };
-  }, [s, m]);
+  }, [s, m, profileOpen]);
   useEffect(() => {
     if (!note) return;
     const t = setTimeout(() => setNote(""), 3200);
@@ -322,8 +365,12 @@ export default function Workspace() {
     if (!s) return;
     const active = s;
     let cancelled = false;
+    let inFlight = false;
+    let lastActivity = Date.now();
+    // A aba ociosa não mantém o PostgreSQL acordado. A API valida cada operação.
     async function check() {
-      if (document.hidden || cancelled) return;
+      if (document.hidden || cancelled || inFlight) return;
+      inFlight = true;
       try {
         const r = await fetch("/api?id=" + active.org.id + "&access=1", {
           cache: "no-store",
@@ -337,40 +384,119 @@ export default function Workspace() {
         const next = (await r.json()) as {
           account: string;
           founder: boolean;
+          manager: boolean;
           enabled: string[];
         };
         if (
           !cancelled &&
           (next.account !== active.account ||
             next.founder !== active.org.founder ||
+            next.manager !== active.org.manager ||
             JSON.stringify(next.enabled) !==
               JSON.stringify(active.org.config.enabled))
         )
           location.reload();
       } catch {
-        /* The API still checks authorization for every operation. */
+        /* A próxima operação também exige autorização do servidor. */
+      } finally {
+        inFlight = false;
       }
     }
-    const timer = setInterval(check, 30000);
-    document.addEventListener("visibilitychange", check);
-    window.addEventListener("focus", check);
+    const idleMs = 90000;
+    const resume = () => {
+      if (document.hidden) return;
+      lastActivity = Date.now();
+      void check();
+    };
+    const activity = () => {
+      if (Date.now() - lastActivity >= idleMs) resume();
+      else lastActivity = Date.now();
+    };
+    const events = ["pointerdown", "keydown", "wheel"] as const;
+    const timer = setInterval(() => {
+      if (Date.now() - lastActivity < idleMs) void check();
+    }, 30000);
+    for (const event of events)
+      window.addEventListener(event, activity, { passive: true });
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("focus", resume);
     return () => {
       cancelled = true;
       clearInterval(timer);
-      document.removeEventListener("visibilitychange", check);
-      window.removeEventListener("focus", check);
+      for (const event of events) window.removeEventListener(event, activity);
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("focus", resume);
     };
   }, [s]);
+  const profileDialog = profileOpen && (
+    <ProfileDialog
+      close={() => editProfile(false)}
+      updated={(person) => {
+        if (s)
+          set({
+            ...s,
+            user: person.name,
+            representation: person.representation,
+          });
+        if (portal)
+          setPortal({
+            ...portal,
+            user: person.name,
+            representation: person.representation,
+          });
+      }}
+    />
+  );
+  if (portal)
+    return (
+      <>
+        <PlatformHome
+          data={portal}
+          refreshed={setPortal}
+          open={adopt}
+          logout={endSession}
+          profile={() => editProfile(true)}
+          problem={error}
+        />
+        {profileDialog}
+      </>
+    );
   if (!s)
     return (
       <div className="gate">
+        {profileDialog}
         <div className="stack">
           <div className="wordmark">
             <OrgLogo image="" id="" />
             Lizzo
           </div>
+          <ThemePicker />
           {!ready ? (
             <LoaderCircle className="spin" />
+          ) : noCompany ? (
+            <>
+              <h2>Você entrou no Lizzo</h2>
+              <p className="no-company">
+                Sua conta ainda não tem uma empresa vinculada. Se você faz parte
+                de uma equipe, abra o link de acesso enviado pelo gestor.
+              </p>
+              <a className="primary" href="/assinar">
+                Ver plano Essencial
+              </a>
+              <button className="outline" onClick={() => editProfile(true)}>
+                Meu perfil
+              </button>
+              <button
+                onClick={() => {
+                  setNoCompany(false);
+                  setReady(false);
+                  setRetry((value) => value + 1);
+                }}
+              >
+                Atualizar acesso
+              </button>
+              <button onClick={endSession}>Trocar conta</button>
+            </>
           ) : token ? (
             <>
               <h2>Convite para uma empresa</h2>
@@ -424,6 +550,9 @@ export default function Workspace() {
                 Ver plano Essencial
               </a>
               <p className="error">{error}</p>
+              <button className="outline" onClick={() => editProfile(true)}>
+                Meu perfil
+              </button>
               <button onClick={endSession}>Trocar conta</button>
             </>
           )}
@@ -431,14 +560,16 @@ export default function Workspace() {
       </div>
     );
   const c = s.org.config,
-    founder = s.org.founder;
+    founder = s.org.founder,
+    canManage = (founder && !s.org.demo) || s.org.manager;
   const can = (k: string) => c.enabled.includes(k);
   const visible = [
     "home",
     ...operational(c),
     ...(can("reports") ? ["reports"] : []),
     ...(can("ai") ? ["ai"] : []),
-    ...(founder ? ["admin", "settings", "access", "review"] : []),
+    ...(founder ? ["admin", "settings", "review"] : []),
+    ...(canManage ? ["access"] : []),
   ];
   const key = visible.includes(page)
     ? page
@@ -518,7 +649,7 @@ export default function Workspace() {
               </span>
               <span className="org-text">
                 <b>{c.name}</b>
-                <small>{s.org.demo ? "Demonstração" : c.sector}</small>
+                <small>{s.org.demo ? "Ambiente interno" : c.sector}</small>
               </span>
               <ChevronsUpDown />
             </button>
@@ -535,7 +666,7 @@ export default function Workspace() {
                 {founder && (
                   <button onClick={() => show({ type: "create" })}>
                     <Plus />
-                    Nova empresa
+                    Novo modelo
                   </button>
                 )}
               </div>
@@ -564,12 +695,12 @@ export default function Workspace() {
               </div>
             )}
           </nav>
-          {founder && (
+          {(founder || canManage) && (
             <div className="bottom-nav">
-              {nav("review")}
-              {nav("admin")}
-              {nav("settings")}
-              {nav("access")}
+              {founder && nav("review")}
+              {founder && nav("admin")}
+              {founder && nav("settings")}
+              {canManage && nav("access")}
             </div>
           )}
         </aside>
@@ -601,6 +732,7 @@ export default function Workspace() {
               </button>
             </div>
             <div className="flex top-right">
+              <ThemePicker />
               <button
                 title="Atualizar"
                 aria-label="Atualizar"
@@ -627,24 +759,50 @@ export default function Workspace() {
                   <span className="avatar">{initials(s.user)}</span>
                   <span>
                     <b>{s.user}</b>
-                    <small>{founder ? "Fundador" : "Colaborador"}</small>
+                    <small>
+                      {s.representation ||
+                        (s.org.demo
+                          ? "Ambiente interno"
+                          : founder
+                            ? "Modelo interno"
+                            : s.org.manager
+                              ? "Gestor"
+                              : "Colaborador")}
+                    </small>
                   </span>
                   <ChevronDown />
                 </button>
                 {menu === "account" && (
                   <div className="pop user-pop">
                     <small>{s.user}</small>
+                    <button
+                      onClick={() => {
+                        setMenu("");
+                        editProfile(true);
+                      }}
+                    >
+                      <UserRound />
+                      Meu perfil
+                    </button>
+                    {s.platformAdmin && (
+                      <button disabled={busy} onClick={returnToPlatform}>
+                        <Building2 />
+                        Voltar à plataforma
+                      </button>
+                    )}
                     {founder && (
                       <>
                         <button onClick={() => go("settings")}>
                           <Settings />
                           Personalização
                         </button>
-                        <button onClick={() => go("access")}>
-                          <ShieldCheck />
-                          Acessos
-                        </button>
                       </>
+                    )}
+                    {canManage && (
+                      <button onClick={() => go("access")}>
+                        <ShieldCheck />
+                        Acessos
+                      </button>
                     )}
                     <button disabled={busy} onClick={endSession}>
                       <LogOut />
@@ -655,16 +813,19 @@ export default function Workspace() {
               </div>
             </div>
           </header>
+          {profileDialog}
           <div className="trial-bar">
             <div>
               <FlaskConical />
-              <b>Homologação</b>
+              <b>{s.org.demo ? "Ambiente interno" : "Homologação"}</b>
               <span>
                 Use apenas dados fictícios. Não há cobranças nem emissão fiscal.
               </span>
             </div>
-            {founder && key !== "review" && (
-              <button onClick={() => go("review")}>Ver roteiro</button>
+            {s.platformAdmin && (
+              <button disabled={busy} onClick={returnToPlatform}>
+                Voltar à plataforma
+              </button>
             )}
           </div>
           <main key={s.org.id + key}>

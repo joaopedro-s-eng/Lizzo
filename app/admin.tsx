@@ -1,5 +1,5 @@
 "use client";
-import { LeadInbox } from "./commercial";
+
 import { useState, useEffect, useRef } from "react";
 import {
   Plus,
@@ -43,15 +43,15 @@ export function Admin() {
     <>
       <div className="page-title">
         <div>
-          <h1>Painel do fundador</h1>
-          <p>Configure a operação de cada empresa.</p>
+          <h1>Modelos internos</h1>
+          <p>Use dados fictícios para testar cada modelo.</p>
         </div>
         <button className="primary" onClick={() => show({ type: "create" })}>
           <Plus />
-          Nova empresa
+          Novo modelo
         </button>
       </div>
-      <LeadInbox />
+
       <section className="company-grid">
         {s.companies
           .filter((o) => o.founder)
@@ -69,7 +69,7 @@ export function Admin() {
                   <h2>{o.config.name}</h2>
                   <small>
                     {o.config.sector}
-                    {o.demo ? " · Demonstração" : ""}
+                    {o.demo ? " · Ambiente interno" : ""}
                   </small>
                 </span>
               </div>
@@ -99,7 +99,7 @@ export function Admin() {
                   </button>
                 ) : (
                   <button className="primary" onClick={() => openOrg(o.id)}>
-                    Abrir empresa
+                    Abrir modelo
                   </button>
                 )}
               </div>
@@ -139,6 +139,11 @@ function ModuleList({
 }
 export function Access() {
   const { s, show } = useUI();
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(tick);
+  }, []);
   return (
     <>
       <div className="page-title">
@@ -158,7 +163,9 @@ export function Access() {
         <h2>Pessoas com acesso</h2>
         <div className="member flex between">
           <b>{s.user}</b>
-          <span className="badge good">Fundador</span>
+          <span className="badge good">
+            {s.org.manager ? "Gestor da empresa" : "Gestor do modelo"}
+          </span>
         </div>
         {s.members.map((m) => (
           <div className="member flex between wrap" key={m.id}>
@@ -167,7 +174,7 @@ export function Access() {
               <small>
                 {m.active
                   ? "Ativo"
-                  : m.expires < Date.now()
+                  : m.expires <= now
                     ? "Convite expirado"
                     : "Convite pendente"}{" "}
                 ·{" "}
@@ -265,10 +272,12 @@ export function Configuration() {
           <Paintbrush />
           Identidade visual
         </button>
-        <button onClick={() => go("access")}>
-          <ShieldCheck />
-          Acessos
-        </button>
+        {!s.org.demo && (
+          <button onClick={() => go("access")}>
+            <ShieldCheck />
+            Acessos
+          </button>
+        )}
       </div>
       {tab === "modules" ? (
         <>
@@ -563,7 +572,7 @@ export function AdminDialog({ m }: { m: DialogState }) {
     [copied, setCopied] = useState(false);
   if (m.type === "create")
     return (
-      <Dialog title={copy ? "Duplicar modelo" : "Nova empresa"}>
+      <Dialog title={copy ? "Duplicar modelo" : "Novo modelo"}>
         <form
           className="stack"
           onSubmit={(e) => {
@@ -574,18 +583,16 @@ export function AdminDialog({ m }: { m: DialogState }) {
             config.sector = sector;
             config.brand = String(f.get("brand"));
             config.logo = "";
-            save(
-              "create",
-              { config },
-              "Empresa criada com registros em branco.",
-            ).catch(() => {});
+            save("create", { config }, "Modelo criado sem registros.").catch(
+              () => {},
+            );
           }}
         >
           <Field
             label="Nome da empresa"
             name="name"
             required
-            placeholder="Nome do cliente"
+            placeholder="Ex. Loja de teste"
           />
           {!copy && (
             <label>
@@ -624,7 +631,7 @@ export function AdminDialog({ m }: { m: DialogState }) {
               ? "A cópia inclui os módulos, nomes e cores. Cadastros, histórico, acessos e logotipo começam em branco."
               : "Depois de criar, você pode ativar ou retirar qualquer módulo em Personalização."}
           </p>
-          <Footer action="Criar empresa" />
+          <Footer action="Criar modelo" />
         </form>
       </Dialog>
     );

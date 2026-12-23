@@ -1,11 +1,13 @@
 import type { Statement } from "@/lib/storage";
-import { database, bucket } from "@/lib/runtime";
+import { database, bucket, mode } from "@/lib/runtime";
 import { z, ZodError } from "zod";
 import { requireLogin, inviteDigest, emailField } from "@/lib/auth";
 import {
   configSchema,
   type Config,
   type Company,
+  type Platform,
+  type DirectoryCompany,
   type Entry,
   type Session,
   uid,
@@ -24,7 +26,10 @@ const response = (body: unknown, status = 200) =>
   });
 const conflict =
   "Os dados mudaram em outra sessão. Atualize antes de tentar novamente.";
+class NoCompany extends BusinessError {}
 function fail(error: unknown) {
+  if (error instanceof NoCompany)
+    return response({ error: error.message, code: "NO_COMPANY" }, error.status);
   if (error instanceof BusinessError)
     return response({ error: error.message }, error.status);
   if (error instanceof ZodError)
@@ -34,7 +39,10 @@ function fail(error: unknown) {
     );
   if (error instanceof Error && /UNIQUE constraint/.test(error.message))
     return response({ error: conflict }, 409);
-  console.error("Lizzo service", error instanceof Error ? error.name : "failed");
+  console.error(
+    "Lizzo service",
+    error instanceof Error ? error.name : "failed",
+  );
   return response(
     { error: "A operação falhou. Confira a conexão e tente novamente." },
     500,
@@ -45,16 +53,23 @@ type OrgRecord = {
   config: string;
   owner: string;
   demo_for?: string;
+  created: number;
   revision: number;
   allowed: string | null;
+  subscriber: string | null;
 };
 type Context = Awaited<ReturnType<typeof requireLogin>>;
+// A amostra é um recurso interno sem vínculo com accounts ou access.
+const sampleId = "e3fb5b07-27f3-49f2-93e4-5d6c6cb17641";
+const studio = (user: Context) => "studio:" + user.key;
 function company(row: OrgRecord, user: Context): Company {
   const config: Config = JSON.parse(row.config);
   // A marca padrão antiga pode estar salva em empresas anteriores à mudança.
   if (config.brand === "Nexo") config.brand = "Lizzo";
+  const demo = row.id === sampleId && row.owner === "demo";
   const founder =
-    user.isOwner && (row.owner === user.key || row.owner === "platform");
+    user.isOwner && !row.subscriber && (demo || row.owner === studio(user));
+  const manager = !user.isOwner && row.subscriber === user.key;
   if (!founder) {
     const allowed: string[] = JSON.parse(row.allowed || "[]");
     config.enabled = config.enabled.filter((m) => allowed.includes(m));
@@ -63,16 +78,83 @@ function company(row: OrgRecord, user: Context): Company {
       Object.entries(config.names).filter(([k]) => config.enabled.includes(k)),
     );
   }
-  return { id: row.id, config, founder, demo: !!row.demo_for };
+  return { id: row.id, config, founder, manager, demo };
 }
 async function orgs(user: Context) {
   const { results } = await database()
     .prepare(
-      `SELECT c.*,a.allowed FROM companies c LEFT JOIN access a ON c.id=a.company AND a."user"=? WHERE ((c.owner=? OR c.owner='platform') AND ?=1) OR a."user"=? ORDER BY c.created`,
+      `SELECT c.*,a.allowed,sub.account AS subscriber FROM companies c
+        LEFT JOIN access a ON c.id=a.company AND a."user"=?
+        LEFT JOIN subscriptions sub ON sub.company=c.id
+        WHERE (c.owner<>'demo' AND a."user"=?)
+           OR (?=1 AND sub.company IS NULL AND c.demo_for IS NULL AND
+               (c.owner=? OR (c.owner='demo' AND c.id=?)))
+        ORDER BY c.created`,
     )
-    .bind(user.key, user.key, Number(user.isOwner), user.key)
+    .bind(user.key, user.key, Number(user.isOwner), studio(user), sampleId)
     .all<OrgRecord>();
   return results;
+}
+// Diretório comercial somente para o titular. Não consulta entradas, fotos, equipe ou e-mails.
+async function platform(user: Context): Promise<Platform> {
+  requireThat(user.isOwner, "Acesso restrito.", 403);
+  const authorized = await orgs(user);
+  const rows = authorized.filter((row) => row.owner !== "demo");
+  const sample = authorized.find(
+    (row) => row.id === sampleId && row.owner === "demo",
+  );
+  const example = sample ? company(sample, user).config : standard();
+  const column = (key: "name" | "sector") =>
+    mode() === "postgres"
+      ? `c.config::jsonb->>'${key}'`
+      : `json_extract(c.config,'$.${key}')`;
+  const { results } = await database()
+    .prepare(
+      `SELECT
+    c.id,${column("name")} AS name,${column("sector")} AS sector,
+    coalesce(s.created,c.created) AS created,
+    CASE WHEN a.id IS NULL THEN 'review' ELSE 'client' END AS kind,
+    a.name AS contact, a.representation, s.amount, s.state
+    FROM companies c
+    LEFT JOIN subscriptions s ON s.company=c.id
+    LEFT JOIN accounts a ON s.account=a.id AND a.id<>?
+    WHERE c.demo_for IS NULL AND c.owner NOT IN ('demo','archived-demo') AND
+      (s.company IS NOT NULL OR c.owner='platform' OR c.owner=?)
+    ORDER BY CASE WHEN a.id IS NULL THEN 1 ELSE 0 END, coalesce(s.created,c.created) DESC,c.id`,
+    )
+    .bind(user.key, user.key)
+    .all<DirectoryCompany>();
+  // Uma amostra sem assinatura não cria empresa no banco durante o login.
+  const directory: DirectoryCompany[] = [
+    ...results,
+    {
+      id: sampleId,
+      name: example.name,
+      sector: example.sector,
+      created: sample?.created ?? null,
+      kind: "internal",
+      contact: null,
+      representation: null,
+      amount: null,
+      state: null,
+    },
+  ];
+  return {
+    platform: true,
+    user: user.name,
+    representation: user.representation,
+    subscriptions: results.filter((row) => row.kind === "client").length,
+    directory,
+    spaces: rows.map((row) => {
+      const { config, founder } = company(row, user);
+      return {
+        id: row.id,
+        name: config.name,
+        sector: config.sector,
+        internal: founder,
+      };
+    }),
+  };
 }
 function writeRows(org: string, rows: Entry[]) {
   const queries = [];
@@ -108,10 +190,10 @@ async function newCompany(
     )
     .bind(
       id,
-      user.key,
+      demo ? "demo" : studio(user),
       JSON.stringify(config),
       Date.now(),
-      demo ? user.key : null,
+      null,
     );
   try {
     await database().batch([
@@ -122,8 +204,8 @@ async function newCompany(
     if (!(e instanceof Error && /UNIQUE constraint/.test(e.message))) throw e;
     const existing = (await orgs(user)).find((org) =>
       demo
-        ? org.demo_for === user.key
-        : org.id === id && org.owner === user.key,
+        ? org.id === sampleId && org.owner === "demo"
+        : org.id === id && org.owner === studio(user),
     );
     if (!existing) throw e;
     return existing.id;
@@ -173,18 +255,22 @@ function visible(entries: Entry[], c: Config) {
       return e;
     });
 }
-async function session(user: Context, requested?: string): Promise<Session> {
-  let choices = await orgs(user);
-  if (!choices.length && !requested) {
-    requireThat(
-      user.isOwner,
-      "Acesso não autorizado. Entre com a conta titular ou aceite um convite válido.",
-      403,
-    );
-    await newCompany(user, uid(), standard(), true);
-    choices = await orgs(user);
-  }
-  const row = requested ? choices.find((o) => o.id === requested) : choices[0];
+async function session(
+  user: Context,
+  requested?: string,
+  preferred?: string | null,
+): Promise<Session> {
+  const choices = await orgs(user);
+  requireThat(
+    requested || !user.isOwner,
+    "Escolha um ambiente explicitamente.",
+    403,
+  );
+  if (!requested && !choices.length)
+    throw new NoCompany("Sua conta ainda não tem uma empresa vinculada.", 403);
+  const row = requested
+    ? choices.find((o) => o.id === requested)
+    : (choices.find((o) => o.id === preferred) ?? choices[0]);
   requireThat(
     row,
     "Empresa indisponível. Volte para a lista de empresas.",
@@ -195,26 +281,29 @@ async function session(user: Context, requested?: string): Promise<Session> {
     await getEntries(row.id, active.config.enabled),
     active.config,
   );
-  const members = active.founder
-    ? (
-        await database()
-          .prepare(
-            `SELECT id,label,allowed,"user" IS NOT NULL AS active,expires FROM access WHERE company=?`,
-          )
-          .bind(row.id)
-          .all<{
-            id: string;
-            label: string;
-            allowed: string;
-            active: number;
-            expires: number;
-          }>()
-      ).results.map((m) => ({
-        ...m,
-        allowed: JSON.parse(m.allowed),
-        active: !!m.active,
-      }))
-    : [];
+  const members =
+    (active.founder && !active.demo) || active.manager
+      ? (
+          await database()
+            .prepare(
+              `SELECT m.id,coalesce(a.name,m.label) AS label,m.allowed,m."user" IS NOT NULL AS active,m.expires
+              FROM access m LEFT JOIN accounts a ON a.id=m."user"
+              WHERE m.company=? AND (m."user" IS NULL OR m."user"<>?)`,
+            )
+            .bind(row.id, user.key)
+            .all<{
+              id: string;
+              label: string;
+              allowed: string;
+              active: number;
+              expires: number;
+            }>()
+        ).results.map((m) => ({
+          ...m,
+          allowed: JSON.parse(m.allowed),
+          active: !!m.active,
+        }))
+      : [];
   const evidence = active.founder
     ? {
         reviews: (
@@ -238,9 +327,13 @@ async function session(user: Context, requested?: string): Promise<Session> {
   return {
     evidence,
     org: active,
+    platformAdmin: user.isOwner,
+    representation: user.representation,
     user: user.name,
     account: user.key,
-    companies: choices.map((r) => company(r, user)),
+    companies: choices
+      .filter((r) => r.id === row.id || (r.owner !== "demo" && !active.demo))
+      .map((r) => company(r, user)),
     entries,
     members,
     revision: row.revision,
@@ -257,6 +350,7 @@ export async function GET(request: Request) {
       const org = company(row, user);
       return response({
         founder: org.founder,
+        manager: org.manager,
         enabled: org.config.enabled,
         account: user.key,
       });
@@ -280,7 +374,10 @@ export async function GET(request: Request) {
         },
       });
     }
-    return response(await session(user, id || undefined));
+    if (!id && user.isOwner) return response(await platform(user));
+    return response(
+      await session(user, id || undefined, params.get("preferred")),
+    );
   } catch (e) {
     return fail(e);
   }
@@ -353,6 +450,22 @@ export async function POST(request: Request) {
     const data = (await request.json()) as Record<string, unknown>;
     const op = title.parse(data.op),
       requestId = uuid.parse(data.request);
+    if (op === "demo") {
+      requireThat(user.isOwner, "Acesso restrito.", 403);
+      const demo = (await orgs(user)).find(
+        (r) => r.id === sampleId && r.owner === "demo",
+      );
+      if (!demo) await newCompany(user, sampleId, standard(), true);
+      return response(await session(user, sampleId));
+    }
+    if (op === "create" && data.id === undefined) {
+      requireThat(user.isOwner, "Acesso restrito.", 403);
+      const next = configSchema.parse(data.config);
+      next.logo = "";
+      return response(
+        await session(user, await newCompany(user, requestId, next)),
+      );
+    }
     if (op === "claim") {
       const token = uuid.parse(data.token);
       const item = await database()
@@ -388,21 +501,24 @@ export async function POST(request: Request) {
         "Consultas externas estão desativadas na homologação.",
         403,
       );
-    if (
-      [
-        "review",
-        "create",
-        "configure",
-        "invite",
-        "revoke",
-        "permissions",
-      ].includes(op)
-    )
+    if (["review", "create", "configure"].includes(op))
+      requireThat(org.founder, "Disponível somente nos modelos internos.", 403);
+    if (["invite", "revoke", "permissions"].includes(op)) {
       requireThat(
-        org.founder,
-        "Somente os fundadores podem fazer essa alteração.",
+        !org.demo && (org.founder || org.manager),
+        "Sem permissão para gerenciar esta equipe.",
         403,
       );
+      if (op !== "invite") {
+        const target = await database()
+          .prepare(
+            `SELECT 1 FROM access WHERE company=? AND id=? AND ("user" IS NULL OR "user"<>?)`,
+          )
+          .bind(id, uuid.parse(data.member), user.key)
+          .first();
+        requireThat(target, "Acesso indisponível.", 403);
+      }
+    }
     if (op === "create") {
       const next = configSchema.parse(data.config);
       next.logo = "";
@@ -462,10 +578,14 @@ export async function POST(request: Request) {
     } else if (op === "invite" || op === "permissions") {
       const allowed = z.array(title).max(70).parse(data.allowed);
       requireThat(
-        allowed.every((k) => config.enabled.includes(k)),
+        allowed.every((k) => org.config.enabled.includes(k)),
         "Escolha módulos ativos.",
       );
       if (op === "invite") {
+        requireThat(
+          emailField.parse(data.email) !== user.email,
+          "Sua conta já tem acesso.",
+        );
         invite = uid();
         statements.push(
           database()
@@ -497,7 +617,7 @@ export async function POST(request: Request) {
         ),
       );
     }
-    const module = [
+    const affectedModule = [
       "save",
       "sell",
       "move",
@@ -508,7 +628,7 @@ export async function POST(request: Request) {
     ].includes(op)
       ? (data.entry as { kind: string }).kind
       : null;
-    await commit(user, row, requestId, statements, op, module);
+    await commit(user, row, requestId, statements, op, affectedModule);
     return response({ ...(await session(user, id)), invite });
   } catch (e) {
     return fail(e);

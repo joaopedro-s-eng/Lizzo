@@ -1,0 +1,103 @@
+# Lizzo · Revisão local e implantação controlada
+
+**Esta versão está preparada para revisão local.** Nenhum passo da seção de hospedagem é necessário para testar no computador. Leia também os [fluxos e permissões](fluxos.md) e o [guia de privacidade](privacidade.md).
+
+## 1. Abrir no VS Code e conferir
+
+Abra o arquivo `Lizzo.code-workspace` da cópia de trabalho ou abra a pasta que contém `package.json`, `app` e `scripts`. Use Node.js 24. No terminal integrado, pare com Ctrl+C uma instância anterior de homologação antes de executar o comando.
+
+```bash
+npm run homologar
+```
+
+O comando recompila o código e inicia em [127.0.0.1 na porta 5194](http://127.0.0.1:5194/). A base local é D1 e as imagens ficam no R2 local, sob `.wrangler/nexo-local`. Não é preciso informar credenciais do Supabase. Se a porta já estiver ocupada, encerre o servidor anterior no terminal que o iniciou. Não apague o diretório do banco.
+
+- **Base nova.** O programa cria uma pasta temporária, aplica as migrações em ordem e só então ativa a base. Abra [Administração](http://127.0.0.1:5194/administracao) para cadastrar o primeiro titular fictício. A conta da Netlify é independente.
+- **Base existente da versão anterior.** Com o servidor parado, guarde uma cópia protegida do diretório. O inicializador verifica as colunas de contas e, antes da primeira atualização, cria também uma cópia local cujo nome começa por `.wrangler/nexo-local-antes-perfis-`. Ele aplica as migrações 0004, 0005 e 0006 que estiverem faltando, preserva contas e não repete as migrações iniciais. A cópia inclui dados privados e fica fora do Git. Se o esquema estiver incompleto, pare e investigue antes de prosseguir.
+- **Dois diretórios do projeto.** Cada cópia tem sua própria base local. Use sempre a mesma pasta para reencontrar seus cadastros. O arquivo de ambiente da conexão PostgreSQL não é usado pelo modo D1.
+- **Revisão.** No controle de versão do VS Code, confira os arquivos modificados e os novos em conjunto. Uma publicação parcial, sem as telas, migrações ou API de perfil, pode quebrar o login. O repositório remoto só recebe mudanças após um envio explícito. Se a branch principal estiver conectada à Netlify, seu envio pode disparar publicação automática.
+
+## 2. Teste manual com identidades independentes
+
+Use perfis de navegador separados para o administrador, o gestor e o colaborador. Duas abas do mesmo perfil compartilham cookies. Para testar sem alterar sua base habitual, use uma cópia limpa do projeto com dados fictícios.
+
+| Etapa | O que fazer | Critério de aceite |
+| --- | --- | --- |
+| A | Entre como administrador e recarregue. | Empresas e clientes abre sem selecionar loja. A consulta traz metadados, sem dados operacionais. |
+| B | Consulte o Mercado Aurora, abra o ambiente interno e volte. | Sem proprietário pessoal ou cobrança. Fica fora da contagem de clientes e não permite convidar pessoas. |
+| C | Crie um modelo de loja. Configure módulos, duplique e confira os cadastros. | Configuração copiada, sem registros nem convidados. |
+| D | Em outra sessão, simule uma assinatura em [Assinar](http://127.0.0.1:5194/assinar). Crie um produto fictício. No painel do fundador, atualize e busque o nome do gestor. | O diretório mostra empresa, proprietário cadastrado e plano. Os detalhes indicam acesso restrito e não revelam o produto. |
+| E | O gestor convida o administrador apenas para Clientes. O administrador aceita pelo link e entra. | Acesso limitado a Clientes, sem Estoque, gestão de equipe ou configuração. Após revogar, o servidor nega novas consultas. |
+| F | Alterar o cargo de um colaborador para “Fundador” pelo perfil. | O cargo aparece, mas nenhuma permissão administrativa é criada. |
+| G | O gestor altera o próprio nome. Atualize o diretório pela conta de fundador. | O nome muda no diretório. Não há controle para editar o perfil de outra pessoa ou definir senha no painel. |
+| H | Use uma conta de teste em dois navegadores e siga o [roteiro de recuperação](recuperacao.md). | Sem configuração, a indisponibilidade é explícita. Com envio ativo, só o último link válido funciona e o uso encerra as duas sessões. |
+| I | Alterne Claro, Escuro e Alto contraste. Navegue com teclado e recarregue. | A preferência persiste. Confira menus, tabelas, gráficos, formulários, mensagens, foco e janelas de diálogo. |
+| J | Teste a página comercial, anote um pedido fictício e altere seu status no painel. | A lista só aparece ao abrir Comercial. Um usuário comum não pode consultá-la. |
+| K | Siga o [teste do Google](google.md) com a conta existente e outra nova. | A primeira exige senha para o vínculo. A segunda começa sem empresa. Ao desvincular, as outras sessões são encerradas. |
+| L | Deixe uma loja sem interação por 90 segundos e observe a rede. Retome o uso. | Param os pedidos periódicos de acesso, que recomeçam na primeira interação. A API continua exigindo acesso em toda operação. |
+
+## 3. Verificações automatizadas
+
+Execute na raiz do projeto, com as dependências instaladas. Rode os builds em sequência, pois Vinext e Next geram tipos na mesma área de trabalho.
+
+```bash
+npm run lint
+npm run test:db-config
+npm run build
+npm run test:hml
+npm run typecheck
+npm run test:netlify
+```
+
+- `test:db-config` valida formatos de conexão, TLS e configuração do Google sem sair do computador. As duas suítes de integração simulam os serviços de identidade e e-mail em loopback.
+- `test:hml` monta uma base temporária da revisão anterior, faz backup e atualização, testa o reinício e executa os cenários com um Worker local. Ao final, restaura uma cópia fria para conferir operações, imagem, sessão e revogação.
+- `typecheck` regenera os tipos de rota do Next antes da verificação TypeScript. Isso evita misturar tipos gerados pelos dois compiladores.
+- `test:netlify` exige Linux com PostgreSQL 16 e `pg_virtualenv`. Ele gera um build Next.js e usa um banco temporário local com o papel restrito do servidor. Testa atualização repetida, preservação do titular e arquivamento de uma amostra anterior. Não usa o Supabase remoto.
+- A suíte comum cobre a consulta de responsáveis, edição própria, bloqueio de troca direta, recuperação por caixa simulada, link antigo, uso simultâneo, revogação de sessões, permissões e operações. O PostgreSQL também testa o vencimento. O receptor de teste não envia mensagens a terceiros.
+- A cobertura automatizada não substitui auditoria independente, testes de carga, restauração remota, inspeção de todas as combinações de cores personalizadas ou validação formal de acessibilidade.
+
+## 4. Dados antigos e plano de atualização do PostgreSQL
+
+**Apenas depois de decidir implantar.** Use o [guia do servidor](../supabase/servidor/README.md). A aplicação utiliza o esquema privado `lizzo_app` de 13 tabelas após a etapa 05. O modelo alternativo em `supabase/migrations` não participa deste login.
+
+1. Separe homologação e produção. Registre a versão atual, faça backup protegido do PostgreSQL e ensaie a restauração. Confira se existem empresas, acessos, assinaturas ou amostras antigas. Não use nomes de lojas para inferir titularidade.
+2. Com a instalação inicial, senha do servidor e titular existentes, aplique apenas as migrações pendentes em consultas separadas, na ordem [03_perfis.sql](../supabase/servidor/03_perfis.sql), [04_recuperacao.sql](../supabase/servidor/04_recuperacao.sql) e [05_google.sql](../supabase/servidor/05_google.sql). Se já aplicou 03 e 04, faça somente 05. Não repita o cadastro de administrador nem a geração da senha de banco. Em instalação nova, siga 01 a 05 no guia do servidor.
+3. A etapa 03 cria os campos de perfil e a 04 adiciona o resumo único do link e o vencimento em `accounts`. A 04 também cancela propostas antigas sem aplicá-las e revoga a permissão de escrever nas colunas de pedidos. Se precisar reaplicar a 03, volte a executar 04 e 05 em ordem. A etapa 05 inclui o vínculo Google da conta e a tabela `oauth_requests` com RLS. Nenhuma das três altera senhas. Confira a [configuração do e-mail](recuperacao.md) antes da liberação.
+4. A amostra automática antiga só é arquivada se proprietário e marcador de demonstração apontam para o titular e não há assinatura nem registro de acesso, inclusive convite pendente. O marcador pessoal é removido e o proprietário técnico passa a `archived-demo`. Os identificadores, operações, imagens, revisões e registros permanecem. A nova demonstração usa outro identificador reservado e proprietário técnico `demo`. Não há transferência automática de dados.
+5. A lista marca vínculos antigos sem assinante reconhecido para revisão. Confirme a origem, o responsável e o escopo dos acessos antes de classificar um ambiente antigo. Não há transferência de titularidade automática. Acessos explícitos de equipe são preservados.
+6. Faça a atualização em janela controlada, sem acessos à versão anterior entre a migração e a troca do código. A versão anterior ainda pode criar uma nova amostra vinculada ao titular. A nova versão espera as colunas de perfil e recuperação. Se faltarem colunas ou privilégios, a consulta de disponibilidade pode informar LZ05.
+7. Se autorizado a conferir o banco de homologação configurado no ambiente, rode `npm run supabase:check`. Esta consulta usa a conexão configurada e valida as tabelas, privilégios e titular. Não é parte dos testes locais sem nuvem. Nunca cole valores de conexão em mensagens ou commits.
+8. Só após aprovar o conjunto, publique a revisão numa homologação separada. Repita a matriz acima por HTTPS. Verifique cookies seguros e isolamento com identidades independentes. Evite que previews recebam os segredos do ambiente principal.
+
+### Consulta opcional de inventário
+
+A consulta informa contagens sem expor nomes, e-mails, saldos ou endereços de conexão. Ela não concede acesso.
+
+```sql
+select
+  count(*) filter (where c.owner = a."user") as ambientes_antigos,
+  count(*) filter (where c.demo_for = a."user") as amostras_vinculadas,
+  count(*) filter (where c.owner = 'archived-demo') as amostras_arquivadas,
+  count(*) filter (where c.owner = 'demo') as demonstracoes_internas
+from lizzo_app.companies c
+cross join lizzo_app.stage_admin a
+where a.slot = 1;
+```
+
+### Reversão
+
+Se uma conta visualizar outra empresa indevidamente, interrompa o acesso ao ambiente e preserve evidências. O build anterior tinha uma regra mais ampla para o fundador. Não o reative publicamente como solução de emergência. Reproduza a falha em cópia isolada e verifique as permissões antes de reabrir. Um rollback da Netlify não restaura o banco. Não exclua as colunas de perfil nem descarte dados novos sem um plano de reconciliação. Para restauração local, pare o serviço, preserve a pasta atual sob outro nome e restaure a cópia correspondente à versão em teste.
+
+## 5. Mapa dos arquivos
+
+| Área | Onde revisar |
+| --- | --- |
+| Destino após login, seleção de empresa e retorno | [Workspace](../app/workspace.tsx) e [painel](../app/platform.tsx) |
+| Limites por empresa, demonstração e convites | [API principal](../app/api/route.ts) e [API comercial](../app/api/comercial/route.ts) |
+| Identidade, senha e sessões | [Autenticação](../lib/auth.ts) |
+| Login Google | [Interface](../app/google-access.tsx), [fluxo no servidor](../lib/google-login.ts), [provedor](../lib/google-provider.ts), [teste local](../tests/google.mjs) e [configuração](google.md) |
+| Conexões e inatividade | [PostgreSQL](../scripts/postgres.mjs) e [banco sob demanda](banco-sob-demanda.md) |
+| Perfil e recuperação | [Perfil](../app/profile.tsx), [API do perfil](../app/api/perfil/route.ts), [formulário de recuperação](../app/password-recovery.tsx) e [envio](../lib/recovery-mail.ts) |
+| Aparência | [Seletor](../app/theme.tsx) e [cores, foco e layout](../app/appearance.css) |
+| Banco local e PostgreSQL | [D1 0004](../drizzle/0004_perfis.sql), [D1 0005](../drizzle/0005_recuperacao.sql), [D1 0006](../drizzle/0006_google.sql), [servidor 03](../supabase/servidor/03_perfis.sql), [servidor 04](../supabase/servidor/04_recuperacao.sql) e [servidor 05](../supabase/servidor/05_google.sql) |
+| Testes | [Cenários comuns](../tests/operations.mjs), [restauração D1](../scripts/check-hml.mjs) e [PostgreSQL](../tests/postgres/netlify.mjs) |

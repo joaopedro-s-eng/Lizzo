@@ -1,4 +1,5 @@
 // Servidor Next.js. SQL fixo da aplicação, valores vinculados pelo driver pg.
+import { after } from "next/server";
 import type { PoolClient } from "pg";
 import { getPool } from "../scripts/postgres.mjs";
 import type { Database, Statement } from "./storage";
@@ -9,14 +10,18 @@ export const clientAddress = (r: Request) =>
 
 type Value = string | number | null;
 class Query implements Statement {
-  constructor(readonly text: string, readonly values: Value[] = []) {}
+  constructor(
+    readonly text: string,
+    readonly values: Value[] = [],
+  ) {}
   bind(...values: Value[]) {
     return new Query(this.text, values);
   }
   async execute(client: PoolClient) {
     let index = 0;
     const sql = this.text.replace(/\?/g, () => "$" + ++index);
-    if (this.values.length !== index) throw new Error("Parâmetros SQL inválidos.");
+    if (this.values.length !== index)
+      throw new Error("Parâmetros SQL inválidos.");
     // Sem nome de prepared statement para o pooler em modo transaction.
     const { rows, rowCount } = await client.query(sql, this.values);
     // Os únicos bigint retornados ao cliente são timestamps em milissegundos.
@@ -39,7 +44,9 @@ class Query implements Statement {
   }
 }
 
-async function batch(items: Statement[]): Promise<Awaited<ReturnType<Query["execute"]>>[]> {
+async function batch(
+  items: Statement[],
+): Promise<Awaited<ReturnType<Query["execute"]>>[]> {
   const client: PoolClient = await getPool().connect();
   let broken = false;
   try {
@@ -52,7 +59,11 @@ async function batch(items: Statement[]): Promise<Awaited<ReturnType<Query["exec
     await client.query("COMMIT");
     return results;
   } catch (error) {
-    try { await client.query("ROLLBACK"); } catch { broken = true; }
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      broken = true;
+    }
     if ((error as { code?: string })?.code === "23505")
       throw new Error("UNIQUE constraint");
     throw error;
@@ -72,12 +83,18 @@ export const bucket = () => ({
       [company, id],
     );
     const file = result.rows[0];
-    return file ? {
-      body: new Uint8Array(file.content),
-      httpMetadata: { contentType: String(file.mime) },
-    } : null;
+    return file
+      ? {
+          body: new Uint8Array(file.content),
+          httpMetadata: { contentType: String(file.mime) },
+        }
+      : null;
   },
-  async put(key: string, file: ArrayBuffer, options: { httpMetadata: { contentType: string } }) {
+  async put(
+    key: string,
+    file: ArrayBuffer,
+    options: { httpMetadata: { contentType: string } },
+  ) {
     const [company, id] = key.split("/");
     await getPool().query(
       "INSERT INTO lizzo_app.images(company,id,content,mime) VALUES($1,$2,$3,$4)",
@@ -85,3 +102,18 @@ export const bucket = () => ({
     );
   },
 });
+
+export const deferMail = (run: () => Promise<void>) => after(run);
+export function serverSettings() {
+  return {
+    origin: process.env.LIZZO_APP_URL,
+    supabaseURL: process.env.SUPABASE_URL,
+    supabaseKey: process.env.SUPABASE_PUBLISHABLE_KEY,
+    from: process.env.LIZZO_EMAIL_FROM,
+    apiKey: process.env.RESEND_API_KEY,
+    local:
+      !process.env.NETLIFY &&
+      ["127.0.0.1", "localhost"].includes(getPool().options.host ?? ""),
+    testPort: process.env.LIZZO_TEST_MAIL_PORT,
+  };
+}

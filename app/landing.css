@@ -1,6 +1,6 @@
 .nexo-landing {
-  background: white;
-  color: #142e2b;
+  background: var(--surface);
+  color: var(--heading, #142e2b);
   --deep: #11352e;
   --green: #00825f;
   --text: #52625f;
@@ -32,10 +32,10 @@
   margin-inline: auto;
 }
 .site-bar {
-  background: white;
+  background: var(--surface);
   position: relative;
   z-index: 4;
-  border-bottom: 1px solid #e8eeeb;
+  border-bottom: 1px solid var(--edge, #e8eeeb);
 }
 .site-row,
 .site-links,
@@ -70,7 +70,7 @@
 .nexo-landing footer a:last-child {
   font-size: 15px;
   font-weight: 525;
-  color: #2f4441;
+  color: var(--heading, #2f4441);
   letter-spacing: -0.02em;
 }
 .site-enter {
@@ -106,12 +106,12 @@
   box-shadow: 0 4px 12px #06584116;
 }
 .nexo-landing .site-secondary {
-  background: white;
-  color: #193f36;
-  border-color: #c3d4ce;
+  background: var(--surface);
+  color: var(--heading, #193f36);
+  border-color: var(--edge, #c3d4ce);
 }
 .nexo-landing .site-secondary:hover {
-  background: #f1faf6;
+  background: var(--accent-surface, #f1faf6);
   color: var(--deep);
 }
 .site-cta svg {
@@ -128,7 +128,7 @@
   display: none;
 }
 .site-hero {
-  background: linear-gradient(110deg, #fff 8%, #f7fcf9 61%, #edf9f1);
+  background: linear-gradient(110deg, var(--surface) 8%, var(--quiet-surface, #f7fcf9) 61%, var(--accent-surface, #edf9f1));
 }
 .hero-two {
   display: grid;
@@ -144,8 +144,8 @@
 }
 .site-eyebrow {
   gap: 8px;
-  color: #006951;
-  background: #e3f6ed;
+  color: var(--accent-text, #006951);
+  background: var(--accent-surface, #e3f6ed);
   font-size: 14px;
   line-height: 1.4;
   font-weight: 580;
@@ -163,7 +163,7 @@
   letter-spacing: -0.072em;
   line-height: 1.065;
   font-weight: 685;
-  color: #122f2a;
+  color: var(--heading, #122f2a);
 }
 .hero-copy h1 em {
   font-style: normal;
@@ -184,7 +184,7 @@
   margin: 32px 0 20px;
 }
 .hero-detail {
-  color: #62736e;
+  color: var(--copy, #62736e);
   gap: 6px;
   font-size: 14px;
   letter-spacing: -0.015em;
@@ -219,8 +219,8 @@
 .sale-float,
 .chart-float {
   position: absolute;
-  background: white;
-  border: 1px solid #f5f8f5;
+  background: var(--surface);
+  border: 1px solid var(--edge, #f5f8f5);
   border-radius: 16px;
   box-shadow:
     0 12px 32px #1b4e3d20,
@@ -240,8 +240,8 @@
   width: 39px;
   height: 39px;
   border-radius: 50%;
-  background: #daf7e9;
-  color: #009465;
+  background: var(--accent-surface, #daf7e9);
+  color: var(--accent-text, #009465);
 }
 .sale-float svg {
   width: 22px;
@@ -258,7 +258,7 @@
   font-weight: 625;
 }
 .sale-float small {
-  color: #637570;
+  color: var(--copy, #637570);
   margin-top: 3px;
 }
 .chart-float {
@@ -270,16 +270,16 @@
 .chart-float > div {
   font-size: 14px;
   font-weight: 500;
-  color: #485e57;
+  color: var(--copy, #485e57);
   justify-content: space-between;
   gap: 5px;
 }
 .chart-float > div span:last-child {
-  color: #05825c;
+  color: var(--accent-text, #05825c);
   font-size: 12px;
   font-weight: 620;
   gap: 4px;
-  background: #e2f8ec;
+  background: var(--accent-surface, #e2f8ec);
   padding: 3px 6px;
   border-radius: 6px;
 }
@@ -301,14 +301,14 @@
   overflow: visible;
 }
 .sector-band {
-  border-top: 1px solid #e7efea;
+  border-top: 1px solid var(--edge, #e7efea);
   padding: 39px 0 0;
 }
 .band-label {
   text-align: center;
   font-size: 14px;
   font-weight: 575;
-  color: #5f706a;
+  color: var(--copy, #5f706a);
   margin-bottom: 19px;
 }
 .sector-switch {
@@ -320,7 +320,7 @@
   letter-spacing: -0.026em;
   gap: 11px;
   padding: 13px 18px;
-  color: #46625b;
+  color: var(--copy, #46625b);
   border-radius: 12px;
   font-weight: 570;
 }
@@ -331,8 +331,8 @@
 }
 .sector-switch button[aria-pressed="true"],
 .sector-switch button:hover {
-  background: #eaf8f1;
-  color: #007657;
+  background: var(--accent-surface, #eaf8f1);
+  color: var(--accent-text, #007657);
 }
 .example-business {
   margin-top: 36px;
@@ -342,7 +342,7 @@
   gap: 8%;
   padding: clamp(32px, 5vw, 70px);
   border-radius: 28px;
-  background: #edf7f1;
+  background: var(--accent-surface, #edf7f1);
   scroll-margin-top: 25px;
 }
 .site-kicker {
@@ -350,7 +350,7 @@
   text-transform: uppercase;
   letter-spacing: 0.13em;
   font-weight: 680;
-  color: #017a57;
+  color: var(--accent-text, #017a57);
   display: block;
   margin-bottom: 14px;
 }
@@ -378,10 +378,10 @@
 }
 .business-preview {
   padding: 12px 26px;
-  background: white;
+  background: var(--surface);
   border-radius: 17px;
   box-shadow: 0 9px 40px #1958380d;
-  border: 1px solid #dbeae3;
+  border: 1px solid var(--edge, #dbeae3);
   font-size: 15px;
 }
 .business-preview > div {
@@ -390,7 +390,7 @@
   gap: 9px;
 }
 .business-preview > div + div {
-  border-top: 1px solid #e9efec;
+  border-top: 1px solid var(--edge, #e9efec);
 }
 .business-preview b {
   margin-right: auto;
@@ -401,7 +401,7 @@
   color: var(--green);
 }
 .business-preview small {
-  color: #74857c;
+  color: var(--copy, #74857c);
 }
 .business-preview strong {
   font-weight: 580;
@@ -432,7 +432,7 @@
   font-size: 16px;
 }
 .site-price {
-  background: #f5f9f7;
+  background: var(--quiet-surface, #f5f9f7);
   text-align: center;
 }
 .price-grid {
@@ -448,8 +448,8 @@
   flex-direction: column;
   padding: 36px;
   border-radius: 23px;
-  background: white;
-  border: 1px solid #dbe7df;
+  background: var(--surface);
+  border: 1px solid var(--edge, #dbe7df);
 }
 .price-grid article:first-child {
   background: #103e35;
@@ -488,7 +488,7 @@
 }
 .price-grid li svg {
   width: 17px;
-  color: #06946a;
+  color: var(--accent-text, #06946a);
 }
 .price-grid article:first-child li svg {
   color: #8ceec1;
@@ -505,7 +505,7 @@
 }
 .pricing-note {
   font-size: 14px;
-  color: #5f736b;
+  color: var(--copy, #5f736b);
 }
 .site-faq {
   display: grid;
@@ -513,7 +513,7 @@
   gap: 48px;
 }
 .site-faq details {
-  border-bottom: 1px solid #dae6e1;
+  border-bottom: 1px solid var(--edge, #dae6e1);
 }
 .site-faq summary {
   padding: 20px 0;
@@ -539,7 +539,7 @@
   font-size: 16px;
 }
 .nexo-landing footer {
-  border-top: 1px solid #e4ede9;
+  border-top: 1px solid var(--edge, #e4ede9);
 }
 .nexo-landing footer > div {
   padding-block: 36px;
@@ -555,7 +555,7 @@
 }
 .landing-dialog {
   width: min(570px, 94vw);
-  color: #1a3930;
+  color: var(--heading, #1a3930);
   --brand: #00825f;
   --brand-ink: white;
 }
@@ -708,8 +708,8 @@
     left: 0;
     right: 0;
     padding: 20px 5%;
-    background: white;
-    border-top: 1px solid #e1ebe5;
+    background: var(--surface);
+    border-top: 1px solid var(--edge, #e1ebe5);
     box-shadow: 0 15px 20px #012d1610;
   }
   .hero-two {
@@ -795,7 +795,7 @@
     width: 89%;
   }
   .site-hero {
-    background: linear-gradient(180deg, #fff, #f3faf5);
+    background: linear-gradient(180deg, var(--surface), var(--quiet-surface, #f3faf5));
   }
   .hero-two {
     padding-top: 36px;

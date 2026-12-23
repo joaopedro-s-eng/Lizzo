@@ -2,6 +2,18 @@
 
 Lizzo é um sistema de gestão modular e multiempresa. Cada negócio tem seus próprios usuários, módulos e dados de vendas, estoque, financeiro, agenda e logística.
 
+O fundador entra em **Empresas e clientes**. A lista mostra a empresa, o responsável da assinatura, o plano e a situação de acesso. O Mercado Aurora fica como ambiente interno e não é atribuído ao fundador. Só o titular do perfil pode editar seu nome e cargo. A senha só muda após validação de um link enviado por e-mail.
+
+- [Fluxos disponíveis, matriz de permissões e próximos passos](docs/fluxos.md)
+- [Como testar, atualizar uma instalação anterior e planejar a reversão](docs/homologacao.md)
+- [Privacidade, responsabilidades e pendências para uso real](docs/privacidade.md)
+- [Configuração da recuperação por e-mail e testes sem envio externo](docs/recuperacao.md)
+- [Ativar o login Google via Supabase Auth](docs/google.md)
+- [Banco sob demanda, inatividade e teste opcional do Neon](docs/banco-sob-demanda.md)
+- [Análise das próximas etapas para equipe, PDV, arquivos e integrações](docs/arquitetura.md)
+
+**Antes de publicar**, faça backup. Em uma instalação com titular cadastrado, aplique no banco de homologação somente as etapas pendentes, nesta ordem — [03_perfis.sql](supabase/servidor/03_perfis.sql), [04_recuperacao.sql](supabase/servidor/04_recuperacao.sql) e [05_google.sql](supabase/servidor/05_google.sql). Se 03 e 04 já foram aplicadas, basta a 05. A nova estrutura tem 13 tabelas. Valide a recuperação por e-mail e o login com senha antes de ativar o Google. O modo local atualiza o D1 ao iniciar, sem SQL remoto.
+
 **Para testar em dupla pela internet**, siga o [guia de homologação com Netlify, GitHub e Supabase](supabase/servidor/README.md). A versão online usa Next.js, PostgreSQL e login próprio. A versão local abaixo usa Cloudflare D1 e R2. As duas instalações mantêm dados independentes.
 
 Para clonar pelo GitHub com SSH e abrir o projeto no VS Code, execute os comandos abaixo.
@@ -12,30 +24,34 @@ cd Sistema-gerenciamento-financeiro
 code Lizzo.code-workspace
 ```
 
-A página inicial apresenta o plano Essencial por **R$ 140 por mês** e um orçamento personalizado. A versão é de teste. Não gera cobrança, renovação, nota fiscal ou envio automático de e-mail. Use apenas dados fictícios e uma senha exclusiva para a homologação.
+A página inicial apresenta o plano Essencial por **R$ 140 por mês** e um orçamento personalizado. Contratação e pagamentos são simulados. Não há renovação ou emissão fiscal. Só a recuperação de senha envia e-mail, se configurada. Use dados fictícios e uma senha exclusiva para a homologação.
 
 ## Rodar localmente sem serviços externos
 
 1. Abra a pasta clonada ou extraia o ZIP. Use Node.js 24 e npm. Abra um terminal na pasta onde está `package.json`.
 2. Execute `npm run homologar`. Na primeira execução o comando instala as dependências, compila e prepara um banco local novo. Aguarde a mensagem de servidor pronto.
 3. Acesse [a página inicial local](http://127.0.0.1:5194/). Os dados locais e os da prévia privada são separados.
-4. Abra [o cadastro inicial do administrador](http://127.0.0.1:5194/administracao) em uma janela sem sessão. Use um e-mail de teste e uma senha com 12 a 128 caracteres. Só há um titular nesta versão. Esse cadastro fecha automaticamente após o primeiro uso. Não existe senha padrão ou recuperação por e-mail.
-5. Encerre com Ctrl+C. Para voltar, rode o mesmo comando na mesma pasta. O banco e as imagens locais ficam em `.wrangler/nexo-local`. Não apague a pasta se quiser manter os registros. Quando alterar o código, rode `npm run build` antes de reiniciar.
+4. Abra [o cadastro inicial do administrador](http://127.0.0.1:5194/administracao) em uma janela sem sessão. Use um e-mail de teste e uma senha exclusiva de 12 a 128 caracteres. Só há um titular nesta versão. O cadastro fecha após o primeiro uso. Guarde a senha. A recuperação só envia mensagens com o remetente configurado.
+5. Encerre com Ctrl+C. Para voltar, rode o mesmo comando na mesma pasta. O banco e as imagens locais ficam em `.wrangler/nexo-local`. Não apague a pasta se quiser manter os registros. O comando recompila a aplicação a cada início. Antes da primeira atualização de uma base antiga, ele cria uma cópia de segurança local.
 
 O servidor local escuta somente em 127.0.0.1. Não o exponha pela internet. O projeto exige login próprio e uma sessão válida para os dados de gestão. O acesso privado do Sites também tem a verificação externa da hospedagem. O login externo sozinho não abre o painel.
 
-## Homologar os dois fluxos
+## Homologar os fluxos principais
 
 | Caminho | Resultado esperado |
 | --- | --- |
 | Página inicial → Personalizar sistema | O formulário coleta nome, contato, segmento, empresa e necessidades. O envio cria uma solicitação de teste. |
-| Painel do fundador → Solicitações de personalização | A lista mostra os 100 pedidos mais recentes. Marque “Em contato” ou “Concluída”. Nenhuma mensagem é enviada. |
+| Painel da plataforma → Comercial | A lista mostra os 100 pedidos mais recentes. Marque “Em contato” ou “Concluída”. Nenhuma mensagem é enviada. |
 | Página inicial → Assinar por R$ 140/mês | Em outra janela privada, crie uma conta de cliente ou faça login. Preencha nome e segmento da empresa e confirme a simulação. O valor cobrado é zero. |
 | Acessar minha empresa | A empresa começa vazia, com Vendas, Estoque, Financeiro, Clientes e Relatórios. Repetir a simulação mantém a mesma empresa para essa conta. |
-| Entrar | A conta de cliente acessa as empresas permitidas. A conta titular também pode administrar os módulos e consultar o roteiro de homologação. |
-| Personalização | Na empresa escolhida, ajuste marca, campos, módulos e cores. A desativação conserva o histórico. A duplicação cria uma empresa com registros em branco. |
-| Acessos | Cadastre o nome e o e-mail de teste do colaborador. O link vale 24 horas e precisa ser aberto em uma janela com o e-mail correto. Aceite o convite após criar a conta ou entrar. O link é de uso único. |
-| Homologação | Execute os oito cenários de cada empresa, registre cada resultado e exporte o JSON. A atividade recente registra as 15 últimas operações do fluxo principal. Não é um registro completo de auditoria. |
+| Entrar | Clientes acessam os espaços autorizados. O fundador vê o diretório, pesquisa empresas e responsáveis e abre os detalhes cadastrais. O acesso à operação do cliente exige autorização. |
+| Personalização | Em um modelo interno, ajuste marca, campos, módulos e cores. A desativação conserva o histórico. A duplicação cria um modelo sem registros. |
+| Acessos | Em um modelo interno ou como gestor da empresa, cadastre o nome e o e-mail de teste do colaborador. O link vale 24 horas e precisa ser aberto em uma janela com o e-mail correto. Aceite o convite após criar a conta ou entrar. O link é de uso único. |
+| Continuar com Google | Para contas existentes, entre com senha e escolha Meu perfil → Vincular Google. O botão depende da [configuração do ambiente](docs/google.md). |
+| Meu perfil | Altere seu nome e cargo. O e-mail de login é somente leitura. Nenhuma conta pode alterar o perfil pessoal de outra. |
+| Esqueci minha senha ou Meu perfil → Enviar link de redefinição | Siga o link de uso único em até 15 minutos. Redefinir encerra todas as sessões da conta. |
+| Tema | Escolha Claro, Escuro ou Alto contraste no seletor do topo. A preferência fica no navegador. |
+| Homologação | Execute os oito cenários em um modelo interno, registre cada resultado e exporte o JSON. A atividade recente registra as 15 últimas operações do fluxo principal. Não é um registro completo de auditoria. |
 
 Nunca compartilhe a senha de fundador. O acesso externo à publicação privada continua restrito ao titular. Para testar dois perfis sem compartilhar credenciais, use duas janelas com sessões independentes na instalação local.
 
@@ -44,18 +60,18 @@ Nunca compartilhe a senha de fundador. O acesso externo à publicação privada 
 Na pasta do projeto com as dependências instaladas, execute uma linha por vez.
 
 ```sh
-npx tsc --noEmit --noUnusedLocals
+npm run typecheck
 npm run build
 npm run test:hml
 ```
 
-O último comando cria bancos temporários em portas de loopback, aplica as migrações e testa cadastro, senha inválida, logout, convites, restrições de acesso, operações financeiras e de estoque, agendas, duplicação, formulários, assinatura simulada e restauração de uma cópia local com imagens. O teste usa empresas e identidades fictícias. Não acessa a instalação hospedada.
+O último comando verifica login, recuperação com uma caixa de teste local, isolamento de empresas, convites, vendas, estoque, agenda, assinatura simulada e restauração de imagens e registros. Para conferir a variante PostgreSQL com Node.js e PostgreSQL 16 locais, veja o [roteiro de testes](docs/homologacao.md). Nenhuma suíte exige os dados da instalação hospedada.
 
 ## Antes de liberar para produção
 
 - Mantenha produção e homologação em ambientes independentes. As empresas de um mesmo ambiente compartilham uma aplicação. O protótipo usa React, Vinext, Workers, D1 e R2. O arquivo `.openai/hosting.json` identifica a instalação de teste e não deve ser reutilizado como identidade de outra publicação.
 - A configuração de inicialização `NEXO_HML_INIT=owner-private` é exclusiva da instalação protegida pelo titular no Sites. Remova-a após o cadastro inicial antes de ampliar o público. O modo `local-only` só é usado pelo servidor de loopback. Não publique esses modos como cadastro de administrador em um serviço aberto.
-- Para login próprio em um domínio comum, configure hospedagem HTTPS e autenticação de produção. Remova a dependência da identidade da prévia privada nessa implantação, preserve as permissões no servidor e provisione os administradores de forma restrita. Inclua verificação de e-mail, recuperação de senha e segundo fator para fundadores. Nesta versão, a senha usa scrypt com sal individual, o cookie é HttpOnly e as sessões vencem em oito horas. A revogação é conferida nas requisições e a tela revalida o acesso ao recuperar o foco e periodicamente.
+- Para login próprio em um domínio comum, configure hospedagem HTTPS e autenticação de produção. Remova a dependência da identidade da prévia privada nessa implantação, preserve as permissões no servidor e provisione os administradores de forma restrita. Verifique a posse do e-mail no cadastro, valide a entrega real da recuperação e implemente segundo fator para fundadores. Nesta versão, a senha usa scrypt com sal individual, o cookie é HttpOnly e as sessões vencem em oito horas. A revogação é conferida nas requisições e a tela revalida o acesso ao recuperar o foco e periodicamente.
 - Torne públicos somente a página comercial e os pontos de cadastro, contato e login necessários. Revise a política de dados, o tratamento de contatos, os limites de uso e os registros de auditoria. Mantenha as páginas internas fora da indexação. A página inicial de homologação usa noindex. Na publicação comercial, configure domínio, indexação, sitemap e Search Console. A inclusão pelo Google não é automática.
 - Para cobrança mensal real, substitua a simulação por um provedor com ambiente de testes. O servidor deve validar o valor, a assinatura dos eventos, a empresa e o identificador do pagamento. Teste aprovação, repetição de notificações, falha, cancelamento, estorno e renovação antes de liberar acesso por cobrança. Trate o pagamento da mensalidade da plataforma separadamente das vendas de cada empresa.
 - Valide emissão fiscal com o responsável contábil e os ambientes de teste adequados. O financeiro registra operações manuais. Não há confirmação bancária, emissão fiscal nem envio a um assistente de IA nesta versão.

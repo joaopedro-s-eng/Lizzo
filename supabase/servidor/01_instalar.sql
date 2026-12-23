@@ -1,7 +1,7 @@
 -- Lizzo | Execute o arquivo inteiro em uma nova consulta no SQL Editor.
 -- Instala ou confere a instalação anterior. Não apaga dados nem muda a senha.
 -- Cada tabela usa o nome completo e já tem um comando explícito para ativar a RLS.
--- Resultado esperado na última consulta: 12 tabelas, 12 com RLS e 12 políticas.
+-- Na instalação inicial, 12 tabelas, 12 com RLS e 12 políticas. Após a etapa 05, 13 de cada.
 do $lizzo$
 declare
   expected constant text[] := array[

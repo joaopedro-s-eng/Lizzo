@@ -1,4 +1,6 @@
 "use client";
+import Link from "next/link";
+import { ThemePicker } from "./theme";
 import { useState, useEffect, type FormEvent } from "react";
 import {
   CheckCircle2,
@@ -22,27 +24,25 @@ export const submitCommercial = async <T,>(body: Record<string, unknown>) =>
 export function LeadInbox() {
   const [items, update] = useState<Lead[]>([]);
   const [error, fail] = useState(""),
-    [pending, setPending] = useState(false);
-  async function load() {
-    setPending(true);
-    fail("");
-    try {
-      update(
-        (
-          await parse<{ leads: Lead[] }>(
-            await fetch("/api/comercial?view=leads", { cache: "no-store" }),
-          )
-        ).leads,
-      );
-    } catch (e) {
-      fail((e as Error).message);
-    } finally {
-      setPending(false);
-    }
-  }
+    [pending, setPending] = useState(true);
+  const [revision, refresh] = useState(0);
   useEffect(() => {
-    void load();
-  }, []);
+    let active = true;
+    fetch("/api/comercial?view=leads", { cache: "no-store" })
+      .then((r) => parse<{ leads: Lead[] }>(r))
+      .then((data) => {
+        if (active) update(data.leads);
+      })
+      .catch((e) => {
+        if (active) fail(e.message);
+      })
+      .finally(() => {
+        if (active) setPending(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [revision]);
   async function move(id: string, state: Lead["state"]) {
     setPending(true);
     fail("");
@@ -57,7 +57,7 @@ export function LeadInbox() {
   }
   const count = items.filter((x) => x.state === "Nova").length;
   return (
-    <details className="card inbox-panel">
+    <details open className="card inbox-panel">
       <summary>
         <Inbox />
         Solicitações de personalização{" "}
@@ -65,7 +65,15 @@ export function LeadInbox() {
           {count} {count === 1 ? "nova" : "novas"}
         </span>
       </summary>
-      <button className="text-link" disabled={pending} onClick={load}>
+      <button
+        className="text-link"
+        disabled={pending}
+        onClick={() => {
+          setPending(true);
+          fail("");
+          refresh((n) => n + 1);
+        }}
+      >
         Atualizar lista
       </button>
       {error && <p role="alert">{error}</p>}
@@ -108,9 +116,17 @@ export function Checkout() {
   useEffect(() => {
     fetch("/api/comercial", { cache: "no-store" })
       .then((r) =>
-        parse<{ subscription?: { company: string }; email: string }>(r),
+        parse<{
+          admin: boolean;
+          subscription?: { company: string };
+          email: string;
+        }>(r),
       )
       .then((data) => {
+        if (data.admin) {
+          location.replace("/administracao");
+          return;
+        }
         setEmail(data.email);
         if (data.subscription) complete(data.subscription.company);
       })
@@ -139,10 +155,11 @@ export function Checkout() {
   return (
     <div className="checkout">
       <div className="checkout-head">
-        <a className="wordmark" href="/">
+        <Link className="wordmark" href="/">
           <Mark />
           Lizzo
-        </a>
+        </Link>
+        <ThemePicker />
         <span>
           <FlaskConical />
           Homologação
@@ -214,9 +231,9 @@ export function Checkout() {
           </>
         )}
       </div>
-      <a className="text-link" href="/">
+      <Link className="text-link" href="/">
         Voltar ao início
-      </a>
+      </Link>
     </div>
   );
 }

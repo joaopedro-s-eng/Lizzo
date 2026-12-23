@@ -2,21 +2,54 @@ import { getPool } from "./postgres.mjs";
 let pool;
 try {
   pool = getPool();
-  const { rows: [row] } = await pool.query(`
+  const {
+    rows: [row],
+  } = await pool.query(`
     select current_user = 'lizzo_server' as role_ok,
       (select count(*)::int from pg_tables where schemaname = 'lizzo_app' and rowsecurity) as tables,
       exists(select 1 from lizzo_app.stage_admin where slot=1) as owner,
       has_table_privilege('lizzo_app.stage_admin', 'INSERT, UPDATE, DELETE') as can_promote,
       has_table_privilege('lizzo_app.companies', 'INSERT') as can_create,
+      has_column_privilege('lizzo_app.accounts', 'profile_ticket', 'UPDATE') as can_review,
+      has_column_privilege('lizzo_app.accounts', 'representation', 'UPDATE') as can_edit,
+      has_column_privilege('lizzo_app.accounts', 'reset_digest', 'UPDATE') as can_reset,
+      has_column_privilege('lizzo_app.accounts', 'reset_expires', 'UPDATE') as can_expire,
+      has_column_privilege('lizzo_app.accounts', 'email', 'UPDATE') as can_change_email,
+      has_column_privilege('lizzo_app.accounts', 'google_identity', 'UPDATE') as can_link_google,
+      has_table_privilege('lizzo_app.oauth_requests', 'SELECT') and
+      has_table_privilege('lizzo_app.oauth_requests', 'INSERT') and
+      has_table_privilege('lizzo_app.oauth_requests', 'DELETE') and
+      not has_table_privilege('lizzo_app.oauth_requests', 'UPDATE') as can_oauth,
       has_table_privilege('lizzo_app.images', 'INSERT') as can_upload`);
-  if (!row.role_ok || row.tables !== 12 || row.can_promote || !row.can_create || !row.can_upload)
+  if (
+    !row.role_ok ||
+    row.tables !== 13 ||
+    !row.can_link_google ||
+    !row.can_oauth ||
+    row.can_promote ||
+    !row.can_create ||
+    !row.can_upload ||
+    row.can_review ||
+    !row.can_reset ||
+    !row.can_expire ||
+    !row.can_edit ||
+    row.can_change_email
+  )
     throw new Error("permissões");
-  console.log("Lizzo conectado. 12 tabelas encontradas e permissões do servidor conferidas.");
-  console.log(row.owner ? "Titular cadastrado." : "Falta criar o titular com npm run supabase:admin.");
+  console.log(
+    "Lizzo conectado. 13 tabelas encontradas e permissões do servidor conferidas.",
+  );
+  console.log(
+    row.owner
+      ? "Titular cadastrado."
+      : "Falta criar o titular com npm run supabase:admin.",
+  );
 } catch (err) {
   const code = String(err.code ?? "");
-  console.error("Não foi possível validar a conexão. Confira a URI, o certificado e o SQL do servidor.",
-    /^[A-Z0-9_]{2,50}$/.test(code) ? code : "");
+  console.error(
+    "Não foi possível validar a conexão. Confira a URI, o certificado e o SQL do servidor, inclusive 03_perfis.sql, 04_recuperacao.sql e 05_google.sql.",
+    /^[A-Z0-9_]{2,50}$/.test(code) ? code : "",
+  );
   process.exitCode = 1;
 } finally {
   await pool?.end();

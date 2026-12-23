@@ -1,4 +1,5 @@
 "use client";
+import { ThemePicker } from "./theme";
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import {
   Menu,
@@ -172,7 +173,7 @@ const links = [
 ];
 function Brand() {
   return (
-    <a className="wordmark" href="/" aria-label="Lizzo, início">
+    <a className="wordmark" href="#inicio" aria-label="Lizzo, início">
       <Mark />
       Lizzo
     </a>
@@ -243,7 +244,7 @@ function LeadForm({ close, initial }: { close: () => void; initial: string }) {
           <form className="stack" onSubmit={send}>
             <p>
               Conte como sua empresa funciona e de quais recursos você precisa.
-              Use dados fictícios nesta demonstração.
+              Use dados fictícios nesta homologação.
             </p>
             <div className="field-grid">
               <label>
@@ -340,6 +341,7 @@ export default function Landing() {
             ))}
           </nav>
           <div className="site-actions">
+            <ThemePicker/>
             <a href="/entrar" className="site-enter">
               Entrar
             </a>
