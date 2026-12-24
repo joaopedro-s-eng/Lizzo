@@ -1,5 +1,5 @@
 "use client";
-import { LeadInbox } from "./commercial";
+
 import { useState, useEffect, useRef } from "react";
 import {
   Plus,
@@ -43,15 +43,15 @@ export function Admin() {
     <>
       <div className="page-title">
         <div>
-          <h1>Painel do fundador</h1>
-          <p>Configure a operação de cada empresa.</p>
+          <h1>Modelos internos</h1>
+          <p>Use dados fictícios para testar cada modelo.</p>
         </div>
         <button className="primary" onClick={() => show({ type: "create" })}>
           <Plus />
-          Nova empresa
+          Novo modelo
         </button>
       </div>
-      <LeadInbox />
+
       <section className="company-grid">
         {s.companies
           .filter((o) => o.founder)
@@ -69,7 +69,7 @@ export function Admin() {
                   <h2>{o.config.name}</h2>
                   <small>
                     {o.config.sector}
-                    {o.demo ? " · Demonstração" : ""}
+                    {o.demo ? " · Ambiente interno" : ""}
                   </small>
                 </span>
               </div>
@@ -99,7 +99,7 @@ export function Admin() {
                   </button>
                 ) : (
                   <button className="primary" onClick={() => openOrg(o.id)}>
-                    Abrir empresa
+                    Abrir modelo
                   </button>
                 )}
               </div>
@@ -137,8 +137,79 @@ function ModuleList({
     </div>
   );
 }
+const supportActions: Record<string, string> = {
+  "support-grant": "Suporte autorizado pelo dono",
+  "support-revoke": "Suporte encerrado pelo dono",
+  configure: "Personalização alterada",
+  sell: "Venda registrada",
+  settle: "Recebimento registrado",
+  void: "Venda estornada",
+  save: "Cadastro salvo",
+  archive: "Registro arquivado",
+  status: "Situação alterada",
+  move: "Estoque movimentado",
+};
+
+function SupportAccess({ now }: { now: number }) {
+  const { s, show, busy } = useUI();
+  if (!s.org.manager || !s.support) return null;
+  const { expires, events } = s.support;
+  const active = !!expires && expires > now;
+  return (
+    <section className="card config-card stack support-card">
+      <div className="flex between wrap">
+        <h2 className="flex">
+          <ShieldCheck />
+          Suporte do fundador
+        </h2>
+        <span className={active ? "badge good" : "badge"}>
+          {active ? "Autorizado" : "Sem autorização"}
+        </span>
+      </div>
+      <p>
+        {active
+          ? "O fundador pode operar e personalizar esta empresa até " +
+            new Date(expires).toLocaleString("pt-BR") +
+            "."
+          : "Só você pode autorizar o fundador do Lizzo a personalizar e operar esta empresa por 24 horas."}{" "}
+        Você pode encerrar o suporte a qualquer momento.
+      </p>
+      <div>
+        <button
+          className={active ? "outline" : "primary"}
+          disabled={busy}
+          onClick={() =>
+            show({ type: active ? "support-revoke" : "support-grant" })
+          }
+        >
+          {active ? "Encerrar suporte" : "Autorizar suporte"}
+        </button>
+      </div>
+      {!!events.length && (
+        <details>
+          <summary>Atividade do fundador e autorizações</summary>
+          <small>Últimas 10 alterações registradas nesta empresa.</small>
+          {events.map((event) => (
+            <div className="member flex between wrap" key={event.revision}>
+              <span>
+                {supportActions[event.action] ?? "Alteração"}
+                {event.module ? " · " + label(s.org.config, event.module) : ""}
+              </span>
+              <small>{new Date(event.created).toLocaleString("pt-BR")}</small>
+            </div>
+          ))}
+        </details>
+      )}
+    </section>
+  );
+}
 export function Access() {
   const { s, show } = useUI();
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const tick = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(tick);
+  }, []);
   return (
     <>
       <div className="page-title">
@@ -154,11 +225,14 @@ export function Access() {
           Convidar pessoa
         </button>
       </div>
+      <SupportAccess now={now} />
       <section className="card config-card stack">
         <h2>Pessoas com acesso</h2>
         <div className="member flex between">
           <b>{s.user}</b>
-          <span className="badge good">Fundador</span>
+          <span className="badge good">
+            {s.org.manager ? "Dono da empresa" : "Gestor do modelo"}
+          </span>
         </div>
         {s.members.map((m) => (
           <div className="member flex between wrap" key={m.id}>
@@ -167,7 +241,7 @@ export function Access() {
               <small>
                 {m.active
                   ? "Ativo"
-                  : m.expires < Date.now()
+                  : m.expires <= now
                     ? "Convite expirado"
                     : "Convite pendente"}{" "}
                 ·{" "}
@@ -229,7 +303,12 @@ export function Configuration() {
       <div className="page-title">
         <div>
           <h1>Personalização</h1>
-          <p>Ajuste o sistema de {s.org.config.name}.</p>
+          <p>
+            {s.org.manager
+              ? "Todos os módulos de gestão estão incluídos. Escolha o que usar em "
+              : "Ajuste o sistema de "}
+            {s.org.config.name}.
+          </p>
         </div>
         <button
           className="primary"
@@ -265,11 +344,21 @@ export function Configuration() {
           <Paintbrush />
           Identidade visual
         </button>
-        <button onClick={() => go("access")}>
-          <ShieldCheck />
-          Acessos
-        </button>
+        {(s.org.manager || (s.org.founder && !s.org.demo)) && (
+          <button onClick={() => go("access")}>
+            <ShieldCheck />
+            Acessos
+          </button>
+        )}
       </div>
+      {!s.org.founder &&
+        s.org.config.enabled.some((key) => !c.enabled.includes(key)) && (
+          <p className="config-warning" role="status">
+            Ao salvar, os módulos desativados sairão também dos acessos e
+            convites da equipe. Para estornar vendas vinculadas, pode ser
+            preciso reativá-los. Os registros serão preservados.
+          </p>
+        )}
       {tab === "modules" ? (
         <>
           <div className="flex between wrap subhead">
@@ -335,7 +424,9 @@ export function Configuration() {
                           .join(", ")}
                   </p>
                   {k === "ai" && !s.hasAI && (
-                    <small>Consultas bloqueadas na homologação</small>
+                    <small>
+                      Incluído no catálogo. Consultas de IA ainda indisponíveis.
+                    </small>
                   )}
                   {k === "commission" && <small>Usa Vendas e Equipe.</small>}
                   {k === "expiry" && <small>Usa Estoque.</small>}
@@ -550,20 +641,80 @@ function NewModule({
   );
 }
 export function AdminDialog({ m }: { m: DialogState }) {
-  const { s, save, busy } = useUI();
+  const { s, save, busy, show } = useUI();
   const copy = s.companies.find((o) => o.id === m.key)?.config;
   const member = s.members.find((a) => a.id === m.key);
   const [sector, setSector] = useState(copy?.sector || "Supermercado"),
     [template, setTemplate] = useState(copy ? "Cópia" : "Supermercado");
   const [allowed, setAllowed] = useState(
-    member?.allowed.filter((k) => s.org.config.enabled.includes(k)) ||
-      s.org.config.enabled,
+    member?.allowed.filter((k) => s.org.config.enabled.includes(k)) || [],
   );
   const [link, setLink] = useState(""),
     [copied, setCopied] = useState(false);
+  if (
+    (m.type === "support-grant" || m.type === "support-revoke") &&
+    s.org.manager
+  ) {
+    const grant = m.type === "support-grant";
+    return (
+      <Dialog
+        title={
+          grant
+            ? "Autorizar o fundador por 24 horas?"
+            : "Encerrar o suporte agora?"
+        }
+      >
+        <p>
+          Empresa selecionada · <strong>{s.org.config.name}</strong>
+        </p>
+        {grant ? (
+          <>
+            <p>
+              O fundador do Lizzo poderá visualizar e alterar registros,
+              exportar dados, configurar os módulos e editar a identidade
+              visual. Só você continua gerenciando os acessos da loja.
+            </p>
+            <p>
+              Esta autorização substitui os convites e o acesso anterior do
+              fundador nesta empresa. Você pode revogá-la antes das 24 horas.
+            </p>
+          </>
+        ) : (
+          <p>
+            O fundador perderá o acesso a esta empresa. As alterações já salvas
+            permanecerão.
+          </p>
+        )}
+        <footer className="actions">
+          <button
+            className="outline"
+            disabled={busy}
+            onClick={() => show(null)}
+          >
+            Cancelar
+          </button>
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={() =>
+              save(
+                m.type,
+                { confirm: true },
+                grant
+                  ? "Suporte autorizado por 24 horas."
+                  : "Suporte encerrado.",
+              ).catch(() => {})
+            }
+          >
+            {grant ? "Autorizar por 24 horas" : "Confirmar encerramento"}
+          </button>
+        </footer>
+      </Dialog>
+    );
+  }
   if (m.type === "create")
     return (
-      <Dialog title={copy ? "Duplicar modelo" : "Nova empresa"}>
+      <Dialog title={copy ? "Duplicar modelo" : "Novo modelo"}>
         <form
           className="stack"
           onSubmit={(e) => {
@@ -574,18 +725,16 @@ export function AdminDialog({ m }: { m: DialogState }) {
             config.sector = sector;
             config.brand = String(f.get("brand"));
             config.logo = "";
-            save(
-              "create",
-              { config },
-              "Empresa criada com registros em branco.",
-            ).catch(() => {});
+            save("create", { config }, "Modelo criado sem registros.").catch(
+              () => {},
+            );
           }}
         >
           <Field
             label="Nome da empresa"
             name="name"
             required
-            placeholder="Nome do cliente"
+            placeholder="Ex. Loja de teste"
           />
           {!copy && (
             <label>
@@ -624,7 +773,7 @@ export function AdminDialog({ m }: { m: DialogState }) {
               ? "A cópia inclui os módulos, nomes e cores. Cadastros, histórico, acessos e logotipo começam em branco."
               : "Depois de criar, você pode ativar ou retirar qualquer módulo em Personalização."}
           </p>
-          <Footer action="Criar empresa" />
+          <Footer action="Criar modelo" />
         </form>
       </Dialog>
     );
@@ -710,7 +859,10 @@ export function AdminDialog({ m }: { m: DialogState }) {
             config={s.org.config}
             onChange={setAllowed}
           />
-          <Footer action={member ? "Salvar permissões" : "Gerar convite"} />
+          <Footer
+            action={member ? "Salvar permissões" : "Gerar convite"}
+            disabled={!member && !allowed.length}
+          />
         </form>
       )}
     </Dialog>

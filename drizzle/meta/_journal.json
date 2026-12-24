@@ -29,6 +29,27 @@
       "when": 1797795593367,
       "tag": "0003_lean_the_stranger",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797971901470,
+      "tag": "0004_perfis",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797973664419,
+      "tag": "0005_recuperacao",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797986341725,
+      "tag": "0006_google",
+      "breakpoints": true
     }
   ]
 }

@@ -99,8 +99,30 @@ export const accounts = sqliteTable("accounts", {
   email: text("email").notNull().unique(),
   salt: text("salt").notNull(),
   hash: text("hash").notNull(),
+  representation: text("representation").notNull().default(""),
+  profileTicket: text("profile_ticket").unique(),
+  proposedName: text("proposed_name"),
+  proposedRole: text("proposed_role"),
+  profileExpires: integer("profile_expires"),
+  profileState: text("profile_state"),
+  profileUpdated: integer("profile_updated"),
+  profileActor: text("profile_actor"),
+  resetDigest: text("reset_digest").unique(),
+  resetExpires: integer("reset_expires"),
+  googleIdentity: text("google_identity").unique(),
   created: integer("created").notNull(),
 });
+export const oauthRequests = sqliteTable(
+  "oauth_requests",
+  {
+    digest: text("digest").primaryKey(),
+    binding: text("binding").notNull(),
+    destination: text("destination").notNull(),
+    linkSession: text("link_session"),
+    expires: integer("expires").notNull(),
+  },
+  (t) => [index("oauth_expiry").on(t.expires)],
+);
 export const sessions = sqliteTable(
   "sessions",
   {

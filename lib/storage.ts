@@ -8,5 +8,5 @@ export interface Statement {
 
 export interface Database {
   prepare(query: string): Statement;
-  batch(items: Statement[]): Promise<unknown>;
+  batch(items: Statement[]): Promise<{ meta: { changes: number } }[]>;
 }

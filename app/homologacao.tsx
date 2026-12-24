@@ -1,5 +1,5 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   CheckCircle2,
   CircleDashed,
@@ -10,8 +10,8 @@ import {
   Pencil,
 } from "lucide-react";
 import { scenarios, type CheckResult } from "@/lib/homologacao";
-import { label } from "@/lib/business";
-import { Dialog, Footer, useUI } from "./ui";
+import { label, type Platform, type Session } from "@/lib/business";
+import { parse, post } from "./ui";
 
 const results = {
   pendente: ["Pendente", CircleDashed],
@@ -41,61 +41,196 @@ const shortDate = (value: number) =>
     timeZone: "America/Sao_Paulo",
   });
 
-export function ReviewDialog({ id }: { id: string }) {
-  const { s, save } = useUI();
+export function ReviewHub({ data }: { data: Platform }) {
+  const [s, setSession] = useState<Session>();
+  const [selected, select] = useState("demo");
+  const [busy, working] = useState(false);
+  const [error, fail] = useState("");
+  const [check, edit] = useState("");
+  const sample = data.directory.find((row) => row.kind === "internal");
+  const models = data.spaces.filter((row) => row.internal);
+  async function load() {
+    if (busy) return;
+    fail("");
+    working(true);
+    try {
+      const next =
+        selected === "demo"
+          ? await post<Session>({ op: "demo" })
+          : await parse<Session>(
+              await fetch("/api?id=" + selected, { cache: "no-store" }),
+            );
+      if (!next.org.founder || !next.evidence)
+        throw Error("Selecione um ambiente interno.");
+      setSession(next);
+    } catch (e) {
+      fail((e as Error).message);
+    } finally {
+      working(false);
+    }
+  }
+  return (
+    <div className="stack">
+      <section className="card platform-card stack">
+        <h2>Homologação</h2>
+        <p>
+          Registre testes em um ambiente interno. Cada modelo mantém seu próprio
+          histórico.
+        </p>
+        <div className="flex wrap">
+          <select
+            value={selected}
+            disabled={busy}
+            aria-label="Ambiente de homologação"
+            onChange={(e) => {
+              select(e.target.value);
+              setSession(undefined);
+              fail("");
+            }}
+          >
+            <option value="demo">{sample?.name || "Amostra"} · Exemplo</option>
+            {models.map((row) => (
+              <option key={row.id} value={row.id}>
+                {row.name} · Modelo
+              </option>
+            ))}
+          </select>
+          <button className="primary" disabled={busy} onClick={load}>
+            {s ? "Atualizar roteiro" : "Abrir roteiro"}
+          </button>
+        </div>
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+      </section>
+      {s && <ReviewPanel s={s} edit={edit} />}
+      {s && check && (
+        <ReviewDialog
+          id={check}
+          s={s}
+          close={() => edit("")}
+          saved={(next) => {
+            setSession(next);
+            edit("");
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function ReviewDialog({
+  id,
+  s,
+  close,
+  saved,
+}: {
+  id: string;
+  s: Session;
+  close: () => void;
+  saved: (s: Session) => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [busy, working] = useState(false);
+  const [error, fail] = useState("");
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
   const scenario = scenarios.find((c) => c.id === id)!;
   const existing = s.evidence?.reviews.find((r) => r.checkId === id);
   const [result, setResult] = useState<CheckResult>(
     existing?.result ?? "pendente",
   );
   const [note, setNote] = useState(existing?.note ?? "");
-  function submit(e: FormEvent<HTMLFormElement>) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    save(
-      "review",
-      { check: { checkId: id, result, note } },
-      "Resultado registrado.",
-    ).catch(() => {});
+    if (busy) return;
+    working(true);
+    fail("");
+    try {
+      saved(
+        await post<Session>({
+          op: "review",
+          id: s.org.id,
+          revision: s.revision,
+          check: { checkId: id, result, note },
+        }),
+      );
+    } catch (e) {
+      fail((e as Error).message);
+    } finally {
+      working(false);
+    }
   }
   return (
-    <Dialog title={scenario.title}>
-      <form onSubmit={submit} className="stack">
-        <p>{scenario.instruction}</p>
-        <label>
-          Resultado
-          <select
-            value={result}
-            onChange={(e) => setResult(e.target.value as CheckResult)}
-          >
-            {Object.entries(results).map(([key, [name]]) => (
-              <option key={key} value={key}>
-                {name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Observação{result === "falhou" ? " obrigatória" : ""}
-          <textarea
-            placeholder="O que aconteceu? Use apenas informações fictícias."
-            rows={4}
-            maxLength={320}
-            value={note}
-            required={result === "falhou"}
-            onChange={(e) => setNote(e.target.value)}
-          />
-        </label>
-        <Footer
-          action="Salvar resultado"
-          disabled={result === "falhou" && !note.trim()}
-        />
-      </form>
-    </Dialog>
+    <dialog
+      ref={ref}
+      aria-label={scenario.title}
+      onCancel={(e) => {
+        e.preventDefault();
+        if (!busy) close();
+      }}
+    >
+      <div className="dialog">
+        <h2>{scenario.title}</h2>
+        <form onSubmit={submit} className="stack">
+          <p>{scenario.instruction}</p>
+          <label>
+            Resultado
+            <select
+              value={result}
+              onChange={(e) => setResult(e.target.value as CheckResult)}
+            >
+              {Object.entries(results).map(([key, [name]]) => (
+                <option key={key} value={key}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Observação{result === "falhou" ? " obrigatória" : ""}
+            <textarea
+              placeholder="O que aconteceu? Use apenas informações fictícias."
+              rows={4}
+              maxLength={320}
+              value={note}
+              required={result === "falhou"}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </label>
+          {error && (
+            <p role="alert" className="error">
+              {error}
+            </p>
+          )}
+          <footer className="actions">
+            <button
+              type="button"
+              className="outline"
+              disabled={busy}
+              onClick={close}
+            >
+              Cancelar
+            </button>
+            <button
+              className="primary"
+              disabled={busy || (result === "falhou" && !note.trim())}
+            >
+              Salvar resultado
+            </button>
+          </footer>
+        </form>
+      </div>
+    </dialog>
   );
 }
 
-export function ReviewPanel() {
-  const { s, show } = useUI();
+function ReviewPanel({ s, edit }: { s: Session; edit: (id: string) => void }) {
   if (!s.evidence) return null;
   const { reviews, events } = s.evidence;
   const rows = scenarios.map((test) => ({
@@ -130,8 +265,8 @@ export function ReviewPanel() {
     <>
       <div className="page-title">
         <div>
-          <h1>Homologação</h1>
-          <p>{s.org.config.name} · Validação manual por empresa</p>
+          <h2>{s.org.config.name}</h2>
+          <p>Validação manual do ambiente interno</p>
         </div>
         <button className="outline" onClick={download}>
           <Download />
@@ -162,7 +297,7 @@ export function ReviewPanel() {
               <button
                 key={r.id}
                 className="trial-row"
-                onClick={() => show({ type: "review", key: r.id })}
+                onClick={() => edit(r.id)}
               >
                 <span className="trial-count">
                   {String(i + 1).padStart(2, "0")}

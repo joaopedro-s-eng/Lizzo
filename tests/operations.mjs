@@ -1,4 +1,6 @@
+import { googleMockEnabled, checkGoogle } from "./google.mjs";
 // Only addresses the loopback test server. All organizations and identities are test fixtures.
+import { nextLink, mailboxEnabled, assertNoMail } from "./mailbox.mjs";
 import assert from "node:assert/strict";
 import { randomUUID as uid } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -39,7 +41,8 @@ async function auth(user, action, status = 200, overrides = {}, base = api) {
   if (reply.ok) {
     const cookie = reply.headers.get("set-cookie");
     assert(cookie?.includes("HttpOnly") && cookie.includes("SameSite=Lax"));
-    if (preset) assert(cookie.includes("; Secure") && cookie.startsWith("__Host-"));
+    if (preset)
+      assert(cookie.includes("; Secure") && cookie.startsWith("__Host-"));
     if (action === "logout") cookies.delete(user);
     else cookies.set(user, cookie.split(";")[0]);
   }
@@ -102,7 +105,51 @@ await auth(owner, "login");
 console.log(
   "PASS · Login obrigatório, cadastro inicial único, senha incorreta e logout de administrador",
 );
-const demo = await get(owner);
+const portal = await get(owner);
+assert.equal(portal.platform, true);
+assert.deepEqual(portal.spaces, []);
+for (const key of ["org", "entries", "members", "email", "evidence"])
+  assert(!(key in portal));
+assert.equal(portal.subscriptions, 0);
+assert.equal(portal.directory.length, 1);
+assert.equal(portal.directory[0].kind, "internal");
+assert.equal(portal.directory[0].name, "Mercado Aurora");
+assert.equal(portal.directory[0].contact, null);
+const blank = await post({
+  op: "create",
+  config: {
+    name: "Modelo inicial",
+    sector: "Loja",
+    brand: "Lizzo",
+    enabled: ["stock"],
+    accent: "#008561",
+    logo: "",
+    custom: [],
+    names: {},
+    compact: false,
+  },
+});
+assert.equal(blank.entries.length, 0);
+assert.equal(blank.org.demo, false);
+assert.equal((await get(owner)).spaces[0].internal, true);
+const demo = await post({ op: "demo" });
+assert.equal((await post({ op: "demo" })).org.id, demo.org.id);
+assert.deepEqual(
+  (await get(owner)).spaces.map((item) => item.id),
+  [blank.org.id],
+);
+assert.equal(
+  (
+    await fetch(api + "?preferred=" + demo.org.id, {
+      headers: headers(owner),
+    }).then((r) => r.json())
+  ).platform,
+  true,
+);
+await post({ op: "invite", id: demo.org.id, revision: 0 }, 403);
+console.log(
+  "PASS · Fundador inicia sem empresa ou dados operacionais. Mercado interno sem vínculo ou convite",
+);
 assert.equal(demo.hasAI, false);
 await get(stranger, "", 401);
 await post({ op: "ask", id: demo.org.id, prompt: "Teste de homologação" }, 403);
@@ -516,8 +563,8 @@ console.log(
 );
 const checkout = {
   action: "simulate",
-  business: "Teste Varejo",
-  sector: "Loja",
+  business: "Teste Pizzaria",
+  sector: "Pizzaria",
   confirmSimulation: true,
 };
 await commercial(stranger, checkout, 401);
@@ -532,33 +579,276 @@ const basic = await get(stranger, plan.company);
 assert(!basic.org.founder && !basic.evidence);
 assert.equal(basic.companies.length, 1);
 assert.equal(basic.entries.length, 0);
-assert.deepEqual(basic.org.config.enabled, [
-  "sales",
-  "stock",
-  "finance",
-  "clients",
-  "reports",
-]);
+assert.deepEqual([...basic.org.config.enabled].sort(), [...all].sort());
+assert.equal(basic.org.config.sector, "Pizzaria");
+assert.equal(basic.support.expires, null);
+assert.equal(basic.hasAI, false);
 await get(stranger, id, 403);
 await lookupProduct(stranger, upc, 403);
 await post(
-  { op: "configure", id: plan.company, revision: 0, config },
+  { op: "review", id: plan.company, revision: 0, check },
   403,
   stranger,
 );
-let retail = basic;
+await inbox(stranger, 403);
+await commercial(
+  stranger,
+  { action: "lead-state", state: "Concluída", id: ask.id },
+  403,
+);
+assert.equal(basic.org.manager, true);
+assert.deepEqual(basic.members, []);
+await commercial(owner, checkout, 403);
+await post({ op: "demo" }, 403, stranger);
+await post({ op: "create", config }, 403, stranger);
+await get(owner, plan.company, 403);
+assert(!(await get(owner)).spaces.some((s) => s.id === plan.company));
+assert.equal((await get(owner)).subscriptions, 1);
+await post(
+  {
+    op: "invite",
+    id: plan.company,
+    revision: 0,
+    name: "Gestor",
+    email: stranger + "@example.test",
+    allowed: ["sales"],
+  },
+  400,
+  stranger,
+);
+await post(
+  { op: "revoke", id: plan.company, revision: 0, member: uid() },
+  403,
+  stranger,
+);
+await post({ op: "save", id: plan.company, revision: 0 }, 403);
+for (const query of ["&access=1", "&image=" + photo.image]) {
+  assert.equal(
+    (
+      await fetch(api + "?id=" + plan.company + query, {
+        headers: headers(owner),
+      })
+    ).status,
+    403,
+  );
+}
+const inviteFounder = await post(
+  {
+    op: "invite",
+    id: plan.company,
+    revision: 0,
+    name: "Suporte",
+    email: owner + "@example.test",
+    allowed: ["clients"],
+  },
+  200,
+  stranger,
+);
+const shared = await post({ op: "claim", token: inviteFounder.invite });
+assert(!shared.org.founder && !shared.org.manager && !shared.evidence);
+assert.deepEqual(shared.org.config.enabled, ["clients"]);
+assert.deepEqual(shared.members, []);
+await post({ op: "invite", id: plan.company, revision: 1 }, 403);
+await post({ op: "configure", id: plan.company, revision: 1, config }, 403);
+const team = await get(stranger, plan.company);
+assert.equal(team.members.length, 1);
+await post(
+  {
+    op: "revoke",
+    id: plan.company,
+    member: team.members[0].id,
+    revision: team.revision,
+  },
+  200,
+  stranger,
+);
+await get(owner, plan.company, 403);
+console.log(
+  "PASS · Assinante controla acesso. Fundador sem acesso implícito, convite limitado e revogação",
+);
+// Empresa do assinante, independente do modelo interno e da conta fundadora.
+const storeOp = async (user, op, body = {}, status = 200) => {
+  const current = await get(user, plan.company);
+  return post(
+    { id: plan.company, revision: current.revision, op, ...body },
+    status,
+    user,
+  );
+};
+const original = basic.org.config;
+const five = ["sales", "stock", "finance", "clients", "reports"];
+const reduced = {
+  ...original,
+  enabled: five,
+  brand: "Alameda",
+  accent: "#1751af",
+  names: { sales: "Pedidos" },
+};
+await storeOp(stranger, "configure", { config: reduced });
+assert.deepEqual((await get(stranger, plan.company)).org.config, reduced);
+await storeOp(
+  stranger,
+  "configure",
+  { config: { ...reduced, enabled: ["commission"] } },
+  400,
+);
+await storeOp(
+  stranger,
+  "configure",
+  { config: { ...reduced, enabled: ["expiry"] } },
+  400,
+);
+const customOrder = {
+  key: "mod-encomendas",
+  label: "Encomendas",
+  fields: [{ key: "obs", label: "Observação", type: "text" }],
+};
+const expanded = {
+  ...reduced,
+  enabled: [...original.enabled, customOrder.key],
+  custom: [customOrder],
+};
+const full = await storeOp(stranger, "configure", { config: expanded });
+assert.deepEqual(full.org.config, expanded);
+assert(!full.org.founder && !full.evidence);
+await storeOp(
+  stranger,
+  "invite",
+  {
+    name: "Inválido",
+    email: staff + "@example.test",
+    allowed: ["@lizzo-support"],
+  },
+  400,
+);
+const employeeInvite = await storeOp(stranger, "invite", {
+  name: "Equipe",
+  email: staff + "@example.test",
+  allowed: ["kitchen", "sales"],
+});
+const memberSession = await post(
+  { op: "claim", token: employeeInvite.invite },
+  200,
+  staff,
+);
+assert(
+  !memberSession.support &&
+    !memberSession.org.manager &&
+    !memberSession.org.supportUntil,
+);
+await storeOp(staff, "configure", { config: original }, 403);
+await storeOp(staff, "support-grant", { confirm: true }, 403);
+await storeOp(staff, "support-revoke", {}, 403);
+await storeOp(staff, "review", { check }, 403);
+const off = await storeOp(stranger, "configure", {
+  config: { ...expanded, enabled: [] },
+});
+assert.equal(off.org.config.enabled.length, 0);
+assert.deepEqual((await get(staff, plan.company)).org.config.enabled, []);
+await storeOp(stranger, "configure", { config: expanded });
+assert.deepEqual((await get(staff, plan.company)).org.config.enabled, []);
+console.log(
+  "PASS · Doze recursos no Essencial, edição de identidade, campos e módulos pelo dono, sem promoção da equipe",
+);
+await storeOp(stranger, "support-grant", {}, 400);
+await get(owner, plan.company, 403);
+const granted = await storeOp(stranger, "support-grant", { confirm: true });
+assert(
+  granted.support.expires > Date.now() &&
+    granted.support.expires <= Date.now() + 86400000,
+);
+assert.equal(granted.members.length, 1);
+const another = await commercial(staff, {
+  ...checkout,
+  business: "Outra loja",
+});
+assert.notEqual(another.company, plan.company);
+await get(owner, another.company, 403);
+await get(stranger, another.company, 403);
+await post(
+  { op: "support-grant", id: another.company, revision: 0, confirm: true },
+  403,
+  stranger,
+);
+await storeOp(staff, "support-grant", { confirm: true }, 403);
+await storeOp(staff, "configure", { config: original }, 403);
+const support = await get(owner, plan.company);
+assert.equal(support.org.supportUntil, granted.support.expires);
+assert(
+  !support.evidence &&
+    !support.org.manager &&
+    !support.org.founder &&
+    !support.support,
+);
+assert.deepEqual(support.org.config, expanded);
+assert(
+  (await get(owner)).spaces.some(
+    (space) =>
+      space.id === plan.company &&
+      space.supportUntil === granted.support.expires,
+  ),
+);
+for (const op of [
+  "support-grant",
+  "support-revoke",
+  "review",
+  "invite",
+  "permissions",
+  "revoke",
+  "create",
+])
+  await storeOp(owner, op, { confirm: true, config: original, check }, 403);
+const adjusted = await storeOp(owner, "configure", {
+  config: { ...expanded, brand: "Marca de teste", enabled: ["clients"] },
+});
+assert.equal(adjusted.org.config.brand, "Marca de teste");
+const assisted = await storeOp(owner, "save", {
+  entry: { kind: "clients", name: "Cadastro assistido" },
+});
+assert.equal(assisted.entries.length, 1);
+const view = await get(stranger, plan.company);
+assert.deepEqual(
+  view.support.events.slice(0, 3).map((e) => e.action),
+  ["save", "configure", "support-grant"],
+);
+// O dono pode encerrar o suporte mesmo com a tela aberta antes da alteração do fundador.
+const ended = await post(
+  { op: "support-revoke", id: plan.company, revision: granted.revision },
+  200,
+  stranger,
+);
+assert.equal(ended.support.expires, null);
+assert.equal(ended.support.events[0].action, "support-revoke");
+assert.equal(ended.entries.length, 1);
+await get(owner, plan.company, 403);
+await post(
+  {
+    op: "configure",
+    id: plan.company,
+    revision: ended.revision,
+    config: expanded,
+  },
+  403,
+  owner,
+);
+assert(!(await get(owner)).spaces.some((space) => space.id === plan.company));
+assert.equal(
+  (
+    await fetch(api + "?access=1&id=" + plan.company, {
+      headers: headers(owner),
+    })
+  ).status,
+  403,
+);
+await storeOp(stranger, "configure", { config: expanded });
+await storeOp(stranger, "revoke", { member: ended.members[0].id });
+await get(staff, plan.company, 403);
+console.log(
+  "PASS · Só o dono autoriza suporte. Fundador personaliza e opera sem gerenciar acessos ou homologar, com histórico e revogação",
+);
 // An equivalent code in another company must not prevent registration here.
 for (const gtin of ["0" + upc, "96385074", "17891910000194", undefined]) {
-  retail = await post(
-    {
-      op: "save",
-      id: plan.company,
-      revision: retail.revision,
-      entry: { ...otherProduct, gtin },
-    },
-    200,
-    stranger,
-  );
+  await storeOp(stranger, "save", { entry: { ...otherProduct, gtin } });
 }
 const inventory = (await get(stranger, plan.company)).entries.filter(
   (e) => e.kind === "stock",
@@ -570,13 +860,186 @@ assert.deepEqual(
 console.log(
   "PASS · GTIN por empresa, cadastro manual e formatos GTIN-8, 12, 13 e 14",
 );
-await inbox(stranger, 403);
-await commercial(
-  stranger,
-  { action: "lead-state", state: "Concluída", id: ask.id },
-  403,
+const profile = async (user, body, status = 200, view = "") =>
+  receive(
+    await fetch(api + "/perfil" + view, {
+      headers: {
+        ...headers(user),
+        "x-nexo": "1",
+        "Content-Type": "application/json",
+      },
+      ...(body ? { method: "POST", body: JSON.stringify(body) } : {}),
+    }),
+    status,
+    "perfil " + (body?.action || "ler"),
+  );
+const fields = { name: "Ana Silva", representation: "Direção" };
+for (const who of [stranger, owner]) {
+  await profile(who, null, 403, "?view=requests");
+  await profile(who, { action: "request", ...fields }, 400);
+  await profile(who, { action: "approve", ticket: uid() }, 400);
+  await profile(
+    who,
+    { action: "save", ...fields, account: basic.account },
+    400,
+  );
+  await profile(who, { action: "save", ...fields, isOwner: true }, 400);
+  await profile(
+    who,
+    { action: "save", ...fields, email: "fake@example.test" },
+    400,
+  );
+}
+await profile(owner, {
+  action: "save",
+  name: "João",
+  representation: "Fundador",
+});
+await profile(stranger, { action: "save", ...fields });
+assert.equal((await get(owner)).user, "João");
+const updated = await profile(stranger);
+assert.deepEqual(Object.keys(updated).sort(), [
+  "admin",
+  "email",
+  "name",
+  "representation",
+]);
+assert.equal(updated.name, fields.name);
+assert.equal(updated.admin, false);
+assert(!(await get(stranger)).platformAdmin);
+const directory = (await get(owner)).directory;
+const customer = directory.find((row) => row.id === plan.company);
+assert.deepEqual(Object.keys(customer).sort(), [
+  "amount",
+  "contact",
+  "created",
+  "id",
+  "kind",
+  "name",
+  "representation",
+  "sector",
+  "state",
+]);
+assert.equal(customer.contact, fields.name);
+assert.equal(customer.representation, fields.representation);
+assert.equal(customer.kind, "client");
+assert.equal(customer.name, checkout.business);
+assert.equal(customer.amount, 14000);
+assert.equal(customer.state, "simulada");
+assert(!JSON.stringify(directory).includes("@example.test"));
+assert(!("directory" in basic));
+assert(!("directory" in (await get(owner, id))));
+await get(owner, plan.company, 403);
+console.log(
+  "PASS · Somente o titular edita seu perfil. A empresa mostra o responsável atualizado sem abrir a operação",
 );
-assert((await get(owner, plan.company)).org.founder);
+const credential = async (body, status = 200, who) =>
+  receive(
+    await fetch(api + "/auth", {
+      method: "POST",
+      headers: {
+        ...headers(who),
+        "x-nexo": "1",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    }),
+    status,
+    body.action,
+  );
+for (const who of [stranger, owner]) {
+  await credential(
+    { action: "password", current: pass, next: uid() },
+    403,
+    who,
+  );
+  await credential(
+    { action: "recover-me", email: stranger + "@example.test" },
+    400,
+    who,
+  );
+  await credential({ action: "reset", password: uid() }, 400, who);
+}
+await credential({ action: "recover-me" }, 401);
+await credential({ action: "check-reset", token: "f".repeat(64) }, 400);
+console.log("PASS · Troca direta de senha bloqueada para cliente e fundador");
+if (mailboxEnabled()) {
+  const origin = new URL(api).origin;
+  const request = async (who) => {
+    const receipt = await credential({
+      action: "recover",
+      email: who + "@example.test",
+    });
+    assert.deepEqual(receipt, { accepted: true });
+    return nextLink(who, origin);
+  };
+  assert.deepEqual(
+    await credential({ action: "recover", email: uid() + "@example.test" }),
+    { accepted: true },
+  );
+  const stale = await request(owner);
+  for (const who of [owner, stranger]) {
+    const firstSession = headers(who);
+    cookies.delete(who);
+    await auth(who, "login");
+    const next = uid() + uid();
+    assert.deepEqual(await credential({ action: "recover-me" }, 200, who), {
+      accepted: true,
+    });
+    const token = await nextLink(who, origin);
+    if (who === owner) {
+      assert.notEqual(token, stale);
+      await credential({ action: "check-reset", token: stale }, 400);
+    }
+    await credential({ action: "check-reset", token });
+    await credential({ action: "check-reset", token });
+    await credential(
+      { action: "reset", token, password: next, confirmation: uid() },
+      400,
+    );
+    await credential(
+      {
+        action: "reset",
+        token,
+        password: next,
+        confirmation: next,
+        account: basic.account,
+      },
+      400,
+    );
+    await get(who);
+    const finish = {
+      action: "reset",
+      token,
+      password: next,
+      confirmation: next,
+    };
+    const outcomes = await Promise.all([
+      credential(finish, 0),
+      credential(finish, 0),
+    ]);
+    assert.deepEqual(outcomes.sort(), [200, 400]);
+    await credential(finish, 400);
+    await get(who, "", 401);
+    assert.equal((await fetch(api, { headers: firstSession })).status, 401);
+    await auth(who, "login", 401);
+    await auth(who, "login", 200, { password: next });
+    assert.equal((await profile(who)).admin, who === owner);
+    const again = await request(who);
+    await credential({
+      action: "reset",
+      token: again,
+      password: pass,
+      confirmation: pass,
+    });
+    await auth(who, "login");
+  }
+  await credential({ action: "recover", email: owner + "@example.test" }, 429);
+  assertNoMail();
+  console.log(
+    "PASS · Link por e-mail para titular e cliente, resposta neutra, invalidação, uso único concorrente, limite e encerramento de sessões",
+  );
+}
 await auth(stranger, "logout");
 await auth(stranger, "login");
 assert.equal((await get(stranger)).org.id, plan.company);
@@ -584,6 +1047,14 @@ await auth(stranger, "logout");
 console.log(
   "PASS · Plano mensal simulado por R$ 140, empresa em branco, isolamento e acesso do assinante",
 );
+if (googleMockEnabled())
+  await checkGoogle({
+    origin: new URL(api).origin,
+    owner,
+    ownerCookie: headers(owner).cookie,
+    password: pass,
+    company: plan.company,
+  });
 state = await get(owner, id);
 await auth(owner, "logout");
 await auth(staff, "logout");
@@ -594,6 +1065,10 @@ export const fixtures = {
   staff,
   photo: photo.image,
   latest: state,
+  company: plan.company,
+  stranger,
+  get,
+  storeOp,
   headers,
   auth,
 };

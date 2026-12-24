@@ -35,6 +35,7 @@ import {
   formatMoney,
   numeric,
   dateLabel,
+  canConfigure,
   operational,
   label,
 } from "@/lib/business";
@@ -231,7 +232,7 @@ function Flow({ finance }: { finance: boolean }) {
                 ))}
               </defs>
               <CartesianGrid
-                stroke="#e6e9ef"
+                stroke="var(--line)"
                 strokeDasharray="4 4"
                 vertical={false}
               />
@@ -242,7 +243,7 @@ function Flow({ finance }: { finance: boolean }) {
                 tickLine={false}
                 minTickGap={12}
                 tickMargin={11}
-                tick={{ fontSize: 12, fill: "#7d8694" }}
+                tick={{ fontSize: 12, fill: "var(--muted)" }}
               />
               <YAxis
                 width={65}
@@ -250,7 +251,7 @@ function Flow({ finance }: { finance: boolean }) {
                 axisLine={false}
                 tickLine={false}
                 tickMargin={10}
-                tick={{ fontSize: 12, fill: "#7d8694" }}
+                tick={{ fontSize: 12, fill: "var(--muted)" }}
                 tickFormatter={(v) => "R$ " + compact(v)}
               />
               <Tooltip
@@ -260,7 +261,9 @@ function Flow({ finance }: { finance: boolean }) {
                 formatter={(v) => formatMoney(Number(v))}
                 contentStyle={{
                   borderRadius: 12,
-                  borderColor: "#e1e5e9",
+                  borderColor: "var(--line)",
+                  backgroundColor: "var(--surface)",
+                  color: "var(--ink)",
                   fontSize: 13,
                 }}
               />
@@ -689,7 +692,7 @@ export default function Dashboard({ report = false }: { report?: boolean }) {
         <section className="card start-card">
           <Layers3 />
           <h2>Nenhum módulo operacional ativo</h2>
-          {s.org.founder ? (
+          {canConfigure(s.org) ? (
             <button className="primary" onClick={() => go("settings")}>
               Escolher módulos
             </button>

@@ -1,24 +1,47 @@
-import type { Company, Config, Entry } from "@/lib/business";
+import type { Company, Entry } from "@/lib/business";
 import type { requireLogin } from "@/lib/auth";
 import { requireThat } from "@/lib/operations";
 import { database } from "@/lib/runtime";
+import { companyConfig } from "@/lib/plans";
+import { supportAccess } from "@/lib/company-support";
 
 export type OrgRecord = {
   id: string;
   config: string;
   owner: string;
   demo_for?: string;
+  created: number;
   revision: number;
   allowed: string | null;
+  expires: number | null;
+  subscriber: string | null;
 };
 export type Context = Awaited<ReturnType<typeof requireLogin>>;
+// A amostra é um recurso interno sem vínculo com accounts ou access.
+export const sampleId = "e3fb5b07-27f3-49f2-93e4-5d6c6cb17641";
+export const studio = (user: Context) => "studio:" + user.key;
 export function company(row: OrgRecord, user: Context): Company {
-  const config: Config = JSON.parse(row.config);
+  const config = companyConfig(row.config, !!row.subscriber);
   // A marca padrão antiga pode estar salva em empresas anteriores à mudança.
   if (config.brand === "Nexo") config.brand = "Lizzo";
+  const demo = row.id === sampleId && row.owner === "demo";
   const founder =
-    user.isOwner && (row.owner === user.key || row.owner === "platform");
-  if (!founder) {
+    user.isOwner && !row.subscriber && (demo || row.owner === studio(user));
+  const manager = !user.isOwner && row.subscriber === user.key;
+  const supportUntil =
+    user.isOwner &&
+    row.subscriber &&
+    row.allowed === supportAccess &&
+    row.expires &&
+    row.expires > Date.now()
+      ? row.expires
+      : null;
+  requireThat(
+    row.allowed !== supportAccess || !!supportUntil,
+    "Autorização de suporte indisponível.",
+    403,
+  );
+  if (!founder && !manager && !supportUntil) {
     const allowed: string[] = JSON.parse(row.allowed || "[]");
     config.enabled = config.enabled.filter((m) => allowed.includes(m));
     config.custom = config.custom.filter((m) => config.enabled.includes(m.key));
@@ -26,14 +49,30 @@ export function company(row: OrgRecord, user: Context): Company {
       Object.entries(config.names).filter(([k]) => config.enabled.includes(k)),
     );
   }
-  return { id: row.id, config, founder, demo: !!row.demo_for };
+  return { id: row.id, config, founder, manager, supportUntil, demo };
 }
 export async function orgs(user: Context) {
   const { results } = await database()
     .prepare(
-      `SELECT c.*,a.allowed FROM companies c LEFT JOIN access a ON c.id=a.company AND a."user"=? WHERE ((c.owner=? OR c.owner='platform') AND ?=1) OR a."user"=? ORDER BY c.created`,
+      `SELECT c.*,a.allowed,a.expires,sub.account AS subscriber FROM companies c
+        LEFT JOIN access a ON c.id=a.company AND a."user"=?
+        LEFT JOIN subscriptions sub ON sub.company=c.id
+        WHERE (c.owner<>'demo' AND a."user"=? AND
+          (a.allowed<>? OR (?=1 AND sub.account IS NOT NULL AND a.expires>?)))
+           OR (?=1 AND sub.company IS NULL AND c.demo_for IS NULL AND
+               (c.owner=? OR (c.owner='demo' AND c.id=?)))
+        ORDER BY c.created`,
     )
-    .bind(user.key, user.key, Number(user.isOwner), user.key)
+    .bind(
+      user.key,
+      user.key,
+      supportAccess,
+      Number(user.isOwner),
+      Date.now(),
+      Number(user.isOwner),
+      studio(user),
+      sampleId,
+    )
     .all<OrgRecord>();
   return results;
 }

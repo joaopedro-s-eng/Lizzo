@@ -1,10 +1,23 @@
 import "./sites-env.mjs";
 import { resolve, dirname } from "node:path";
-import { mkdtempSync, mkdirSync, cpSync, rmSync, readFileSync, readdirSync } from "node:fs";
+import {
+  mkdtempSync,
+  mkdirSync,
+  cpSync,
+  rmSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from "node:fs";
 import assert from "node:assert/strict";
-import { migrate } from "./init-hml.mjs";
+import { migrate, upgradeProfiles, workerEnvFlags } from "./init-hml.mjs";
 import { Miniflare } from "miniflare";
 import { unstable_getMiniflareWorkerOptions } from "wrangler";
+import { startGoogleMock, stopGoogleMock } from "../tests/google.mjs";
+import { enableMailbox, closeMailbox } from "../tests/mailbox.mjs";
+import { createServer } from "node:net";
+import { once } from "node:events";
+import { parseEnv } from "node:util";
 
 mkdirSync(".wrangler", { recursive: true });
 const dir = mkdtempSync(".wrangler/qa-");
@@ -14,6 +27,29 @@ let active;
 // Use the compiled Worker directly, without the development proxy and watchers.
 // dispose() releases D1 and R2 before taking or removing a local snapshot.
 async function start(folder, init) {
+  const server = createServer();
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const port = String(server.address().port);
+  await new Promise((resolve) => server.close(resolve));
+  const testUrl = "http://127.0.0.1:" + port + "/api";
+  const mail =
+    init === "local-only"
+      ? {
+          ...(await enableMailbox(new URL(testUrl).origin)),
+          ...(await startGoogleMock()),
+        }
+      : {};
+  // Usa o caminho de ambiente da homologação com serviços simulados locais.
+  const envFile = dir + "/.env.email.local";
+  writeFileSync(
+    envFile,
+    Object.entries(mail)
+      .map(([name, value]) => name + "=" + value)
+      .join("\n") + "\n",
+    { mode: 0o600 },
+  );
+  const [, file] = workerEnvFlags(envFile);
   const { workerOptions, main } =
     unstable_getMiniflareWorkerOptions("dist/server/wrangler.json");
   const modulesRoot = dirname(main);
@@ -26,8 +62,12 @@ async function start(folder, init) {
     modulesRoot,
     modules: [main, ...chunks].map((path) => ({ type: "ESModule", path })),
     host: "127.0.0.1",
-    port: 0,
-    bindings: { ...workerOptions.bindings, NEXO_HML_INIT: init },
+    port: Number(port),
+    bindings: {
+      ...workerOptions.bindings,
+      ...parseEnv(readFileSync(file, "utf8")),
+      NEXO_HML_INIT: init,
+    },
     d1Persist: resolve(folder, "v3/d1"),
     r2Persist: resolve(folder, "v3/r2"),
   });
@@ -41,19 +81,58 @@ async function stop() {
   active = undefined;
 }
 try {
-  migrate(original);
+  migrate(original, 3);
+  upgradeProfiles(original);
+  upgradeProfiles(original);
+  console.log(
+    "PASS · Atualização de base local antiga e reinício sem duplicar colunas",
+  );
   const initial = await start(original, "local-closed");
   assert.equal(
     (await fetch(initial + "/auth").then((r) => r.json())).setup,
     false,
   );
-  for (const path of ["/", "/entrar", "/administracao", "/assinar"]) {
+  for (const path of [
+    "/",
+    "/entrar",
+    "/administracao",
+    "/assinar",
+    "/recuperar-senha",
+    "/redefinir-senha",
+  ]) {
     const page = await fetch(new URL(path, initial));
     assert.equal(page.status, 200, path);
     const html = await page.text();
     assert.match(html, /<title>[^<]*Lizzo[^<]*<\/title>/, path);
   }
-  console.log("PASS · Marca Lizzo nas quatro páginas de acesso");
+  console.log("PASS · Marca Lizzo nas seis páginas de acesso");
+  assert.deepEqual(
+    await fetch(initial + "/auth/google").then((r) => r.json()),
+    { available: false, localIssue: "settings" },
+  );
+  const unavailable = await fetch(initial + "/auth/google", {
+    method: "POST",
+    headers: {
+      origin: new URL(initial).origin,
+      "x-nexo": "1",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ action: "login", destination: "login" }),
+  });
+  assert.equal(unavailable.status, 503);
+  assert.equal(unavailable.headers.get("set-cookie"), null);
+  console.log(
+    "PASS · Google sem configuração exibe orientação local e não inicia sessão",
+  );
+  const noMail = await fetch(initial + "/auth", {
+    method: "POST",
+    headers: { "x-nexo": "1", "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "recover", email: "fixture@example.test" }),
+  });
+  assert.equal(noMail.status, 503);
+  console.log(
+    "PASS · Recuperação indisponível sem remetente configurado, sem afetar login",
+  );
   const blocked = await fetch(initial + "/auth", {
     method: "POST",
     headers: { "x-nexo": "1", "Content-Type": "application/json" },
@@ -69,7 +148,14 @@ try {
     "PASS · Ambiente não provisionado bloqueia usuários com inicialização desativada",
   );
   await stop();
-  await start(original, "local-only");
+  const configured = await start(original, "local-only");
+  assert.deepEqual(
+    await fetch(configured + "/auth/google").then((r) => r.json()),
+    { available: true, linked: false },
+  );
+  console.log(
+    "PASS · O Worker carrega o Google pelo arquivo de ambiente da homologação",
+  );
   const { fixtures: f } = await import("../tests/operations.mjs");
   await stop();
   const before = Date.now();
@@ -103,5 +189,7 @@ try {
   );
 } finally {
   await stop();
+  closeMailbox();
+  stopGoogleMock();
   rmSync(dir, { recursive: true, force: true, maxRetries: 6, retryDelay: 200 });
 }

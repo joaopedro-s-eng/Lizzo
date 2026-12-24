@@ -3,7 +3,12 @@ import { z } from "zod";
 import { requireLogin, throttle, emailField } from "@/lib/auth";
 import { requireThat, BusinessError } from "@/lib/operations";
 import { uid, standard, title } from "@/lib/business";
-import { simpleModules, leadStates, priceCents } from "@/lib/plans";
+import {
+  storeConfig,
+  essentialModules,
+  leadStates,
+  priceCents,
+} from "@/lib/plans";
 
 const reply = (data: unknown, status = 200) =>
   Response.json(data, {
@@ -38,7 +43,8 @@ export async function GET(r: Request) {
       });
     }
     return reply({
-      subscription: await subscription(user.key),
+      admin: user.isOwner,
+      subscription: user.isOwner ? null : await subscription(user.key),
       email: user.email,
     });
   } catch (e) {
@@ -69,10 +75,7 @@ export async function POST(r: Request) {
     );
     const data = (await r.json()) as Record<string, unknown>;
     if (data.action === "lead") {
-      await throttle(
-        "form:" + clientAddress(r),
-        15,
-      );
+      await throttle("form:" + clientAddress(r), 15);
       const lead = leadInput.parse(data);
       await db()
         .prepare(
@@ -108,6 +111,11 @@ export async function POST(r: Request) {
       data.action === "simulate" && data.confirmSimulation === true,
       "Confirme que esta é uma simulação.",
     );
+    requireThat(
+      !user.isOwner,
+      "Use uma conta de cliente para simular a contratação.",
+      403,
+    );
     const previous = await subscription(user.key);
     if (previous) return reply(previous);
     const org = uid(),
@@ -116,37 +124,36 @@ export async function POST(r: Request) {
     const config = {
       ...standard("Personalizado", name),
       sector,
-      enabled: simpleModules,
+      enabled: essentialModules,
     };
-    const owner = user.isOwner ? user.key : "platform";
+    const owner = "platform";
     const batch = [
       db()
         .prepare(
           "INSERT INTO companies (id,owner,config,revision,created) VALUES(?,?,?,0,?)",
         )
-        .bind(org, owner, JSON.stringify(config), Date.now()),
+        .bind(org, owner, storeConfig(config), Date.now()),
       db()
         .prepare(
           "INSERT INTO subscriptions(account,company,amount,state,created) VALUES (?,?,?,'simulada',?)",
         )
         .bind(user.key, org, priceCents, Date.now()),
     ];
-    if (!user.isOwner)
-      batch.push(
-        db()
-          .prepare(
-            `INSERT INTO access(id,"user",company,label,email,allowed,expires) VALUES(?,?,?,?,?,?,?)`,
-          )
-          .bind(
-            uid(),
-            user.key,
-            org,
-            user.name,
-            user.email,
-            JSON.stringify(simpleModules),
-            Date.now(),
-          ),
-      );
+    batch.push(
+      db()
+        .prepare(
+          `INSERT INTO access(id,"user",company,label,email,allowed,expires) VALUES(?,?,?,?,?,?,?)`,
+        )
+        .bind(
+          uid(),
+          user.key,
+          org,
+          user.name,
+          user.email,
+          JSON.stringify(essentialModules),
+          Date.now(),
+        ),
+    );
     try {
       await db().batch(batch);
     } catch (e) {

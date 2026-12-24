@@ -8,7 +8,10 @@ export function adminSql(input, password) {
   const id = randomUUID();
   const salt = randomBytes(16);
   const hash = scryptSync(password, salt, 32, {
-    N: 16384, r: 8, p: 5, maxmem: 32 * 1024 * 1024,
+    N: 16384,
+    r: 8,
+    p: 5,
+    maxmem: 32 * 1024 * 1024,
   });
   // Os campos interpolados são UUID, inteiros ou hexadecimais gerados localmente.
   const mailHex = Buffer.from(email, "utf8").toString("hex");

@@ -17,14 +17,19 @@ O objetivo é ter uma **homologação compartilhada** que funcione com os comput
 | Homologação na Netlify | PostgreSQL no esquema `lizzo_app` e login próprio do Lizzo | Este guia e o [netlify.toml](../../netlify.toml) |
 | Estudo da modelagem normalizada | 26 tabelas em `lizzo` e `lizzo_private` com Supabase Auth | [Modelo alternativo](../README.md) |
 
-**Para colocar a versão atual no ar, siga apenas este guia.** O esquema `lizzo_app` tem 12 tabelas compatíveis com as operações atuais, incluindo as imagens de até 4 MB. Se o modelo de 26 tabelas já existir, ele permanece separado. Campos variáveis de empresas e registros continuam em JSON serializado. Nenhum usuário, arquivo ou registro local será enviado ao Supabase automaticamente.
+**Para colocar a versão atual no ar, siga apenas este guia.** Após a etapa 05, o esquema `lizzo_app` tem 13 tabelas compatíveis com as operações atuais, incluindo as imagens de até 4 MB. Se o modelo de 26 tabelas já existir, ele permanece separado. Campos variáveis de empresas e registros continuam em JSON serializado. Nenhum usuário, arquivo ou registro local será enviado ao Supabase automaticamente.
 
 ## 2. Prepare o banco de homologação
 
+**Se o banco já tem titular**, preserve a senha e a conta. Faça backup. Aplique somente as etapas pendentes, em consultas separadas, na ordem [03_perfis.sql](03_perfis.sql), [04_recuperacao.sql](04_recuperacao.sql) e [05_google.sql](05_google.sql). Se 03 e 04 já foram aplicadas, execute apenas a 05. O novo campo de vínculo começa vazio. Confira o [roteiro de implantação e reversão](../../docs/homologacao.md). Um deploy não aplica SQL.
+
+### Instalação nova
+
 1. Crie um projeto de testes no [painel do Supabase](https://supabase.com/dashboard). Use um projeto separado de qualquer banco de clientes. Abra **SQL Editor → New query** com a conta responsável pelo projeto.
-2. Copie o conteúdo inteiro de [01_instalar.sql](01_instalar.sql) para **uma consulta nova** e execute. Confira no resultado se `tabelas`, `com_rls` e `politicas` mostram **12 | 12 | 12**. A instalação cria o esquema privado e o papel de servidor. Se já existirem, o script apenas confere a estrutura. Mantenha o esquema `lizzo_app` fora da Data API.
+2. Copie o conteúdo inteiro de [01_instalar.sql](01_instalar.sql) para **uma consulta nova** e execute. Confira no resultado se `tabelas`, `com_rls` e `politicas` mostram **12 | 12 | 12** na instalação inicial. Após aplicar a etapa 05, a conferência mostra **13 | 13 | 13**. A instalação cria o esquema privado e o papel de servidor. Se já existirem, o script apenas confere a estrutura. Mantenha o esquema `lizzo_app` fora da Data API.
 3. Em nova consulta, execute [02_senha.sql](02_senha.sql) uma vez. Guarde o valor da coluna `senha_lizzo_server` no gerenciador de senhas. Executar novamente troca a senha. Nesse caso, atualize as configurações e faça novo deploy.
-4. Em **Connect**, abra **Transaction pooler** e escolha a URI do pooler compartilhado na porta `6543`. Mantenha referência, host e banco indicados pelo painel. Troque `postgres.` no nome de usuário por `lizzo_server.` e use a senha que acabou de gerar. O formato com valores fictícios é este.
+4. Execute [03_perfis.sql](03_perfis.sql), [04_recuperacao.sql](04_recuperacao.sql) e [05_google.sql](05_google.sql) nessa ordem, em consultas separadas. Verifique a conclusão sem erros.
+5. Em **Connect**, abra **Transaction pooler** e escolha a URI do pooler compartilhado na porta `6543`. Mantenha referência, host e banco indicados pelo painel. Troque `postgres.` no nome de usuário por `lizzo_server.` e use a senha que acabou de gerar. O formato com valores fictícios é este.
 
 ```text
 postgresql://lizzo_server.REFERENCIA:SENHA@HOST_DO_POOLER:6543/postgres
@@ -53,15 +58,15 @@ Para verificar a instalação, copie o [modelo das variáveis](../../.env.exampl
 npm run supabase:check
 ```
 
-O resultado esperado é a confirmação das 12 tabelas, dos privilégios e do titular. O diagnóstico é somente leitura. Se o certificado exigir uma autoridade adicional, obtenha o certificado oficial do provedor e configure `LIZZO_DATABASE_CA` em PEM com quebras representadas por `\n`. Nunca desative a validação TLS. Se a conexão falhar, confira o host, a porta, a senha, a referência depois de `lizzo_server.` e se o projeto está ativo.
+O resultado esperado é a confirmação das 13 tabelas, dos privilégios e do titular. O diagnóstico é somente leitura. Se o certificado exigir uma autoridade adicional, obtenha o certificado oficial do provedor e configure `LIZZO_DATABASE_CA` em PEM com quebras representadas por `\n`. Nunca desative a validação TLS. Se a conexão falhar, confira o host, a porta, a senha, a referência depois de `lizzo_server.` e se o projeto está ativo.
 
 ## 4. Conecte a Netlify ao GitHub
 
 1. Na [Netlify](https://app.netlify.com/), use **Add new project → Import an existing project → GitHub**. Autorize somente o repositório [Sistema-gerenciamento-financeiro](https://github.com/joaopedro-s-eng/Sistema-gerenciamento-financeiro). Se já estiver conectado, abra a configuração existente.
 2. Use um site exclusivo para homologação. Escolha `main` para atualizar a cada alteração aprovada nessa branch. A raiz do repositório é o diretório base. O arquivo de configuração define Node 24, comando `npm run build:netlify` e diretório de publicação `.next`. Mantenha a integração automática de Next.js da Netlify.
 3. Em **Environment variables**, adicione `LIZZO_DATABASE_URL` e cole somente a URI, sem o nome da variável. Marque como segredo. Inclua o escopo **Functions** e limite o valor ao contexto **Production** deste site de homologação. Aqui “Production” é o nome da publicação principal na Netlify. Não dê a previews de pull requests acesso ao banco compartilhado. Se seu plano não separar contextos, desative os previews com código não revisado e use projetos independentes.
-4. Inicie o deploy. Se o primeiro deploy já ocorreu, dispare um novo após configurar o segredo. Confira o resultado em **Deploys** e abra a URL HTTPS fornecida pela Netlify.
-5. Abra `/administracao` e entre com a conta criada no passo 3. Crie uma empresa fictícia. Em **Acessos**, gere um convite para o colega com o e-mail correto e os módulos necessários. Ele usa o link na mesma hospedagem. Não compartilhe credenciais de titular ou de banco.
+4. Configure também o [envio de recuperação por e-mail](../../docs/recuperacao.md) e, para ativar **Continuar com Google**, siga o [guia do Google](../../docs/google.md). Inicie o deploy e confira o resultado em **Deploys**. Alterações de ambiente só entram na próxima publicação.
+5. Abra `/administracao` e entre com a conta do passo 3. Confira Empresas e clientes. Em Modelos internos, crie um modelo de teste para o colega e use Acessos com o e-mail de teste e os módulos necessários. O link deve ser aberto na mesma hospedagem. Não compartilhe credenciais de titular ou de banco.
 
 Um repositório privado não torna a URL publicada privada. Use somente dados fictícios. Para limitar inclusive o acesso à página inicial e ao cadastro simulado, ative a proteção do site disponível no provedor antes de divulgar o endereço. Em um repositório compartilhado, restrinja quem pode alterar a branch publicada. Código de servidor aprovado para deploy pode acessar os segredos daquele ambiente.
 
@@ -74,8 +79,28 @@ Um repositório privado não torna a URL publicada privada. Use somente dados fi
 
 ### Limites antes de vender
 
-O login ainda é próprio, sem recuperação por e-mail, MFA ou verificação de endereço. A API restringe cada empresa. As políticas RLS do esquema privado autorizam o papel do servidor para todas as empresas, por isso a URI nunca pode chegar ao cliente. As imagens pequenas consomem espaço no PostgreSQL. Avalie armazenamento privado de objetos e migração de arquivos quando o volume crescer. Não há edição em tempo real entre abas, cobrança bancária ou emissão fiscal real.
+O login é próprio. A recuperação exige um remetente configurado. Ainda faltam MFA e verificação do e-mail no cadastro. As políticas RLS do esquema privado autorizam o papel do servidor para todas as empresas. O isolamento entre elas depende da API. A URI deve permanecer no servidor. As imagens consomem espaço no PostgreSQL. Ainda não há edição em tempo real entre abas, cobrança ou emissão fiscal real.
 
 Antes de colocar clientes reais, separe produção e homologação com sites, bancos e segredos diferentes. Revise controles de acesso, backups, restauração, alertas, limites de gasto e regras de cadastro. O Supabase gratuito pode pausar projetos com pouca atividade por sete dias.
 
 Referências oficiais de [conexão do Supabase](https://supabase.com/docs/guides/database/connecting-to-postgres), [pausa de projetos](https://supabase.com/docs/guides/platform/free-project-pausing), [Next.js na Netlify](https://docs.netlify.com/build/frameworks/framework-setup-guides/nextjs/overview/), [deploy pelo Git](https://docs.netlify.com/deploy/create-deploys/) e [segredos das funções](https://docs.netlify.com/build/functions/environment-variables/).
+
+## Diagnóstico de login na Netlify
+
+A entrada verifica a conexão e a leitura das tabelas. `ready: true` no GET de `/api/auth` não valida a senha, o remetente nem a entrega de e-mail. O primeiro login do fundador exibe o diretório sem criar uma empresa. A primeira abertura do ambiente interno cria os registros fictícios.
+
+| Referência na tela | O que conferir |
+|---|---|
+| LZ01 | A variável LIZZO_DATABASE_URL está ausente no ambiente das funções. |
+| LZ02 | Revise o formato da URI, usuário restrito, host e porta. |
+| LZ03 | Revise o certificado TLS. Para o pooler compartilhado do Supabase, o servidor inclui a CA pública de 2021, válida até abril de 2031. LIZZO_DATABASE_CA é opcional nesse caso. Se preenchida, tem prioridade. |
+| LZ04 | O banco recusou as credenciais de conexão do servidor. Confira a senha do papel lizzo_server na URI. |
+| LZ05 | Confira a instalação inicial e as migrações 03, 04 e 05 com `npm run supabase:check`. |
+| LZ06 | Confira se o projeto está ativo, a região e o limite do pool de conexões. |
+| LZ07 | Falha interna sem classificação. Confira os logs da função na Netlify. |
+
+Alterações nas variáveis da Netlify exigem outro deploy. Não envie certificados junto com senhas em capturas. O arquivo do VS Code é local e não é enviado para a Netlify pelo Git.
+
+### Recuperar acesso
+
+O fundador e os clientes usam **Esqueci minha senha** ou **Meu perfil → Enviar link de redefinição**. O comando de cadastro inicial não é um mecanismo de recuperação. Consulte o [guia de e-mail e teste](../../docs/recuperacao.md). A senha de conexão do PostgreSQL é independente.
