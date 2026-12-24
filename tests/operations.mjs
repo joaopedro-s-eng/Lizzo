@@ -141,6 +141,19 @@ const send = (op, body = {}, status = 200, user = owner) =>
 const write = async (op, body) => (state = await send(op, body));
 const save = (entry) => write("save", { entry });
 const rows = (kind) => state.entries.filter((e) => e.kind === kind);
+// These requests must be resolved locally, without querying an external catalog.
+async function lookupProduct(user, gtin, expected) {
+  const response = await fetch(api + "/produtos", {
+    method: "POST",
+    headers: {
+      ...headers(user),
+      "x-nexo": "1",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ id, gtin }),
+  });
+  return receive(response, expected, "consulta por GTIN");
+}
 await get(stranger, id, 401);
 await save({
   kind: "clients",
@@ -163,10 +176,14 @@ assert.equal(
   ).status,
   401,
 );
+const upc = "036000291452";
 await save({
   kind: "stock",
   name: "Café",
   sku: "C-1",
+  gtin: upc,
+  brand: "Marca teste",
+  catalogSource: "openfoodfacts",
   category: "Mercearia",
   unit: "un",
   amount: 3500,
@@ -178,6 +195,28 @@ await save({
   photo: photo.image,
 });
 const product = rows("stock")[0].id;
+assert.equal(rows("stock")[0].gtin, upc);
+assert.equal(rows("stock")[0].sku, "C-1");
+assert.equal(rows("stock")[0].brand, "Marca teste");
+assert.equal(rows("stock")[0].catalogSource, "openfoodfacts");
+const otherProduct = { kind: "stock", name: "Outro produto", amount: 1200 };
+const badCheckDigit = "7891910000198";
+for (const gtin of [badCheckDigit, "123", "1234567A"])
+  await send("save", { entry: { ...otherProduct, gtin } }, 400);
+for (const gtin of [upc, "0" + upc, "00" + upc])
+  await send("save", { entry: { ...otherProduct, gtin } }, 409);
+await lookupProduct(owner, badCheckDigit, 400);
+await lookupProduct(owner, "0" + upc, 409);
+if (process.env.LIZZO_TEST_CATALOG_ONLINE === "1") {
+  const result = await lookupProduct(owner, "3017620422003", 200);
+  assert.ok(result.product?.name);
+  assert.equal(result.product.source, "openfoodfacts");
+  console.log("PASS · Consulta pública por GTIN de exemplo");
+}
+assert.equal((await get(owner, id)).revision, state.revision);
+console.log(
+  "PASS · SKU e GTIN independentes, dígito verificador e códigos equivalentes",
+);
 const entry = {
   kind: "sales",
   customer: rows("clients")[0].id,
@@ -198,6 +237,7 @@ const winner = requests[race.indexOf(200)];
 assert.deepEqual(race.sort(), [200, 409]);
 state = await get(owner, id);
 assert.equal(rows("stock")[0].quantity, 0);
+assert.equal(rows("stock")[0].gtin, upc);
 assert.equal(rows("sales").length, 1);
 for (const kind of ["finance", "delivery", "kitchen"])
   assert.equal(rows(kind).length, 1);
@@ -321,6 +361,7 @@ console.log("PASS · Standalone sales with no stock, finance or contacts");
 assert.equal(copy.org.config.custom[0].label, "Chamados");
 await write("configure", { config: { ...changed, enabled: [] } });
 assert.deepEqual(state.entries, []);
+await lookupProduct(owner, upc, 403);
 await send("save", { entry: { kind: key, name: "Oculto" } }, 403);
 await send("sell", { entry }, 403);
 await write("configure", { config: changed });
@@ -365,6 +406,7 @@ console.log(
 const claim = await post({ op: "claim", token: before.invite }, 200, staff);
 assert(!claim.org.founder);
 assert(!claim.evidence);
+await lookupProduct(staff, upc, 403);
 await get(staff, copy.org.id, 403);
 await post(
   {
@@ -498,10 +540,35 @@ assert.deepEqual(basic.org.config.enabled, [
   "reports",
 ]);
 await get(stranger, id, 403);
+await lookupProduct(stranger, upc, 403);
 await post(
   { op: "configure", id: plan.company, revision: 0, config },
   403,
   stranger,
+);
+let retail = basic;
+// An equivalent code in another company must not prevent registration here.
+for (const gtin of ["0" + upc, "96385074", "17891910000194", undefined]) {
+  retail = await post(
+    {
+      op: "save",
+      id: plan.company,
+      revision: retail.revision,
+      entry: { ...otherProduct, gtin },
+    },
+    200,
+    stranger,
+  );
+}
+const inventory = (await get(stranger, plan.company)).entries.filter(
+  (e) => e.kind === "stock",
+);
+assert.deepEqual(
+  inventory.map((item) => item.gtin || "").sort(),
+  ["", "0036000291452", "17891910000194", "96385074"],
+);
+console.log(
+  "PASS · GTIN por empresa, cadastro manual e formatos GTIN-8, 12, 13 e 14",
 );
 await inbox(stranger, 403);
 await commercial(
@@ -520,6 +587,7 @@ console.log(
 state = await get(owner, id);
 await auth(owner, "logout");
 await auth(staff, "logout");
+await lookupProduct(stranger, upc, 401);
 export const fixtures = {
   id,
   owner,

@@ -103,18 +103,20 @@ function derive(secret: string, salt: string) {
     maxmem: 32 * 1024 * 1024,
   });
 }
-export async function throttle(scope: string, limit: number) {
+export async function throttle(scope: string, limit: number, windowMs = 900000) {
   const now = Date.now();
   const row = await db()
     .prepare(
       `INSERT INTO login_limits(key,count,resets) VALUES(?,1,?)
  ON CONFLICT(key) DO UPDATE SET count=CASE WHEN login_limits.resets<=? THEN 1 ELSE login_limits.count+1 END, resets=CASE WHEN login_limits.resets<=? THEN excluded.resets ELSE login_limits.resets END RETURNING count`,
     )
-    .bind(digest(scope), now + 900000, now, now)
+    .bind(digest(scope), now + windowMs, now, now)
     .first<{ count: number }>();
   requireThat(
     row && row.count <= limit,
-    "Muitas tentativas. Tente novamente em 15 minutos.",
+    windowMs === 60000
+      ? "Limite de consultas atingido. Tente novamente em um minuto."
+      : "Muitas tentativas. Tente novamente em 15 minutos.",
     429,
   );
 }

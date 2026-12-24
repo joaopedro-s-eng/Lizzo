@@ -1,0 +1,73 @@
+import { z } from "zod";
+import { requireLogin, throttle } from "@/lib/auth";
+import { company, getEntries, getOrg } from "@/lib/companies";
+import { findProductByGtin, normalizeGtin } from "@/lib/gtin";
+import { BusinessError, requireThat } from "@/lib/operations";
+import { CatalogRateLimitError, lookupProduct } from "@/lib/product-catalog";
+
+const input = z.object({ id: z.string().uuid(), gtin: z.string().max(32) });
+const reply = (data: unknown, status = 200) =>
+  Response.json(data, {
+    status,
+    headers: { "Cache-Control": "private, no-store" },
+  });
+
+export async function POST(request: Request) {
+  try {
+    requireThat(
+      request.headers.get("x-nexo") === "1" &&
+        ["same-origin", "none", null].includes(
+          request.headers.get("sec-fetch-site"),
+        ),
+      "Solicitação não permitida.",
+      403,
+    );
+    requireThat(
+      request.headers.get("content-type")?.startsWith("application/json") &&
+        Number(request.headers.get("content-length") || 0) < 1024,
+      "Solicitação inválida.",
+    );
+    // Drain the small JSON payload even for an expired session. The local
+    // Worker proxy reuses the connection for subsequent requests.
+    const payload = await request.json().catch(() => null);
+    const user = await requireLogin(request);
+    const body = input.safeParse(payload);
+    requireThat(body.success, "Confira a empresa e o código de barras.");
+    const { id } = body.data;
+    const gtin = normalizeGtin(body.data.gtin);
+    requireThat(gtin, "Código de barras inválido. Confira os números.");
+    const org = company(await getOrg(user, id), user);
+    requireThat(
+      ["stock", "sales"].every((module) => org.config.enabled.includes(module)),
+      "A consulta requer acesso a Estoque e Vendas.",
+      403,
+    );
+    requireThat(
+      !findProductByGtin(await getEntries(id, ["stock"]), gtin),
+      "Código de barras já cadastrado nesta empresa. Atualize o estoque.",
+      409,
+    );
+    const product = await lookupProduct(gtin, async (url, init) => {
+      // O limite é por IP de saída, compartilhado pelas empresas.
+      await throttle("catalog:off", 15, 60_000);
+      return fetch(url, init);
+    });
+    return reply({ product });
+  } catch (error) {
+    if (error instanceof BusinessError)
+      return reply({ error: error.message }, error.status);
+    if (error instanceof CatalogRateLimitError)
+      return reply(
+        { error: "Limite do catálogo atingido. Tente novamente em um minuto." },
+        429,
+      );
+    console.error("Falha na consulta", error instanceof Error ? error.name : "falha");
+    return reply(
+      {
+        error:
+          "Catálogo indisponível. Preencha os dados manualmente ou tente novamente.",
+      },
+      502,
+    );
+  }
+}

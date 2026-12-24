@@ -5,7 +5,6 @@ import { requireLogin, inviteDigest, emailField } from "@/lib/auth";
 import {
   configSchema,
   type Config,
-  type Company,
   type Entry,
   type Session,
   uid,
@@ -15,6 +14,14 @@ import {
 import { scenarios, type AuditEvent, type Review } from "@/lib/homologacao";
 import { demoRecords } from "@/lib/demo";
 import { BusinessError, requireThat, transact } from "@/lib/operations";
+import {
+  type Context,
+  type OrgRecord,
+  company,
+  orgs,
+  getOrg,
+  getEntries,
+} from "@/lib/companies";
 
 const uuid = z.string().uuid();
 const response = (body: unknown, status = 200) =>
@@ -39,40 +46,6 @@ function fail(error: unknown) {
     { error: "A operação falhou. Confira a conexão e tente novamente." },
     500,
   );
-}
-type OrgRecord = {
-  id: string;
-  config: string;
-  owner: string;
-  demo_for?: string;
-  revision: number;
-  allowed: string | null;
-};
-type Context = Awaited<ReturnType<typeof requireLogin>>;
-function company(row: OrgRecord, user: Context): Company {
-  const config: Config = JSON.parse(row.config);
-  // A marca padrão antiga pode estar salva em empresas anteriores à mudança.
-  if (config.brand === "Nexo") config.brand = "Lizzo";
-  const founder =
-    user.isOwner && (row.owner === user.key || row.owner === "platform");
-  if (!founder) {
-    const allowed: string[] = JSON.parse(row.allowed || "[]");
-    config.enabled = config.enabled.filter((m) => allowed.includes(m));
-    config.custom = config.custom.filter((m) => config.enabled.includes(m.key));
-    config.names = Object.fromEntries(
-      Object.entries(config.names).filter(([k]) => config.enabled.includes(k)),
-    );
-  }
-  return { id: row.id, config, founder, demo: !!row.demo_for };
-}
-async function orgs(user: Context) {
-  const { results } = await database()
-    .prepare(
-      `SELECT c.*,a.allowed FROM companies c LEFT JOIN access a ON c.id=a.company AND a."user"=? WHERE ((c.owner=? OR c.owner='platform') AND ?=1) OR a."user"=? ORDER BY c.created`,
-    )
-    .bind(user.key, user.key, Number(user.isOwner), user.key)
-    .all<OrgRecord>();
-  return results;
 }
 function writeRows(org: string, rows: Entry[]) {
   const queries = [];
@@ -129,31 +102,6 @@ async function newCompany(
     return existing.id;
   }
   return id;
-}
-async function getEntries(org: string, allowed?: string[]) {
-  const kinds = allowed
-    ? [...allowed, ...(allowed.includes("stock") ? ["moves"] : [])]
-    : [];
-  if (allowed && !kinds.length) return [];
-  const filter = allowed
-    ? " AND kind IN (" + kinds.map(() => "?").join(",") + ")"
-    : "";
-  const rows = await database()
-    .prepare(
-      "SELECT data FROM entries WHERE company=?" +
-        filter +
-        " ORDER BY rowid DESC",
-    )
-    .bind(org, ...kinds)
-    .all<{ data: string }>();
-  return rows.results
-    .map((r) => JSON.parse(r.data) as Entry)
-    .sort((a, b) => b.date.localeCompare(a.date) || b.created - a.created);
-}
-async function getOrg(user: Context, org: string) {
-  const row = (await orgs(user)).find((r) => r.id === org);
-  requireThat(row, "Esta empresa não está disponível para sua conta.", 403);
-  return row;
 }
 function visible(entries: Entry[], c: Config) {
   return entries
@@ -497,7 +445,7 @@ export async function POST(request: Request) {
         ),
       );
     }
-    const module = [
+    const recordKind = [
       "save",
       "sell",
       "move",
@@ -508,7 +456,7 @@ export async function POST(request: Request) {
     ].includes(op)
       ? (data.entry as { kind: string }).kind
       : null;
-    await commit(user, row, requestId, statements, op, module);
+    await commit(user, row, requestId, statements, op, recordKind);
     return response({ ...(await session(user, id)), invite });
   } catch (e) {
     return fail(e);

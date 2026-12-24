@@ -63,7 +63,7 @@ function SearchBox() {
   ].filter((k) => label(s.org.config, k).toLowerCase().includes(term));
   const list = s.entries
     .filter((e) =>
-      [e.name, e.category, e.sku, e.email, e.phone, e.notes]
+      [e.name, e.category, e.sku, e.gtin, e.brand, e.email, e.phone, e.notes]
         .join(" ")
         .toLowerCase()
         .includes(term),
@@ -184,9 +184,10 @@ export default function Workspace() {
   function adopt(session: Session) {
     set(session);
     localStorage.setItem("nexo-active", session.org.id);
-
-    document.title = session.org.config.name + " · Homologação";
   }
+  useEffect(() => {
+    if (s) document.title = s.org.config.name + " · Homologação";
+  }, [s]);
   async function openOrg(id: string, keep = false) {
     if (lock.current) return;
     working(true);
@@ -251,7 +252,7 @@ export default function Workspace() {
         setReady(true);
         return;
       }
-      let id = localStorage.getItem("nexo-active");
+      const id = localStorage.getItem("nexo-active");
       let r = await fetch("/api" + (id ? "?id=" + id : ""));
       if (r.status === 403) r = await fetch("/api");
       if (!current) return;

@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { findProductByGtin, normalizeGtin } from "./gtin";
 import {
+  catalogSources,
   type Entry,
   type Config,
   emptyRecord,
@@ -74,6 +76,14 @@ const inputSchema = z.object({
   photo: text.optional(),
   lot: text.optional(),
   sku: text.optional(),
+  gtin: text.optional(),
+  brand: text.optional(),
+  catalogSource: z
+    .custom<keyof typeof catalogSources>(
+      (v) => typeof v === "string" && Object.hasOwn(catalogSources, v),
+    )
+    .or(z.literal(""))
+    .optional(),
   product: text.optional(),
   time: z
     .string()
@@ -382,6 +392,21 @@ export function transact(
         "Código de produto já cadastrado.",
         409,
       );
+      if (input.gtin !== undefined) {
+        const gtin = input.gtin ? normalizeGtin(input.gtin) : "";
+        requireThat(gtin !== null, "Código de barras inválido. Confira os dígitos.");
+        const duplicate = gtin && findProductByGtin(rows, gtin);
+        requireThat(
+          !duplicate || duplicate.id === prior?.id,
+          "Código de barras já cadastrado nesta empresa.",
+          409,
+        );
+        entry.gtin = gtin;
+        if (gtin !== prior?.gtin) delete entry.catalogSource;
+      }
+      if (input.brand !== undefined) entry.brand = input.brand;
+      if (input.catalogSource !== undefined)
+        entry.catalogSource = (entry.gtin && input.catalogSource) || undefined;
       const photo = input.photo || "";
       requireThat(
         !photo ||

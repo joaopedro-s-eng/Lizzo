@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { CircleCheck } from "lucide-react";
 import {
   Plus,
+  ScanBarcode,
   Search,
   Download,
   Ellipsis,
@@ -46,6 +47,9 @@ import {
   type Body,
 } from "./ui";
 import { download } from "./dashboard";
+import { findProductByGtin, normalizeGtin } from "@/lib/gtin";
+import ProductFields, { CatalogCredit } from "./product-fields";
+import BarcodeCamera from "./barcode-camera";
 const cents = (v: unknown) => Math.round(Number(v) * 100);
 function caption(key: string) {
   return (
@@ -84,7 +88,7 @@ export function Records({ kind }: { kind: string }) {
     kind === "calendar" || kind === "delivery" || kind === "kitchen";
   const fields = c.custom.find((x) => x.key === kind)?.fields;
   const statusesInData = [...new Set(entries.map(stateOf))];
-  let rows = entries.filter(
+  const rows = entries.filter(
     (e) =>
       (filter ? stateOf(e) === filter : e.status !== "Arquivado") &&
       (!only || e.direction === only) &&
@@ -95,6 +99,8 @@ export function Records({ kind }: { kind: string }) {
         e.notes,
         e.category,
         e.sku,
+        e.gtin,
+        e.brand,
         e.email,
         e.phone,
         get(e.customer),
@@ -377,7 +383,7 @@ export function Records({ kind }: { kind: string }) {
                         <EntryIcon e={e} />
                         <span>
                           {e.name}
-                          {stock && <small>{e.sku}</small>}
+                          {stock && <small>{[e.sku, e.gtin].filter(Boolean).join(" · ")}</small>}
                         </span>
                       </button>
                     </td>
@@ -515,6 +521,9 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
     [query, search] = useState(""),
     [deliver, setDeliver] = useState(false);
   const [manual, setManual] = useState(false);
+  const [lookingUp, setLookingUp] = useState(false);
+  const [scanSale, setScanSale] = useState(false);
+  const [scanNotice, setScanNotice] = useState("");
   const [customName, setName] = useState(""),
     [customPrice, setPrice] = useState("");
   const can = (k: string) => c.enabled.includes(k);
@@ -527,6 +536,7 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
     sell = kind === "sales",
     finance = kind === "finance",
     moves = kind === "moves";
+  const retail = stock && can("sales");
   const amount = cart.reduce(
     (sum, l) => sum + Math.round(l.quantity * l.price),
     0,
@@ -594,6 +604,7 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
     />
   );
   function add(row: ItemLine) {
+    setScanNotice("");
     const found = cart.find((x) => x.product && x.product === row.product);
     if (found)
       setCart(
@@ -602,13 +613,34 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
     else setCart([...cart, row]);
     search("");
   }
+  function addProduct(i: Entry) {
+    add({
+      product: i.id,
+      name: i.name,
+      category: i.category,
+      quantity: 1,
+      price: i.amount,
+    });
+  }
+  function readSaleCode(value: string) {
+    setScanSale(false);
+    const gtin = normalizeGtin(value);
+    const products = items("stock");
+    const product =
+      (gtin && findProductByGtin(products, gtin)) ||
+      products.find((i) => i.sku && i.sku === value.trim());
+    if (product?.quantity) return addProduct(product);
+    search(product?.gtin || value);
+    setScanNotice(product ? "Produto sem estoque." : "Código não encontrado no estoque.");
+  }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (lookingUp) return;
     const form = Object.fromEntries(new FormData(e.currentTarget));
     const entry: Body = { kind };
     if (item && !moves) entry.id = item.id;
     for (const [k, v] of Object.entries(form)) {
-      if (k.startsWith("custom-") || v === "") continue;
+      if (k.startsWith("custom-") || (v === "" && !["gtin", "brand", "catalogSource"].includes(k))) continue;
       if (["amount", "cost"].includes(k)) entry[k] = cents(v);
       else if (["min", "quantity", "duration", "rate"].includes(k))
         entry[k] = Number(v);
@@ -644,7 +676,8 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
     >
       <form onSubmit={submit} className="stack">
         <div className="field-grid">
-          {!sell && !moves && (
+          {retail && <ProductFields item={item} onPending={setLookingUp} />}
+          {!retail && !sell && !moves && (
             <Field
               label={
                 stock
@@ -687,7 +720,7 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
           )}
           {stock && (
             <>
-              {category}
+              {!retail && category}
               <Field label="Código (SKU)" name="sku" initial={item?.sku} />
               {value}
               <Field
@@ -804,25 +837,54 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
                       <button
                         type="button"
                         className="text-link"
-                        onClick={() => setManual(!manual)}
+                        onClick={() => {
+                          setScanSale(false);
+                          setScanNotice("");
+                          setManual(!manual);
+                        }}
                       >
                         {manual ? "Ver estoque" : "Item avulso"}
                       </button>
                     </div>
                     {!manual && (
                       <>
-                        <label className="search-field">
-                          <Search />
-                          <input
-                            placeholder="Buscar nome ou código"
-                            value={query}
-                            onChange={(e) => search(e.target.value)}
-                          />
-                        </label>
+                        <div className="flex">
+                          <label className="search-field" style={{ flex: 1 }}>
+                            <Search />
+                            <input
+                              aria-label="Buscar produto por nome, SKU ou código de barras"
+                              placeholder="Buscar nome ou código"
+                              value={query}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  if (!e.repeat && query.trim()) readSaleCode(e.currentTarget.value);
+                                }
+                              }}
+                              onChange={(e) => {
+                                setScanNotice("");
+                                search(e.target.value);
+                              }}
+                            />
+                          </label>
+                          <button
+                            className="outline"
+                            type="button"
+                            aria-label="Ler código de barras com a câmera"
+                            aria-expanded={scanSale}
+                            onClick={() => setScanSale(!scanSale)}
+                          >
+                            <ScanBarcode /> Ler
+                          </button>
+                        </div>
+                        {scanSale && (
+                          <BarcodeCamera onRead={readSaleCode} onClose={() => setScanSale(false)} />
+                        )}
+                        {scanNotice && <small role="status">{scanNotice}</small>}
                         <div className="product-pick">
                           {items("stock")
                             .filter((i) =>
-                              [i.name, i.sku]
+                              [i.name, i.sku, i.gtin, i.brand]
                                 .join(" ")
                                 .toLowerCase()
                                 .includes(query.toLowerCase()),
@@ -832,15 +894,7 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
                                 key={i.id}
                                 type="button"
                                 disabled={!i.quantity}
-                                onClick={() =>
-                                  add({
-                                    product: i.id,
-                                    name: i.name,
-                                    category: i.category,
-                                    quantity: 1,
-                                    price: i.amount,
-                                  })
-                                }
+                                onClick={() => addProduct(i)}
                               >
                                 <EntryIcon e={i} />
                                 <span>
@@ -1065,7 +1119,7 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
           </label>
         </div>
         <Footer
-          disabled={(sell && !amount) || (moves && !items("stock").length)}
+          disabled={lookingUp || (sell && !amount) || (moves && !items("stock").length)}
           action={
             sell
               ? "Confirmar venda"
@@ -1106,6 +1160,8 @@ export function Details({ item: e }: { item: Entry }) {
     ["Endereço", e.address],
     ["Responsável", e.driver],
     ["SKU", e.sku],
+    ["Código de barras", e.gtin],
+    ["Marca", e.brand],
     [
       "Quantidade",
       e.quantity != null ? numeric(e.quantity) + " " + (e.unit || "") : "",
@@ -1143,6 +1199,7 @@ export function Details({ item: e }: { item: Entry }) {
             </div>
           ))}
       </div>
+      {e.catalogSource && e.gtin && <CatalogCredit source={e.catalogSource} gtin={e.gtin} />}
       {e.lines?.map((l, i) => (
         <p className="flex between" key={i}>
           {l.quantity} × {l.name}

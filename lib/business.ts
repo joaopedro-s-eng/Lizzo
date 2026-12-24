@@ -169,6 +169,12 @@ export type ItemLine = {
   price: number;
   category: string;
 };
+export const catalogSources = {
+  openfoodfacts: "Open Food Facts",
+  openbeautyfacts: "Open Beauty Facts",
+  openpetfoodfacts: "Open Pet Food Facts",
+  openproductsfacts: "Open Products Facts",
+} as const;
 export type Entry = {
   id: string;
   kind: string;
@@ -185,6 +191,9 @@ export type Entry = {
   address?: string;
   product?: string;
   sku?: string;
+  gtin?: string;
+  brand?: string;
+  catalogSource?: keyof typeof catalogSources;
   cost?: number;
   quantity?: number;
   min?: number;

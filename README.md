@@ -39,17 +39,32 @@ O servidor local escuta somente em 127.0.0.1. Não o exponha pela internet. O pr
 
 Nunca compartilhe a senha de fundador. O acesso externo à publicação privada continua restrito ao titular. Para testar dois perfis sem compartilhar credenciais, use duas janelas com sessões independentes na instalação local.
 
+## Produtos com código de barras
+
+O [guia do leitor de código de barras](docs/codigo-de-barras.md) inclui uma demonstração sem gravação, o roteiro de venda, a solução de problemas e a referência da API.
+
+Com acesso a **Estoque** e **Vendas**, abra **Estoque → Novo produto**. Use **Ler com câmera**, um leitor USB no modo teclado ou digite o código e pressione **Enter**. Para experimentar, use `3017620422003`. A câmera precisa de permissão do navegador e de HTTPS ou acesso local no próprio dispositivo. O endereço `127.0.0.1` do computador não abre no celular.
+
+O Lizzo valida GTIN-8, UPC-A, EAN-13 e GTIN-14, preserva os zeros iniciais e mantém o SKU separado. Um código já cadastrado na empresa abre a opção **Ver produto**, inclusive para itens arquivados. Ao consultar um código novo, o servidor envia apenas o identificador do produto como dado da loja à [API universal do Open Food Facts](https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/tutorials/scanning-cosmetics-pet-food-and-other-products/). A câmera é processada no dispositivo pelo [ZXing](https://github.com/zxing-js/browser).
+
+Revise nome, marca e categoria, informe o preço, o custo e a quantidade e clique em **Salvar**. O catálogo é colaborativo e pode ter dados incompletos. Se a consulta falhar ou não encontrar o item, complete o formulário manualmente. Em **Vendas → Nova venda**, use **Ler** ou leia o código no campo de busca com Enter para adicionar o produto cadastrado ao carrinho. Essa etapa consulta somente o estoque da empresa.
+
+A integração de leitura é gratuita e dispensa chave. O servidor limita as consultas externas a 15 requisições por minuto compartilhadas, incluindo redirecionamentos. Os dados podem vir de Open Food Facts, Open Beauty Facts, Open Pet Food Facts ou Open Products Facts. O cadastro mantém o crédito e a referência à [licença ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Antes de publicar, consulte os [termos, limites e formulário de uso do provedor](https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/).
+
 ## Testes reproduzíveis
 
 Na pasta do projeto com as dependências instaladas, execute uma linha por vez.
 
 ```sh
 npx tsc --noEmit --noUnusedLocals
+npm run test:catalog
 npm run build
 npm run test:hml
 ```
 
 O último comando cria bancos temporários em portas de loopback, aplica as migrações e testa cadastro, senha inválida, logout, convites, restrições de acesso, operações financeiras e de estoque, agendas, duplicação, formulários, assinatura simulada e restauração de uma cópia local com imagens. O teste usa empresas e identidades fictícias. Não acessa a instalação hospedada.
+
+Os testes do catálogo usam respostas simuladas. Para incluir uma consulta pública de exemplo na homologação, defina `LIZZO_TEST_CATALOG_ONLINE=1` antes de executar `npm run test:hml`.
 
 ## Antes de liberar para produção
 
