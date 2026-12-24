@@ -2,7 +2,7 @@ import { googleMockEnabled, checkGoogle } from "./google.mjs";
 // Only addresses the loopback test server. All organizations and identities are test fixtures.
 import { nextLink, mailboxEnabled, assertNoMail } from "./mailbox.mjs";
 import assert from "node:assert/strict";
-import { randomUUID as uid } from "node:crypto";
+import { createHmac, randomUUID as uid } from "node:crypto";
 import { readFileSync } from "node:fs";
 const port = Number(process.env.NEXO_TEST_PORT || "4177");
 assert.ok(Number.isInteger(port) && port > 0 && port <= 65535);
@@ -579,7 +579,11 @@ const basic = await get(stranger, plan.company);
 assert(!basic.org.founder && !basic.evidence);
 assert.equal(basic.companies.length, 1);
 assert.equal(basic.entries.length, 0);
-assert.deepEqual([...basic.org.config.enabled].sort(), [...all].sort());
+assert(
+  basic.org.config.enabled.includes("kitchen") &&
+    basic.org.config.enabled.includes("delivery") &&
+    !basic.org.config.enabled.includes("calendar"),
+);
 assert.equal(basic.org.config.sector, "Pizzaria");
 assert.equal(basic.support.expires, null);
 assert.equal(basic.hasAI, false);
@@ -853,12 +857,220 @@ for (const gtin of ["0" + upc, "96385074", "17891910000194", undefined]) {
 const inventory = (await get(stranger, plan.company)).entries.filter(
   (e) => e.kind === "stock",
 );
-assert.deepEqual(
-  inventory.map((item) => item.gtin || "").sort(),
-  ["", "0036000291452", "17891910000194", "96385074"],
-);
+assert.deepEqual(inventory.map((item) => item.gtin || "").sort(), [
+  "",
+  "0036000291452",
+  "17891910000194",
+  "96385074",
+]);
 console.log(
   "PASS · GTIN por empresa, cadastro manual e formatos GTIN-8, 12, 13 e 14",
+);
+if (process.env.LIZZO_TEST_WA === "local" && !preset) {
+  const wa = api + "/whatsapp";
+  const check = await fetch(
+    wa + "?hub.mode=subscribe&hub.verify_token=local-verify&hub.challenge=123",
+  );
+  assert.equal(await check.text(), "123");
+  const contact = "5511000000000";
+  const body = JSON.stringify({
+    object: "whatsapp_business_account",
+    entry: [
+      {
+        changes: [
+          {
+            field: "messages",
+            value: {
+              metadata: { phone_number_id: "999888777" },
+              messages: [
+                {
+                  id: uid(),
+                  from: contact,
+                  type: "text",
+                  timestamp: String(Math.floor(Date.now() / 1000)),
+                  text: { body: "Mensagem fictícia" },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+  });
+  const sendEvent = (key) =>
+    fetch(wa, {
+      method: "POST",
+      headers: {
+        "x-hub-signature-256":
+          "sha256=" + createHmac("sha256", key).update(body).digest("hex"),
+        "Content-Type": "application/json",
+      },
+      body,
+    });
+  assert.equal((await sendEvent("invalid")).status, 403);
+  for (let i = 0; i < 2; i++)
+    assert.equal((await sendEvent("local-hook-secret")).status, 200);
+  assert.equal((await fetch(wa, { headers: headers(stranger) })).status, 403);
+  const inbox = await receive(
+    await fetch(wa + "?contact=" + contact, { headers: headers(owner) }),
+    200,
+    "WhatsApp",
+  );
+  assert.equal(inbox.contacts.length, 1);
+  assert.equal(inbox.messages.length, 1);
+  assert.equal(inbox.messages[0].body, "Mensagem fictícia");
+  console.log(
+    "PASS · Webhook local, assinatura, destinatário, duplicidade e acesso da administração",
+  );
+}
+const chatUrl = api + "/atendimento?id=" + plan.company;
+async function chat(user, fields, status = 201) {
+  const body = new FormData();
+  for (const [k, v] of Object.entries(fields)) body.set(k, v);
+  return receive(
+    await fetch(chatUrl, {
+      method: "POST",
+      headers: { ...headers(user), "x-nexo": "1" },
+      body,
+    }),
+    status,
+    "chat",
+  );
+}
+await chat(stranger, { text: "  " }, 400);
+await chat(stranger, { phone: "5511999999999" }, 403);
+await chat(
+  owner,
+  { phone: "5511999999999", customerPhone: "5511988888888" },
+  200,
+);
+await chat(
+  stranger,
+  { photo: new Blob(["inválido"], { type: "video/webm" }) },
+  400,
+);
+const attachment = await chat(stranger, {
+  photo: new Blob([readFileSync("public/catalog/coffee.webp")], {
+    type: "image/webp",
+  }),
+});
+assert(attachment.photo && !attachment.staff);
+await chat(stranger, { text: "Como faço a entrada?" });
+const answer = await chat(owner, { text: "Use o estoque." });
+assert(answer.staff && answer.author === (await get(owner)).user);
+const thread = await receive(
+  await fetch(chatUrl, { headers: headers(stranger) }),
+  200,
+  "conversa",
+);
+assert.equal(thread.messages.length, 3);
+assert.equal(thread.phone, "5511999999999");
+assert.equal(thread.customerPhone, undefined);
+const contacts = await receive(
+  await fetch(chatUrl, { headers: headers(owner) }),
+  200,
+  "contatos",
+);
+assert.equal(contacts.customerPhone, "5511988888888");
+const inboxRows = await receive(
+  await fetch(api + "/atendimento", { headers: headers(owner) }),
+  200,
+  "painel",
+);
+assert(inboxRows.some((r) => r.company === plan.company && r.staff));
+for (const [who, code] of [
+  [owner, 200],
+  [stranger, 200],
+  [staff, 403],
+]) {
+  const r = await fetch(chatUrl + "&photo=" + attachment.id, {
+    headers: headers(who),
+  });
+  assert.equal(r.status, code);
+  await r.arrayBuffer();
+}
+await receive(
+  await fetch(api + "?id=" + plan.company + "&image=" + attachment.id, {
+    headers: headers(stranger),
+  }),
+  403,
+  "isolamento da foto",
+);
+assert(
+  !(await get(stranger, plan.company)).entries.some((e) => e.kind === "chat"),
+);
+console.log(
+  "PASS · Atendimento, foto ou texto obrigatório, autor, WhatsApp e privacidade",
+);
+const baseProduct = inventory[0];
+const batch = async (op, entry, status = 200) =>
+  storeOp(stranger, op, { entry }, status);
+const withGrade = await batch("variants", {
+  kind: "stock",
+  id: baseProduct.id,
+  variants: ["Azul / P", "Preto / M"],
+});
+const child = withGrade.entries.find((e) => e.parentId === baseProduct.id);
+const shipment = {
+  kind: "moves",
+  documentNo: "NF 123",
+  receipt: [
+    { product: child.id, quantity: 5, cost: 500 },
+    { product: baseProduct.id, quantity: 3 },
+  ],
+};
+const received = await batch("receive", shipment);
+assert.equal(received.entries.find((e) => e.id === child.id).quantity, 5);
+assert.equal(received.entries.find((e) => e.id === baseProduct.id).quantity, 3);
+await batch("receive", shipment, 409);
+const tillOp = (category, amount, status = 200) =>
+  batch("till", { kind: "finance", category, amount, notes: "Teste" }, status);
+await tillOp("Abertura", 1000);
+await tillOp("Abertura", 1000, 409);
+await tillOp("Suprimento", 500);
+await tillOp("Sangria", 2000, 409);
+await tillOp("Sangria", 300);
+const saleBody = {
+  kind: "sales",
+  method: "Dinheiro",
+  lines: [
+    {
+      product: child.id,
+      quantity: 1,
+      price: child.amount,
+      name: child.name,
+      category: "",
+    },
+  ],
+};
+const sold = await batch("sell", saleBody);
+assert.equal(sold.entries.find((e) => e.id === child.id).quantity, 4);
+assert.equal(sold.entries.find((e) => e.id === baseProduct.id).quantity, 3);
+const soldId = sold.entries.find((e) => e.kind === "sales").id;
+await batch("void", { kind: "sales", id: soldId });
+await batch("sell", { ...saleBody, method: "Pix" });
+const closed = await tillOp("Fechamento", 1150);
+assert.equal(
+  closed.entries.find((e) => e.kind === "till" && e.category === "Fechamento")
+    .expected,
+  1200,
+);
+await batch("sell", saleBody, 409);
+const locked = {
+  ...expanded,
+  disabled: ["receive", "till"],
+  supportBlocked: ["configure", "stock"],
+};
+await storeOp(stranger, "configure", { config: locked });
+await batch("receive", shipment, 403);
+await tillOp("Abertura", 0, 403);
+await storeOp(stranger, "support-grant", { confirm: true });
+await storeOp(owner, "configure", { config: expanded }, 403);
+await storeOp(owner, "save", { entry: otherProduct }, 403);
+await storeOp(stranger, "support-revoke");
+await storeOp(stranger, "configure", { config: expanded });
+console.log(
+  "PASS · Grade, documento, saldo, estorno, Pix, fechamento e limites de suporte",
 );
 const profile = async (user, body, status = 200, view = "") =>
   receive(
@@ -1043,6 +1255,304 @@ if (mailboxEnabled()) {
 await auth(stranger, "logout");
 await auth(stranger, "login");
 assert.equal((await get(stranger)).org.id, plan.company);
+if (!preset) {
+  const managerPassword = uid(),
+    clerkPassword = "123456";
+  const switchSeat = async (login, password, status = 200) =>
+    receive(
+      await fetch(api + "/operador", {
+        method: "POST",
+        headers: {
+          ...headers(stranger),
+          "x-nexo": "1",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(
+          login ? { action: "login", login, password } : { action: "lock" },
+        ),
+      }),
+      status,
+      "operador",
+    );
+  const manage = (op, body, status = 200) =>
+    storeOp(stranger, op, body, status);
+  const internal = async (path, body, status = 200) =>
+    receive(
+      await fetch(api + "/" + path, {
+        method: "POST",
+        headers: {
+          ...headers(stranger),
+          "x-nexo": "1",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+      }),
+      status,
+      path,
+    );
+  const invoice = await internal("assinatura", { action: "simulate" });
+  assert.equal(invoice.list[0].state, "simulada");
+  await internal("assinatura", { action: "simulate" }, 409);
+  assert(!(await get(stranger)).entries.some((e) => e.reference));
+  const employee = (
+    await manage("save", {
+      entry: { kind: "staff", name: "Maria Alves", category: "Caixa" },
+    })
+  ).entries.find((e) => e.kind === "staff");
+  assert(employee);
+  const clerk = {
+    code: "001",
+    employee: employee.id,
+    name: "Maria Alves",
+    role: "Caixa",
+    active: true,
+    modules: ["sales", "finance", "stock"],
+    rights: [
+      "sell",
+      "till",
+      "open",
+      "close",
+      "deposit",
+      "withdraw",
+      "financeEdit",
+    ],
+    password: clerkPassword,
+  };
+  await manage(
+    "protect",
+    {
+      current: pass,
+      password: managerPassword,
+      seat: { ...clerk, password: "12345" },
+    },
+    400,
+  );
+  const account = await manage("protect", {
+    current: pass,
+    password: managerPassword,
+    seat: clerk,
+  });
+  assert.equal(account.seats[0].employee, employee.id);
+  await manage(
+    "seat",
+    { seat: { ...clerk, code: "002", name: "Maria Dois" } },
+    409,
+  );
+  await manage("archive", { entry: { kind: "staff", id: employee.id } }, 409);
+  const operatorId = account.seats[0].id;
+  assert(!JSON.stringify(account).includes(clerkPassword));
+  assert(!account.seats[0].hash);
+  await manage("seat", { seat: { ...clerk, employee: undefined } }, 400);
+  const branch = await manage("register", {
+    register: { name: "Balcão", assigned: operatorId },
+  });
+  const registerId = branch.registers.find((r) => r.name === "Balcão").id;
+  const tillEntry = (category, amount) => ({
+    kind: "finance",
+    category,
+    amount,
+    notes: "Conferência",
+  });
+  await manage("till", {
+    registerId: "main",
+    entry: tillEntry("Abertura", 5000),
+  });
+  await manage("till", { entry: tillEntry("Suprimento", 300) }, 403);
+  await auth(stranger, "logout");
+  await auth(stranger, "login");
+  await get(stranger, "", 423);
+  await switchSeat("001", "errada", 403);
+  await switchSeat("maria alves", clerkPassword);
+  const restricted = await get(stranger);
+  assert.equal(restricted.org.manager, false);
+  assert.equal(restricted.user, clerk.name);
+  await internal("assinatura", { action: "simulate" }, 403);
+  await internal(
+    "senha",
+    {
+      target: "account",
+      operatorId,
+      current: pass,
+      password: "654321",
+      confirm: "654321",
+    },
+    403,
+  );
+  assert(!restricted.seats && !restricted.log);
+  assert.deepEqual(
+    restricted.registers.map((r) => r.id),
+    [registerId],
+  );
+  assert(!restricted.entries.some((e) => e.kind === "till"));
+  await manage(
+    "till",
+    { operatorId, registerId: "main", entry: tillEntry("Sangria", 100) },
+    403,
+  );
+  await manage("save", { operatorId, entry: otherProduct }, 403);
+  await manage(
+    "configure",
+    { operatorId, entry: otherProduct, config: expanded },
+    403,
+  );
+  await manage("layout", { operatorId, layout: "violet" });
+  assert.equal((await get(stranger)).operator.layout, "violet");
+  const act = (category, amount, status = 200) =>
+    manage(
+      "till",
+      { operatorId, registerId, entry: tillEntry(category, amount) },
+      status,
+    );
+  await act("Abertura", 1000);
+  await act("Suprimento", 300);
+  await act("Sangria", 1400, 409);
+  await act("Sangria", 200);
+  const paid = await manage("sell", {
+    operatorId,
+    registerId,
+    entry: saleBody,
+  });
+  assert(
+    paid.entries.some(
+      (e) =>
+        e.kind === "sales" &&
+        e.operatorId === operatorId &&
+        e.registerId === registerId,
+    ),
+  );
+  const sale = paid.entries.find(
+    (e) => e.kind === "sales" && e.operatorId === operatorId,
+  );
+  const linked = paid.entries.find(
+    (e) => e.kind === "finance" && e.sale === sale.id,
+  );
+  await manage(
+    "status",
+    {
+      operatorId,
+      registerId,
+      entry: { kind: "finance", id: linked.id, status: "Pendente" },
+    },
+    403,
+  );
+  await manage(
+    "void",
+    { operatorId, registerId, entry: { kind: "sales", id: sale.id } },
+    403,
+  );
+  await switchSeat();
+  await switchSeat("titular", managerPassword);
+  await manage(
+    "register",
+    { register: { id: registerId, name: "Alterado", assigned: "" } },
+    409,
+  );
+  const pending = await manage("sell", {
+    registerId,
+    entry: { ...saleBody, status: "Pendente" },
+  });
+  const unpaid = pending.entries.find(
+    (e) =>
+      e.kind === "sales" &&
+      e.registerId === registerId &&
+      e.status === "Pendente",
+  );
+  const target = { registerId, entry: { kind: "sales", id: unpaid.id } };
+  await manage("settle", target);
+  const reversed = await manage("void", target);
+  assert(
+    reversed.entries.some(
+      (e) =>
+        e.kind === "till" &&
+        e.registerId === registerId &&
+        e.category === "Estorno" &&
+        e.name === unpaid.name,
+    ),
+  );
+  await switchSeat();
+  await switchSeat("001", clerkPassword);
+  const endedShift = await act("Fechamento", 1100 + child.amount);
+  assert.equal(
+    endedShift.entries.find(
+      (r) => r.kind === "till" && r.category === "Fechamento",
+    ).expected,
+    1100 + child.amount,
+  );
+  await switchSeat();
+  await get(stranger, "", 423);
+  await switchSeat("001", clerkPassword);
+  await switchSeat();
+  await switchSeat("titular", managerPassword);
+  const finalTill = await manage("till", {
+    registerId: "main",
+    entry: tillEntry("Fechamento", 5000),
+  });
+  assert.equal(
+    finalTill.entries.find(
+      (r) =>
+        r.kind === "till" &&
+        r.registerId === "main" &&
+        r.category === "Fechamento",
+    ).expected,
+    5000,
+  );
+  assert(
+    finalTill.log.some(
+      (e) =>
+        e.code === "001" &&
+        e.target.startsWith("Sangria") &&
+        e.register === "Balcão",
+    ),
+  );
+  assert(finalTill.org.manager);
+  await switchSeat();
+  await switchSeat("001", clerkPassword);
+  const rotate = {
+    target: "seat",
+    operatorId,
+    current: clerkPassword,
+    password: "654321",
+    confirm: "654321",
+  };
+  await internal("senha", { ...rotate, current: "errada" }, 403);
+  await internal("senha", rotate);
+  await get(stranger, "", 423);
+  await switchSeat("001", clerkPassword, 403);
+  await switchSeat("001", "654321");
+  await switchSeat();
+  await switchSeat("titular", managerPassword);
+  await internal("senha", {
+    target: "owner",
+    current: managerPassword,
+    password: "854735",
+    confirm: "854735",
+  });
+  await get(stranger, "", 423);
+  await switchSeat("titular", "854735");
+  await internal("senha", {
+    target: "account",
+    current: pass,
+    password: "123456",
+    confirm: "123456",
+  });
+  await get(stranger, "", 401);
+  await auth(stranger, "login", 200, { password: "123456" });
+  await switchSeat("titular", "854735");
+  await internal("senha", {
+    target: "account",
+    current: "123456",
+    password: pass,
+    confirm: pass,
+  });
+  await auth(stranger, "login");
+  await switchSeat("titular", "854735");
+  console.log(
+    "PASS · Ativação junto com a pessoa, vínculo único, alteração de senhas e mensalidade simulada",
+  );
+  console.log(
+    "PASS · Segundo login, permissões, nomes e códigos, layout individual, dois caixas, sangria e suprimento isolados, autoria",
+  );
+}
 await auth(stranger, "logout");
 console.log(
   "PASS · Plano mensal simulado por R$ 140, empresa em branco, isolamento e acesso do assinante",

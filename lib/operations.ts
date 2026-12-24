@@ -2,6 +2,8 @@ import { z } from "zod";
 import { findProductByGtin, normalizeGtin } from "./gtin";
 import {
   catalogSources,
+  currentTill,
+  hasFeature,
   type Entry,
   type Config,
   emptyRecord,
@@ -50,6 +52,19 @@ const line = z.object({
   category: text,
 });
 const inputSchema = z.object({
+  documentNo: z.string().trim().max(100).optional(),
+  variants: z.array(z.string().trim().min(1).max(90)).min(1).max(60).optional(),
+  receipt: z
+    .array(
+      z.object({
+        product: id,
+        quantity: quantity.positive(),
+        cost: money.optional(),
+      }),
+    )
+    .min(1)
+    .max(100)
+    .optional(),
   kind: title,
   id: id.optional(),
   name: text.optional(),
@@ -137,10 +152,28 @@ export function transact(
   op: string,
   raw: unknown,
   permissions: string[],
+  operator?: string,
+  register: { id: string; name: string; cashier?: string } = {
+    id: "main",
+    name: "Caixa principal",
+  },
+  operatorId?: string,
 ) {
   const input = inputSchema.parse(raw);
   const kind = input.kind;
   permit(permissions, kind);
+  if (
+    op === "receive" ||
+    op === "move" ||
+    op === "variants" ||
+    op === "void" ||
+    op === "till"
+  )
+    requireThat(
+      hasFeature(config, op),
+      "Função desativada para esta empresa.",
+      403,
+    );
   requireThat(
     operational(config).includes(kind) || kind === "moves",
     "Recurso inválido.",
@@ -151,6 +184,23 @@ export function transact(
   if (input.id) requireThat(prior, "Registro indisponível.", 404);
   const changes = new Map<string, Entry>();
   const put = (entry: Entry) => {
+    if (rows.some((r) => r.id === entry.id)) {
+      entry.updatedAt = Date.now();
+      entry.updatedBy = operator;
+    } else {
+      entry.operator = operator;
+      entry.operatorId = operatorId;
+      if (
+        entry.kind === "till" ||
+        (entry.kind === "sales" &&
+          config.enabled.includes("finance") &&
+          hasFeature(config, "till"))
+      ) {
+        entry.registerId = register.id;
+        entry.registerName = register.name;
+        entry.cashier = register.cashier;
+      }
+    }
     changes.set(entry.id, entry);
     return entry;
   };
@@ -167,7 +217,13 @@ export function transact(
     permit(permissions, target);
     return lookup(key, target).id;
   }
-  function adjust(key: string, delta: number, reason: string, sale?: string) {
+  function adjust(
+    key: string,
+    delta: number,
+    reason: string,
+    sale?: string,
+    cost?: number,
+  ) {
     const product = lookup(key, "stock");
     const remaining = calcQty(product.quantity! + delta);
     requireThat(
@@ -175,14 +231,25 @@ export function transact(
       "Estoque insuficiente para " + product.name + ".",
       409,
     );
-    put({ ...product, quantity: remaining });
+    requireThat(remaining <= 999999999, "Quantidade acima do limite.");
+    put({ ...product, quantity: remaining, cost: cost ?? product.cost });
     put({
       ...emptyRecord("moves", product.name),
       product: key,
       quantity: Math.abs(delta),
       direction: delta < 0 ? "Saída" : "Entrada",
       category: reason,
-      amount: Math.round(Math.abs(delta) * product.cost!),
+      amount: money.parse(
+        Math.round(Math.abs(delta) * (cost ?? product.cost ?? 0)),
+      ),
+      unit: product.unit,
+      ...(op === "receive"
+        ? {
+            documentNo: input.documentNo,
+            notes: input.notes,
+            cost: cost ?? product.cost,
+          }
+        : {}),
       sale,
     });
   }
@@ -192,7 +259,128 @@ export function transact(
       "A venda já foi estornada.",
     );
   }
-  if (op === "archive") {
+  const till = currentTill(rows, register.id);
+  if (op === "variants") {
+    requireThat(
+      kind === "stock" &&
+        prior &&
+        !prior.parentId &&
+        prior.status !== "Arquivado" &&
+        input.variants,
+      "Selecione um produto ativo para criar a grade.",
+    );
+    const used = new Set(
+      rows
+        .filter((r) => r.parentId === prior.id)
+        .map((r) => r.variant?.toLowerCase()),
+    );
+    for (const variant of input.variants) {
+      requireThat(
+        !used.has(variant.toLowerCase()),
+        "Combinação já cadastrada. Confira a grade e os produtos arquivados.",
+        409,
+      );
+      used.add(variant.toLowerCase());
+      const name = prior.name + " · " + variant;
+      requireThat(
+        name.length <= 120,
+        "Encurte o nome do produto ou a combinação.",
+      );
+      put({
+        ...emptyRecord("stock", name),
+        parentId: prior.id,
+        variant,
+        quantity: 0,
+        unit: prior.unit,
+        cost: prior.cost,
+        amount: prior.amount,
+        category: prior.category,
+        brand: prior.brand,
+        photo: prior.photo,
+        min: 0,
+      });
+    }
+  } else if (op === "till") {
+    requireThat(kind === "finance" && !prior, "Operação de caixa inválida.");
+    const action = z
+      .enum(["Abertura", "Sangria", "Suprimento", "Fechamento"])
+      .parse(input.category);
+    const amount = money.parse(input.amount);
+    const opening = action === "Abertura";
+    if (action === "Sangria" || action === "Suprimento")
+      requireThat(
+        hasFeature(config, action === "Sangria" ? "withdraw" : "deposit"),
+        "Operação desativada para esta empresa.",
+        403,
+      );
+    requireThat(
+      opening ? !till.open : !!till.open,
+      opening ? "Já existe um caixa aberto." : "Abra o caixa primeiro.",
+      409,
+    );
+    if (action === "Sangria" || action === "Suprimento")
+      requireThat(
+        amount > 0 && input.notes,
+        "Informe valor positivo e motivo.",
+      );
+    if (action === "Sangria")
+      requireThat(
+        amount <= till.balance,
+        "Sangria maior que o saldo disponível.",
+        409,
+      );
+    const event = emptyRecord("till", action);
+    put({
+      ...event,
+      shiftId: till.open?.id ?? event.id,
+      category: action,
+      amount,
+      notes: input.notes,
+      expected: action === "Fechamento" ? till.balance : undefined,
+      direction:
+        action === "Sangria"
+          ? "Saída"
+          : action === "Fechamento"
+            ? undefined
+            : "Entrada",
+    });
+  } else if (op === "receive") {
+    requireThat(
+      kind === "moves" && input.receipt && !prior,
+      "Confira os itens da entrada.",
+    );
+    if (input.documentNo) {
+      const ref = input.documentNo.toLowerCase();
+      requireThat(
+        !rows.some(
+          (r) => r.kind === "moves" && r.documentNo?.toLowerCase() === ref,
+        ),
+        "Documento já recebido nesta empresa.",
+        409,
+      );
+    }
+    for (const line of input.receipt) {
+      const product = lookup(line.product, "stock");
+      requireThat(
+        product.unit !== "un" || Number.isInteger(line.quantity),
+        "Use quantidades inteiras para unidades.",
+      );
+      adjust(
+        line.product,
+        line.quantity,
+        input.documentNo ? "Doc. " + input.documentNo : "Entrada manual",
+        undefined,
+        line.cost,
+      );
+    }
+  } else if (op === "archive") {
+    if (kind === "stock" && prior) {
+      requireThat(
+        !rows.some((r) => r.parentId === prior.id && r.status !== "Arquivado"),
+        "Arquive antes as variações ativas.",
+      );
+      if (prior.parentId) lookup(prior.parentId, "stock");
+    }
     requireThat(
       prior &&
         ![
@@ -215,15 +403,21 @@ export function transact(
       "A venda não está pendente.",
     );
     const bill = rows.find((e) => e.kind === "finance" && e.sale === prior.id);
+    const method = prior.credit ? input.method : prior.method;
+    if (prior.credit)
+      requireThat(
+        method && methods.includes(method),
+        "Escolha como o cliente quitou o fiado.",
+      );
     if (bill) {
       requireThat(
         permissions.includes("finance"),
         "Solicite a baixa a alguém com acesso ao Financeiro.",
         403,
       );
-      put({ ...bill, date: today(), status: "Pago" });
+      put({ ...bill, method, date: today(), status: "Pago" });
     }
-    put({ ...prior, status: "Pago" });
+    put({ ...prior, method, status: "Pago" });
   } else if (op === "status") {
     requireThat(
       prior && input.status && statuses[kind]?.includes(input.status),
@@ -236,6 +430,16 @@ export function transact(
         "Cancele a venda para estornar este lançamento.",
       );
       if (prior.sale) {
+        if (prior.status === "Pago" && input.status !== "Pago")
+          requireThat(
+            hasFeature(config, "void"),
+            "Estorno desativado para esta empresa.",
+            403,
+          );
+        requireThat(
+          !prior.credit,
+          "Para quitar o fiado, abra a venda vinculada.",
+        );
         const sale = lookup(prior.sale, "sales");
         requireThat(sale.status !== "Cancelado", "Venda cancelada.");
         put({ ...sale, status: input.status });
@@ -312,11 +516,28 @@ export function transact(
       employee && config.enabled.includes("commission")
         ? lookup(employee, "staff").rate || 0
         : 0;
-    const status = input.status === "Pendente" ? "Pendente" : "Pago";
+    const credit = input.method === "Fiado";
+    if (credit) {
+      requireThat(
+        customer && input.due && input.due >= today(),
+        "Para vender fiado, escolha um cliente e um vencimento a partir de hoje.",
+      );
+      requireThat(
+        permissions.includes("finance") && config.enabled.includes("finance"),
+        "O fiado exige o Financeiro.",
+        403,
+      );
+    }
+    const status = credit || input.status === "Pendente" ? "Pendente" : "Pago";
     const due = input.due || today();
-    const method = methods.includes(input.method || "") ? input.method : "Pix";
+    const method = credit
+      ? "Fiado"
+      : methods.includes(input.method || "")
+        ? input.method
+        : "Pix";
     put({
       ...sale,
+      credit,
       amount,
       lines,
       method,
@@ -334,7 +555,8 @@ export function transact(
         sale: sale.id,
         amount,
         due,
-        category: "Vendas",
+        category: credit ? "Fiado" : "Vendas",
+        credit,
         method,
         direction: "Entrada",
         status,
@@ -381,6 +603,14 @@ export function transact(
       date: input.date || prior?.date || today(),
     };
     if (kind === "stock") {
+      if (
+        prior &&
+        (prior.parentId || rows.some((r) => r.parentId === prior.id))
+      )
+        requireThat(
+          (input.unit || "un") === prior.unit,
+          "A unidade deve permanecer igual em toda a grade.",
+        );
       requireThat(
         !rows.some(
           (v) =>
@@ -394,7 +624,10 @@ export function transact(
       );
       if (input.gtin !== undefined) {
         const gtin = input.gtin ? normalizeGtin(input.gtin) : "";
-        requireThat(gtin !== null, "Código de barras inválido. Confira os dígitos.");
+        requireThat(
+          gtin !== null,
+          "Código de barras inválido. Confira os dígitos.",
+        );
         const duplicate = gtin && findProductByGtin(rows, gtin);
         requireThat(
           !duplicate || duplicate.id === prior?.id,
@@ -502,5 +735,33 @@ export function transact(
     }
     put(entry);
   } else throw new BusinessError("Ação inválida.");
+  // Lançamentos de caixa são imutáveis. Estornos geram o movimento inverso.
+  if (
+    (rows.some((e) => e.kind === "till") ||
+      register.id !== "main" ||
+      !!register.cashier) &&
+    hasFeature(config, "till") &&
+    config.enabled.includes("finance")
+  ) {
+    for (const sale of changes.values()) {
+      if (sale.kind !== "sales" || sale.method !== "Dinheiro") continue;
+      const before = rows.find((r) => r.id === sale.id);
+      const paid = sale.status === "Pago";
+      if (paid === (before?.status === "Pago")) continue;
+      requireThat(till.open, "Abra o caixa antes de movimentar dinheiro.", 409);
+      requireThat(
+        paid || till.balance >= sale.amount,
+        "Saldo insuficiente. Registre um suprimento antes do estorno.",
+        409,
+      );
+      put({
+        ...emptyRecord("till", sale.name),
+        shiftId: till.open.id,
+        category: paid ? "Recebimento" : "Estorno",
+        amount: sale.amount,
+        direction: paid ? "Entrada" : "Saída",
+      });
+    }
+  }
   return [...changes.values()];
 }

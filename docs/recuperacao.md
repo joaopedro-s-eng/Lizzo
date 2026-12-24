@@ -4,9 +4,9 @@
 
 1. Na entrada, use **Esqueci minha senha** e informe o e-mail de login. Dentro do sistema, use **Meu perfil → Enviar link de redefinição**. A segunda opção usa o e-mail da sessão, sem campo para escolher outro destinatário.
 2. Abra a mensagem mais recente no mesmo ambiente que gerou o pedido. O link expira em 15 minutos. Só a validação do token libera o formulário. O simples acesso ao link não o consome.
-3. Defina e confirme uma senha diferente, de 12 a 128 caracteres. Ao concluir, todas as sessões dessa conta são encerradas. Entre novamente. Se o link tiver vencido, já tiver sido usado ou a página tiver sido recarregada, solicite outro ou reabra a mensagem se ele ainda estiver válido.
+3. Defina e confirme uma senha diferente, de 6 a 128 caracteres. Ao concluir, todas as sessões dessa conta são encerradas. Entre novamente. Se o link tiver vencido, já tiver sido usado ou a página tiver sido recarregada, solicite outro ou reabra a mensagem se ele ainda estiver válido.
 
-O perfil permite editar o próprio nome e a representação. Nenhum usuário, inclusive o fundador, tem um campo de troca direta de senha ou pode alterar o perfil pessoal de outra conta. A senha de conexão do banco é independente. O comando de criação do primeiro titular não recupera contas existentes.
+O perfil permite editar o próprio nome e a representação. Ao entrar com a senha atual, use **Configurações → Segurança** para alterar a senha. A senha da conta, a de gestão e as dos operadores são separadas. Veja [perfis e caixas](perfis-caixas.md). A senha de conexão do banco é independente. O comando de criação do primeiro titular não recupera contas existentes.
 
 Contas criadas com [Google](google.md) também podem definir a primeira senha por esse link. Redefinir a senha não desvincula o Google. Antes de remover o vínculo, confirme que a senha local funciona.
 

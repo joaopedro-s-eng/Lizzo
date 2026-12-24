@@ -16,6 +16,9 @@ import {
 } from "lucide-react";
 import { presets, standard, type Platform, type Session } from "@/lib/business";
 import { LeadInbox } from "./commercial";
+import { ChatPopup } from "./wa-desk";
+import { SupportDesk } from "./support-chat";
+import { MessagesSquare } from "lucide-react";
 import { Mark, parse, post } from "./ui";
 import { Directory } from "./directory";
 import { ReviewHub } from "./homologacao";
@@ -37,6 +40,7 @@ export function PlatformHome({
   problem: string;
 }) {
   const [tab, setTab] = useState("home");
+  const [chatId, setChatId] = useState("");
   const [error, fail] = useState("");
   const [busy, work] = useState(false);
   const [creating, create] = useState(false);
@@ -93,10 +97,17 @@ export function PlatformHome({
     { key: "home", label: "Empresas e clientes", Icon: UsersRound },
     { key: "models", label: "Modelos internos", Icon: Layers3 },
     { key: "leads", label: "Comercial", Icon: Inbox },
+    { key: "chat", label: "Atendimento", Icon: MessagesSquare },
     { key: "review", label: "Homologação", Icon: ClipboardCheck },
   ];
   return (
     <div className="platform">
+      <ChatPopup
+        open={(id) => {
+          setChatId(id);
+          setTab("chat");
+        }}
+      />
       <header className="platform-head">
         <div className="platform-wrap flex between">
           <div className="wordmark">
@@ -124,7 +135,11 @@ export function PlatformHome({
           </div>
         </div>
       </header>
-      <main className="platform-wrap">
+      <main
+        className={
+          tab === "chat" ? "platform-wrap chat-platform" : "platform-wrap"
+        }
+      >
         <div className="platform-title">
           <div>
             <small className="platform-eyebrow">ADMINISTRAÇÃO · LIZZO</small>
@@ -134,12 +149,25 @@ export function PlatformHome({
               {data.representation || "Administrador da plataforma"}
             </p>
           </div>
-          {tab !== "leads" && (
-            <button className="outline" disabled={busy} onClick={reload}>
-              <RefreshCw className={busy ? "spin" : ""} />
-              Atualizar lista
-            </button>
-          )}
+          <div className="flex wrap">
+            {tab !== "chat" && (
+              <button
+                className="primary"
+                onClick={() => {
+                  setChatId("");
+                  setTab("chat");
+                }}
+              >
+                <MessagesSquare /> Iniciar atendimento
+              </button>
+            )}
+            {tab !== "leads" && (
+              <button className="outline" disabled={busy} onClick={reload}>
+                <RefreshCw className={busy ? "spin" : ""} />
+                Atualizar lista
+              </button>
+            )}
+          </div>
         </div>
         <nav className="platform-tabs" aria-label="Administração">
           {links.map(({ key, label, Icon }) => (
@@ -161,7 +189,9 @@ export function PlatformHome({
             {problem || error}
           </p>
         )}
-        {tab === "review" ? (
+        {tab === "chat" ? (
+          <SupportDesk key={chatId} data={data} initial={chatId} />
+        ) : tab === "review" ? (
           <ReviewHub data={data} />
         ) : tab === "leads" ? (
           <LeadInbox />
@@ -198,6 +228,10 @@ export function PlatformHome({
             </div>
             <Directory
               data={data}
+              chat={(id) => {
+                setChatId(id);
+                setTab("chat");
+              }}
               busy={busy}
               enter={(item) =>
                 enter(

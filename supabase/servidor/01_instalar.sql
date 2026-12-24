@@ -70,7 +70,7 @@ begin
     );
     create table lizzo_app.images (
       company text not null references lizzo_app.companies(id), id text not null,
-      mime text not null check (mime in ('image/jpeg','image/webp','image/png')),
+      mime text not null check (mime in ('image/jpeg','image/webp','image/png','audio/webm','audio/mp4','video/webm','video/mp4')),
       content bytea not null check (octet_length(content) between 1 and 4000000),
       primary key(company,id)
     );

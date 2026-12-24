@@ -11,6 +11,8 @@ import { z } from "zod";
 import { BusinessError, requireThat } from "./operations";
 import { recoveryMailer, resetMinutes } from "./recovery-mail";
 import { uid, title } from "./business";
+import { workspaceIdentity, keyFor } from "./team";
+import type { Seat } from "./business";
 
 const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 export const emailField = z
@@ -27,6 +29,8 @@ type Account = {
   hash: string;
 };
 type Profile = {
+  operator?: Seat;
+  company?: string;
   representation: string;
   key: string;
   name: string;
@@ -81,9 +85,21 @@ export async function profile(r: Request): Promise<Profile | null> {
       }
     : null;
 }
-export async function requireLogin(r: Request) {
+export async function requireLogin(r: Request, allowOperator = false) {
   const p = await profile(r);
   requireThat(p, "Entre para acessar seu painel.", 401);
+  if (!p.isOwner) {
+    const seat = await workspaceIdentity(p.key, sessionDigest(r)!);
+    if (seat) {
+      requireThat(allowOperator, "Acesso reservado ao titular.", 403);
+      return {
+        ...p,
+        ...seat,
+        name: seat.operator.name,
+        representation: seat.operator.role,
+      } as Profile;
+    }
+  }
   return p;
 }
 function reply(data: unknown, r?: Request, token = "") {
@@ -176,7 +192,7 @@ async function canSetup(r: Request) {
     !(await db().prepare("SELECT 1 FROM stage_admin WHERE slot=1").first())
   );
 }
-function derive(secret: string, salt: string) {
+export function derive(secret: string, salt: string) {
   return scryptSync(secret, Buffer.from(salt, "hex"), 32, {
     N: 16384,
     r: 8,
@@ -184,7 +200,11 @@ function derive(secret: string, salt: string) {
     maxmem: 32 * 1024 * 1024,
   });
 }
-export async function throttle(scope: string, limit: number, windowMs = 900000) {
+export async function throttle(
+  scope: string,
+  limit: number,
+  windowMs = 900000,
+) {
   const now = Date.now();
   const row = await db()
     .prepare(
@@ -213,8 +233,8 @@ const recoveryInput = z.discriminatedUnion("action", [
     .object({
       action: z.literal("reset"),
       token: resetToken,
-      password: z.string().min(12).max(128),
-      confirmation: z.string().min(12).max(128),
+      password: z.string().min(6).max(128),
+      confirmation: z.string().min(6).max(128),
     })
     .strict(),
 ]);
@@ -355,6 +375,11 @@ export async function authenticate(r: Request) {
     if (raw.action === "logout") {
       if (previous)
         await db()
+          .prepare("DELETE FROM entries WHERE id=? AND kind='seat-session'")
+          .bind(keyFor(previous))
+          .run();
+      if (previous)
+        await db()
           .prepare("DELETE FROM sessions WHERE digest=?")
           .bind(previous)
           .run();
@@ -394,8 +419,8 @@ export async function authenticate(r: Request) {
       id = account.id;
     } else {
       requireThat(
-        data.password.length >= 12 && data.name,
-        "Informe o nome e uma senha de 12 a 128 caracteres.",
+        data.password.length >= 6 && data.name,
+        "Informe o nome e uma senha de 6 a 128 caracteres.",
       );
       if (data.action === "setup") {
         requireThat(

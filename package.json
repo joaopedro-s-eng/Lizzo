@@ -18,6 +18,7 @@
     "test:db-config": "node tests/postgres/config.mjs",
     "test:hml": "node scripts/check-hml.mjs",
     "test:operations": "node tests/operations.mjs",
+    "test:unit": "node --experimental-strip-types --test tests/pdv.mjs tests/product-catalog.mjs",
     "test:catalog": "node --experimental-strip-types --test tests/product-catalog.mjs",
     "build:netlify": "next build --webpack",
     "start:netlify": "node --env-file-if-exists=.env.lizzo.local node_modules/next/dist/bin/next start -H 127.0.0.1",

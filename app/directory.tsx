@@ -77,12 +77,14 @@ function CompanyInfo({
   item,
   invited,
   supportUntil,
+  chat,
   open,
   close,
 }: {
   item: DirectoryCompany;
   invited: boolean;
   supportUntil?: number | null;
+  chat: () => void;
   open: () => void;
   close: () => void;
 }) {
@@ -126,6 +128,11 @@ function CompanyInfo({
                 ? "O proprietário controla quais módulos sua conta pode acessar."
                 : "Para personalizar a loja, peça ao dono que autorize o suporte em Acessos."}
         </p>
+        {item.kind === "client" && (
+          <button className="primary" onClick={chat}>
+            Iniciar atendimento
+          </button>
+        )}
         {(internal || invited) && (
           <button className="primary" onClick={open}>
             {internal
@@ -142,10 +149,12 @@ function CompanyInfo({
 }
 export function Directory({
   data,
+  chat,
   enter,
   busy,
 }: {
   data: Platform;
+  chat: (id: string) => void;
   enter: (c: DirectoryCompany) => void;
   busy: boolean;
 }) {
@@ -306,6 +315,7 @@ export function Directory({
       {active && (
         <CompanyInfo
           item={active}
+          chat={() => chat(active.id)}
           invited={granted.has(active.id)}
           supportUntil={granted.get(active.id)}
           close={() => select(undefined)}

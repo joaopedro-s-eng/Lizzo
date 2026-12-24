@@ -1,4 +1,7 @@
 "use client";
+import { Billing } from "./billing";
+import { Layouts, Security } from "./operators";
+import { functions, supportScopes } from "@/lib/business";
 
 import { useState, useEffect, useRef } from "react";
 import {
@@ -138,9 +141,12 @@ function ModuleList({
   );
 }
 const supportActions: Record<string, string> = {
+  till: "Movimentação de caixa",
+  receive: "Entrada de mercadorias",
+  variants: "Criação de grade",
   "support-grant": "Suporte autorizado pelo dono",
   "support-revoke": "Suporte encerrado pelo dono",
-  configure: "Personalização alterada",
+  configure: "Configurações alterada",
   sell: "Venda registrada",
   settle: "Recebimento registrado",
   void: "Venda estornada",
@@ -302,7 +308,7 @@ export function Configuration() {
     <>
       <div className="page-title">
         <div>
-          <h1>Personalização</h1>
+          <h1>Configurações</h1>
           <p>
             {s.org.manager
               ? "Todos os módulos de gestão estão incluídos. Escolha o que usar em "
@@ -314,6 +320,8 @@ export function Configuration() {
           className="primary"
           disabled={
             busy ||
+            tab === "billing" ||
+            tab === "security" ||
             !changed ||
             !c.name.trim() ||
             !c.brand.trim() ||
@@ -338,12 +346,47 @@ export function Configuration() {
           Módulos
         </button>
         <button
+          className={tab === "layouts" ? "selected" : ""}
+          onClick={() => select("layouts")}
+        >
+          Personalização
+        </button>
+        <button
+          className={tab === "security" ? "selected" : ""}
+          onClick={() => select("security")}
+        >
+          <ShieldCheck />
+          Segurança
+        </button>
+        <button
+          className={tab === "features" ? "selected" : ""}
+          onClick={() => select("features")}
+        >
+          Funções do PDV
+        </button>
+        {s.org.manager && (
+          <button
+            className={tab === "support" ? "selected" : ""}
+            onClick={() => select("support")}
+          >
+            Limites do suporte
+          </button>
+        )}
+        <button
           className={tab === "brand" ? "selected" : ""}
           onClick={() => select("brand")}
         >
           <Paintbrush />
           Identidade visual
         </button>
+        {s.org.manager && (
+          <button
+            className={tab === "billing" ? "selected" : ""}
+            onClick={() => select("billing")}
+          >
+            Assinatura e pagamentos
+          </button>
+        )}
         {(s.org.manager || (s.org.founder && !s.org.demo)) && (
           <button onClick={() => go("access")}>
             <ShieldCheck />
@@ -359,7 +402,49 @@ export function Configuration() {
             preciso reativá-los. Os registros serão preservados.
           </p>
         )}
-      {tab === "modules" ? (
+      {tab === "billing" && s.org.manager ? (
+        <Billing />
+      ) : tab === "security" ? (
+        <Security />
+      ) : tab === "layouts" ? (
+        <Layouts config={c} change={change} />
+      ) : tab === "features" || tab === "support" ? (
+        <section className="card stack config-card">
+          <h2>
+            {tab === "features"
+              ? "Funções da empresa"
+              : "O que o suporte pode alterar"}
+          </h2>
+          <p>
+            {tab === "features"
+              ? "Cada função depende do módulo correspondente. Os dados existentes são preservados."
+              : "Somente o titular define estes limites. O suporte continua precisando de autorização temporária em Acessos. A leitura dos módulos ativos permanece disponível durante a autorização. Operações vinculadas exigem todas as permissões envolvidas."}
+          </p>
+          {Object.entries(tab === "features" ? functions : supportScopes).map(
+            ([k, name]) => {
+              const key = tab === "features" ? "disabled" : "supportBlocked";
+              const off = c[key] ?? [];
+              return (
+                <label className="pos-option" key={k}>
+                  <span>{name}</span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={!off.includes(k)}
+                    onChange={(e) =>
+                      change({
+                        [key]: e.target.checked
+                          ? off.filter((v) => v !== k)
+                          : [...off, k],
+                      })
+                    }
+                  />
+                </label>
+              );
+            },
+          )}
+        </section>
+      ) : tab === "modules" ? (
         <>
           <div className="flex between wrap subhead">
             <small>
@@ -670,9 +755,10 @@ export function AdminDialog({ m }: { m: DialogState }) {
         {grant ? (
           <>
             <p>
-              O fundador do Lizzo poderá visualizar e alterar registros,
-              exportar dados, configurar os módulos e editar a identidade
-              visual. Só você continua gerenciando os acessos da loja.
+              O fundador do Lizzo poderá visualizar os módulos ativos e fazer as
+              alterações permitidas em Configurações → Limites do suporte. Só
+              você gerencia os acessos da loja. Os dados visíveis podem ser
+              copiados.
             </p>
             <p>
               Esta autorização substitui os convites e o acesso anterior do
@@ -771,7 +857,7 @@ export function AdminDialog({ m }: { m: DialogState }) {
           <p>
             {copy
               ? "A cópia inclui os módulos, nomes e cores. Cadastros, histórico, acessos e logotipo começam em branco."
-              : "Depois de criar, você pode ativar ou retirar qualquer módulo em Personalização."}
+              : "Depois de criar, você pode ativar ou retirar qualquer módulo em Configurações."}
           </p>
           <Footer action="Criar modelo" />
         </form>

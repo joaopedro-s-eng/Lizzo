@@ -50,8 +50,9 @@ async function start(folder, init) {
     { mode: 0o600 },
   );
   const [, file] = workerEnvFlags(envFile);
-  const { workerOptions, main } =
-    unstable_getMiniflareWorkerOptions("dist/server/wrangler.json");
+  const { workerOptions, main } = unstable_getMiniflareWorkerOptions(
+    "dist/server/wrangler.json",
+  );
   const modulesRoot = dirname(main);
   const chunks = readdirSync(modulesRoot, { recursive: true })
     .filter((name) => /\.m?js$/.test(name))
@@ -67,6 +68,10 @@ async function start(folder, init) {
       ...workerOptions.bindings,
       ...parseEnv(readFileSync(file, "utf8")),
       NEXO_HML_INIT: init,
+      WA_APP_SECRET: "local-hook-secret",
+      WA_VERIFY_TOKEN: "local-verify",
+      WA_PHONE_NUMBER_ID: "999888777",
+      WA_ACCESS_TOKEN: "local-no-use",
     },
     d1Persist: resolve(folder, "v3/d1"),
     r2Persist: resolve(folder, "v3/r2"),
@@ -74,6 +79,7 @@ async function start(folder, init) {
   const url = new URL("/api", await active.ready);
   assert.equal((await fetch(url)).status, 401);
   process.env.NEXO_TEST_PORT = url.port;
+  process.env.LIZZO_TEST_WA = "local";
   return url.href;
 }
 async function stop() {

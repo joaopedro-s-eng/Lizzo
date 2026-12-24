@@ -27,7 +27,8 @@ export function company(row: OrgRecord, user: Context): Company {
   const demo = row.id === sampleId && row.owner === "demo";
   const founder =
     user.isOwner && !row.subscriber && (demo || row.owner === studio(user));
-  const manager = !user.isOwner && row.subscriber === user.key;
+  const manager =
+    !user.operator && !user.isOwner && row.subscriber === user.key;
   const supportUntil =
     user.isOwner &&
     row.subscriber &&
@@ -42,7 +43,24 @@ export function company(row: OrgRecord, user: Context): Company {
     403,
   );
   if (!founder && !manager && !supportUntil) {
-    const allowed: string[] = JSON.parse(row.allowed || "[]");
+    const allowed: string[] =
+      user.operator?.modules ?? JSON.parse(row.allowed || "[]");
+    if (user.operator)
+      config.disabled = [
+        ...new Set([
+          ...(config.disabled || []),
+          ...[
+            "till",
+            "withdraw",
+            "deposit",
+            "receive",
+            "move",
+            "variants",
+            "void",
+            "exports",
+          ].filter((k) => !user.operator!.rights.includes(k)),
+        ]),
+      ];
     config.enabled = config.enabled.filter((m) => allowed.includes(m));
     config.custom = config.custom.filter((m) => config.enabled.includes(m.key));
     config.names = Object.fromEntries(
@@ -74,11 +92,17 @@ export async function orgs(user: Context) {
       sampleId,
     )
     .all<OrgRecord>();
-  return results;
+  return user.operator
+    ? results.filter((r) => r.id === user.company && r.subscriber === user.key)
+    : results;
 }
 export async function getEntries(org: string, allowed?: string[]) {
   const kinds = allowed
-    ? [...allowed, ...(allowed.includes("stock") ? ["moves"] : [])]
+    ? [
+        ...allowed,
+        ...(allowed.includes("stock") ? ["moves"] : []),
+        ...(allowed.includes("finance") ? ["till"] : []),
+      ]
     : [];
   if (allowed && !kinds.length) return [];
   const filter = allowed
@@ -86,7 +110,7 @@ export async function getEntries(org: string, allowed?: string[]) {
     : "";
   const rows = await database()
     .prepare(
-      "SELECT data FROM entries WHERE company=?" +
+      "SELECT data FROM entries WHERE company=? AND kind NOT IN ('chat','contact-channel','team-private','seat-session','staff-log','invoice')" +
         filter +
         " ORDER BY rowid DESC",
     )

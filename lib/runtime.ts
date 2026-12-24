@@ -12,6 +12,7 @@ export const clientAddress = (r: Request) =>
   r.headers.get("cf-connecting-ip") || "loopback";
 
 export const deferMail = (run: () => Promise<void>) => waitUntil(run());
+export const integrationSettings=()=>env as unknown as Record<string,string|undefined>;
 export function serverSettings() {
   const settings = env as unknown as Record<string, string | undefined>;
   return {

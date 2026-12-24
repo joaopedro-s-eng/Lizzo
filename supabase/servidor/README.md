@@ -21,7 +21,11 @@ O objetivo é ter uma **homologação compartilhada** que funcione com os comput
 
 ## 2. Prepare o banco de homologação
 
-**Se o banco já tem titular**, preserve a senha e a conta. Faça backup. Aplique somente as etapas pendentes, em consultas separadas, na ordem [03_perfis.sql](03_perfis.sql), [04_recuperacao.sql](04_recuperacao.sql) e [05_google.sql](05_google.sql). Se 03 e 04 já foram aplicadas, execute apenas a 05. O novo campo de vínculo começa vazio. Confira o [roteiro de implantação e reversão](../../docs/homologacao.md). Um deploy não aplica SQL.
+**Se o banco já tem titular**, preserve a senha e a conta. Faça backup. Aplique somente as etapas pendentes, em consultas separadas, na ordem [03_perfis.sql](03_perfis.sql), [04_recuperacao.sql](04_recuperacao.sql), [05_google.sql](05_google.sql) e [06_midias_atendimento.sql](06_midias_atendimento.sql). Confira o [roteiro de implantação e reversão](../../docs/homologacao.md). Um deploy não aplica SQL.
+
+Depois da instalação ou atualização, aplique [07_whatsapp.sql](07_whatsapp.sql) para a caixa de entrada da plataforma. Esta tabela adicional guarda as mensagens e a conexão do WhatsApp. A etapa habilita acesso para o papel de servidor e ativa RLS. Veja [configuração da Meta](../../docs/central-atendimento.md).
+
+A etapa 06 amplia os tipos de arquivo permitidos em `lizzo_app.images` para gravações de áudio e vídeo WebM e MP4. Mantém o limite de 4 MB e os formatos de imagem. O instalador 01 atualizado já inclui essa mudança. Perfis de acesso, históricos e caixas utilizam registros de `entries` e não exigem novas tabelas. Consulte [perfis e caixas](../../docs/perfis-caixas.md) e [atendimento](../../docs/central-atendimento.md).
 
 ### Instalação nova
 

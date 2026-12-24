@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { hasFeature } from "@/lib/business";
 import { requireLogin, throttle } from "@/lib/auth";
 import { company, getEntries, getOrg } from "@/lib/companies";
 import { findProductByGtin, normalizeGtin } from "@/lib/gtin";
@@ -30,13 +31,18 @@ export async function POST(request: Request) {
     // Drain the small JSON payload even for an expired session. The local
     // Worker proxy reuses the connection for subsequent requests.
     const payload = await request.json().catch(() => null);
-    const user = await requireLogin(request);
+    const user = await requireLogin(request, true);
     const body = input.safeParse(payload);
     requireThat(body.success, "Confira a empresa e o código de barras.");
     const { id } = body.data;
     const gtin = normalizeGtin(body.data.gtin);
     requireThat(gtin, "Código de barras inválido. Confira os números.");
     const org = company(await getOrg(user, id), user);
+    requireThat(
+      hasFeature(org.config, "barcode"),
+      "Catálogo desativado nesta empresa.",
+      403,
+    );
     requireThat(
       ["stock", "sales"].every((module) => org.config.enabled.includes(module)),
       "A consulta requer acesso a Estoque e Vendas.",
@@ -61,7 +67,10 @@ export async function POST(request: Request) {
         { error: "Limite do catálogo atingido. Tente novamente em um minuto." },
         429,
       );
-    console.error("Falha na consulta", error instanceof Error ? error.name : "falha");
+    console.error(
+      "Falha na consulta",
+      error instanceof Error ? error.name : "falha",
+    );
     return reply(
       {
         error:

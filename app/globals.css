@@ -218,20 +218,8 @@ a:focus-visible,
   gap: 2.4px;
   flex-shrink: 0;
 }
-.mark i {
-  width: 8px;
-  height: 25px;
-  background: var(--brand);
-  border-radius: 1.75px;
-  transform: skewY(-29deg);
-}
-.mark i:nth-child(2) {
-  transform: skewY(29deg);
-  background: color-mix(in srgb, var(--brand), #2c5765 27%);
-}
-.mark i:nth-child(3) {
-  background: color-mix(in srgb, var(--brand), white 16%);
-}
+.mark svg {width:100%;height:100%;display:block}
+:root[data-theme="dark"] .mark,:root[data-theme="contrast"] .mark,.nexo-art .mark,.shell[data-layout=ocean] aside .mark{--lizzo-green:#d6fff0}
 .wordmark {
   display: flex;
   align-items: center;
@@ -460,6 +448,13 @@ kbd {
 .bell svg {
   width: 21px;
   height: 21px;
+}
+.unread-alert {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--brand);
+  border-radius: 50%;
 }
 .bell i {
   width: 9px;
