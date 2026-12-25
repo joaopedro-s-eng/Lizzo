@@ -110,7 +110,7 @@ export async function getEntries(org: string, allowed?: string[]) {
     : "";
   const rows = await database()
     .prepare(
-      "SELECT data FROM entries WHERE company=? AND kind NOT IN ('chat','contact-channel','team-private','seat-session','staff-log','invoice')" +
+      "SELECT data FROM entries WHERE company=? AND kind NOT IN ('chat','contact-channel','team-private','seat-session','staff-log','invoice','cash-proof')" +
         filter +
         " ORDER BY rowid DESC",
     )

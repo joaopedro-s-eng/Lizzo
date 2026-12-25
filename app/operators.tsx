@@ -1,16 +1,10 @@
 "use client";
 import { useState, type FormEvent } from "react";
-import {
-  KeyRound,
-  LogOut,
-  Plus,
-  UserRound,
-  Vault,
-  History,
-  Check,
-} from "lucide-react";
+import { KeyRound, LogOut, Plus, UserRound, Vault, Check } from "lucide-react";
 import {
   type Session,
+  type AccessRole,
+  nextSeatCode,
   type Config,
   type Appearance,
   appearanceFor,
@@ -64,7 +58,7 @@ export function Gate({ logout }: { logout: () => void }) {
         <h1>Identifique-se</h1>
         <p>
           Use seu perfil de acesso. Para gerenciar a empresa, entre com o código{" "}
-          <b>titular</b>.
+          <b>1</b>.
         </p>
         <label>
           Nome ou código de usuário
@@ -101,7 +95,8 @@ const verbs: Record<string, string> = {
   layout: "Modelo de layout",
   "support-grant": "Autorização do suporte",
   "support-revoke": "Revogação do suporte",
-  seat: "Perfil",
+  role: "Perfil de acesso",
+  seat: "Pessoa da equipe",
   register: "Caixa",
   protect: "Ativação",
   receive: "Entrada",
@@ -119,49 +114,94 @@ const verbs: Record<string, string> = {
   revoke: "Revogação",
   permissions: "Permissões",
 };
+const baseRoles = (enabled: string[]): AccessRole[] =>
+  [
+    {
+      id: "operational",
+      name: "Operacional",
+      modules: [
+        "sales",
+        "finance",
+        "stock",
+        "clients",
+        "staff",
+        "reports",
+        "delivery",
+        "kitchen",
+        "calendar",
+      ],
+      rights: ["sell", "settle", "till", "open", "close", "records"],
+    },
+    {
+      id: "cash",
+      name: "Operador de caixa",
+      modules: ["sales", "finance", "stock", "clients", "staff"],
+      rights: ["sell", "settle", "till", "open", "close"],
+    },
+    {
+      id: "stock",
+      name: "Estoquista",
+      modules: ["stock", "suppliers"],
+      rights: ["stockEdit", "move", "receive", "variants"],
+    },
+    { id: "viewer", name: "Consulta", modules: enabled, rights: [] },
+    {
+      id: "admin",
+      name: "Administrador",
+      modules: enabled,
+      rights: Object.keys(duties),
+    },
+  ].map((p) => ({
+    ...p,
+    modules: p.modules.filter((m) => enabled.includes(m)),
+  }));
 export function Team() {
-  const { s, show, go } = useUI();
-  const [log, history] = useState(false);
-  const [filter, choose] = useState("");
+  const { s, show, go } = useUI(),
+    [tab, pick] = useState("Equipe"),
+    [filter, choose] = useState("");
+  const roles = [...baseRoles(s.org.config.enabled), ...(s.roles || [])];
   return (
     <>
       <div className="page-title">
         <div>
-          <h1>Equipe</h1>
+          <h1>Equipe e acessos</h1>
           <p>
-            Defina quem pode entrar, quais ações cada pessoa pode realizar e
-            confira o histórico.
+            Uma pessoa usa código e senha. Um perfil reúne permissões que podem
+            ser reutilizadas.
           </p>
         </div>
-        <div className="flex wrap">
-          <button className="outline" onClick={() => history(!log)}>
-            <History />
-            {log ? "Ver perfis" : "Histórico de ações"}
+        {tab === "Perfis de acesso" ? (
+          <button className="primary" onClick={() => show({ type: "role" })}>
+            <Plus />
+            Criar perfil
           </button>
+        ) : (
           <button className="primary" onClick={() => show({ type: "seat" })}>
             <Plus />
-            Criar acesso
+            Adicionar pessoa
           </button>
-        </div>
+        )}
       </div>
       <div className="tab-buttons">
         {s.org.config.enabled.includes("staff") && (
-          <button onClick={() => go("staff")}>Pessoas</button>
+          <button onClick={() => go("staff")}>Cadastros</button>
         )}
-        <button
-          className="selected"
-          aria-current="page"
-          onClick={() => history(false)}
-        >
-          Perfis de acesso
-        </button>
+        {["Equipe", "Perfis de acesso", "Histórico"].map((t) => (
+          <button
+            className={t === tab ? "selected" : ""}
+            key={t}
+            onClick={() => pick(t)}
+          >
+            {t}
+          </button>
+        ))}
       </div>
-      {log ? (
-        <section className="card staff-panel stack">
+      {tab === "Histórico" ? (
+        <section className="card stack staff-panel">
           <label>
-            Filtrar por operador
+            Últimas 150 ações
             <select value={filter} onChange={(e) => choose(e.target.value)}>
-              <option value="">Todos</option>
+              <option value="">Toda a equipe</option>
               {s.seats?.map((p) => (
                 <option value={p.id} key={p.id}>
                   {p.name} · {p.code}
@@ -169,21 +209,20 @@ export function Team() {
               ))}
             </select>
           </label>
-          <small>Últimas 150 ações da empresa</small>
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  {["Data e hora", "Operador", "Ação", "Detalhe", "Caixa"].map(
-                    (k) => (
-                      <th key={k}>{k}</th>
-                    ),
-                  )}
+                  <th>Quando</th>
+                  <th>Quem</th>
+                  <th>Ação</th>
+                  <th>Detalhe</th>
+                  <th>Caixa</th>
                 </tr>
               </thead>
               <tbody>
                 {s.log
-                  ?.filter((e) => !filter || filter === e.operatorId)
+                  ?.filter((e) => !filter || e.operatorId === filter)
                   .map((e) => (
                     <tr key={e.id}>
                       <td>{timestamp(e.at)}</td>
@@ -199,72 +238,132 @@ export function Team() {
             </table>
           </div>
         </section>
-      ) : !s.seats ? (
+      ) : tab === "Perfis de acesso" ? (
         <section className="card stack staff-panel">
-          <h2>Quem vai usar o sistema?</h2>
+          <h2>Modelos de permissão</h2>
           <p>
-            Use <b>Criar acesso</b> para adicionar uma pessoa. No primeiro
-            cadastro você também define a senha do titular, que administra as
-            permissões.
+            Não têm senha. Ao aplicar um modelo, você pode ajustar as permissões
+            para cada pessoa. Alterar um modelo não substitui permissões que já
+            foram concedidas.
           </p>
-          <div className="staff-starters">
-            {Object.entries(accessPresets).map(([key, p]) => (
-              <button
-                className="outline"
-                key={key}
-                onClick={() => show({ type: "seat", kind: key })}
-              >
-                <UserRound />
-                <strong>{p.name}</strong>
-                <small>{p.note}</small>
-              </button>
-            ))}
-          </div>
-          <h3>Usar apenas o titular</h3>
-          <p>
-            Defina uma senha exclusiva de gestão para o perfil titular. A partir
-            do próximo login, todos precisarão escolher um perfil após entrar na
-            empresa.
-          </p>
-          <button className="outline" onClick={() => show({ type: "protect" })}>
-            <KeyRound />
-            Configurar perfil titular
-          </button>
-        </section>
-      ) : (
-        <section className="card staff-panel stack">
-          <p>
-            Escolha alguém de <b>Pessoas</b> ou crie um perfil independente.
-            Para trabalhar no caixa, vincule o perfil em{" "}
-            <button className="text-link" onClick={() => go("till")}>
-              Caixa
-            </button>
-            . Ao passar o terminal a outro operador, use <b>Trocar perfil</b>.
-          </p>
-          {!s.seats.length && <p>Crie o primeiro perfil para a equipe.</p>}
-          {s.seats.map((p) => (
-            <div key={p.id} className="staff-person">
-              <UserRound />
+          {roles.map((role) => (
+            <div className="staff-person" key={role.id}>
               <div>
-                <strong>
-                  {p.name} · {p.code}
-                </strong>
+                <strong>{role.name}</strong>
                 <small>
-                  {p.role} · {p.active ? "Ativo" : "Inativo"} ·{" "}
-                  {s.entries.find((e) => e.id === p.employee)?.name ||
-                    (p.employee
-                      ? "Vinculado à equipe"
-                      : "Sem vínculo com cadastro")}{" "}
-                  {s.registers
-                    ?.filter((r) => r.assigned === p.id)
-                    .map((r) => " · " + r.name)}
+                  {role.modules
+                    .map((m) => label(s.org.config, m))
+                    .join(" · ") || "Módulos desativados"}
+                </small>
+                <small>
+                  {role.rights
+                    .map((k) => duties[k as keyof typeof duties])
+                    .join(", ") || "Somente leitura"}
                 </small>
               </div>
               <button
                 className="outline"
+                onClick={() => show({ type: "role", key: role.id })}
+              >
+                {s.roles?.some((r) => r.id === role.id) ? "Editar" : "Duplicar"}
+              </button>
+              <button
+                className="outline"
+                disabled={
+                  role.id === "admin" && s.seats?.some((p) => p.code === "0")
+                }
+                onClick={() => show({ type: "seat", kind: role.id })}
+              >
+                Usar na equipe
+              </button>
+            </div>
+          ))}
+        </section>
+      ) : (
+        <section className="card stack staff-panel">
+          <p>
+            Escolha <b>Adicionar pessoa</b>, confira o perfil sugerido e defina
+            a senha. Para o PDV, atribua o operador em Caixa. Use Trocar perfil
+            ao passar o terminal.
+          </p>
+          <div className="staff-person">
+            <KeyRound />
+            <div>
+              <strong>1 · {s.user}</strong>
+              <small>Titular · {s.ownerEmail}</small>
+            </div>
+            {!s.seats && (
+              <button
+                className="outline"
+                onClick={() => show({ type: "protect" })}
+              >
+                Ativar segundo login
+              </button>
+            )}
+            <button
+              className="outline"
+              onClick={() => show({ type: "verify", key: "account" })}
+            >
+              Conferir conta
+            </button>
+            {s.seats && (
+              <button
+                className="outline"
+                onClick={() => show({ type: "verify", key: "1" })}
+              >
+                Conferir titular
+              </button>
+            )}
+          </div>
+          {!s.seats?.some((p) => p.code === "0") && (
+            <div className="staff-person">
+              <UserRound />
+              <div>
+                <strong>0 · Administrador</strong>
+                <small>
+                  Reservado · cadastre o responsável e defina a senha com o
+                  administrador.
+                </small>
+              </div>
+              <button
+                className="outline"
+                onClick={() => show({ type: "seat", kind: "admin" })}
+              >
+                Cadastrar administrador
+              </button>
+            </div>
+          )}
+          {s.seats?.map((p) => (
+            <div className="staff-person" key={p.id}>
+              <UserRound />
+              <div>
+                <strong>
+                  {p.code} · {p.name}
+                </strong>
+                <small>
+                  {p.role} · {p.active ? "Ativo" : "Inativo"} ·{" "}
+                  {p.email || "Sem e-mail"}
+                </small>
+                <small>
+                  {s.registers
+                    ?.filter((r) => r.assigned === p.id)
+                    .map((r) => r.name)
+                    .join(", ")}
+                </small>
+              </div>
+              {p.email && p.active && (
+                <button
+                  className="outline"
+                  onClick={() => show({ type: "verify", key: p.code })}
+                >
+                  Conferir dados
+                </button>
+              )}
+              <button
+                className="outline"
                 onClick={() => show({ type: "seat", key: p.id })}
               >
-                Editar permissões
+                Editar acesso
               </button>
             </div>
           ))}
@@ -273,192 +372,205 @@ export function Team() {
     </>
   );
 }
-const accessPresets: Record<
-  string,
-  { name: string; note: string; modules: string[]; rights: string[] }
-> = {
-  cash: {
-    name: "Operador de caixa",
-    note: "Vende, recebe, abre e fecha o caixa.",
-    modules: ["sales", "stock", "finance", "clients"],
-    rights: ["sell", "till", "open", "close", "settle"],
-  },
-  stock: {
-    name: "Estoquista",
-    note: "Cadastra produtos, grades e movimentações.",
-    modules: ["stock", "suppliers"],
-    rights: ["receive", "stockEdit", "move", "variants"],
-  },
-  viewer: {
-    name: "Consulta",
-    note: "Acompanha vendas, estoque e relatórios.",
-    modules: ["sales", "stock", "reports"],
-    rights: [],
-  },
-  custom: {
-    name: "Personalizado",
-    note: "Você escolhe os módulos e ações.",
-    modules: [],
-    rights: [],
-  },
-};
+export function Credentials({ code }: { code: string }) {
+  const { s } = useUI(),
+    [status, set] = useState(""),
+    [busy, work] = useState(false);
+  const email =
+    code === "account" || code === "1"
+      ? s.ownerEmail
+      : s.operator?.email || s.seats?.find((p) => p.code === code)?.email;
+  return (
+    <Dialog title="Conferir e-mail e senha">
+      <form
+        className="pos-stack"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          work(true);
+          set("");
+          const form = e.currentTarget;
+          const fields = Object.fromEntries(new FormData(form));
+          try {
+            await parse(
+              await fetch("/api/conferir", {
+                method: "POST",
+                headers: { "x-nexo": "1", "Content-Type": "application/json" },
+                body: JSON.stringify({ ...fields, code }),
+              }),
+            );
+            set("E-mail e senha conferem.");
+          } catch (err) {
+            set((err as Error).message);
+          } finally {
+            work(false);
+            form.reset();
+          }
+        }}
+      >
+        <p>
+          {code === "account" ? "Entrada da empresa" : "Código " + code} · A
+          conferência não altera a senha ou a sessão.
+        </p>
+        <label>
+          E-mail
+          <input name="email" type="email" defaultValue={email} required />
+        </label>
+        <label>
+          Senha atual
+          <input name="password" type="password" required maxLength={128} />
+        </label>
+        {status && <p role="status">{status}</p>}
+        <Footer disabled={busy} action="Conferir" />
+      </form>
+    </Dialog>
+  );
+}
 export function StaffDialog({
   type,
   id,
   employee,
-  preset = "custom",
+  preset,
 }: {
   type: string;
   id?: string;
   employee?: string;
   preset?: string;
 }) {
-  const { s, save } = useUI();
-  const first = type === "seat" && !s.seats;
-  const choice = accessPresets[preset] || accessPresets.custom;
-  const person = s.seats?.find((p) => p.id === id);
-  const [linked, link] = useState(person?.employee || employee || "");
-  const staff = s.entries.filter(
-    (e) =>
-      e.kind === "staff" &&
-      e.status !== "Arquivado" &&
-      !s.seats?.some((p) => p.employee === e.id && p.id !== id),
-  );
-  const selected = staff.find((e) => e.id === linked);
-  const register = s.registers?.find((r) => r.id === id);
-  const [error, fail] = useState("");
-  const [rights, setRights] = useState(person?.rights || choice.rights);
-  const [modules, setModules] = useState(person?.modules || choice.modules);
-  const allowed = s.org.config.enabled;
+  const { s, save } = useUI(),
+    c = s.org.config,
+    person = s.seats?.find((p) => p.id === id),
+    box = s.registers?.find((r) => r.id === id);
+  const roles = [...baseRoles(c.enabled), ...(s.roles || [])],
+    editing = s.roles?.find((r) => r.id === id),
+    template = type === "role",
+    member = type === "seat",
+    protect = type === "protect" || (member && !s.seats);
+  const initial =
+    person || roles.find((r) => r.id === (id || preset)) || roles[0];
+  const [roleId, pick] = useState(
+      person?.roleId || (person ? "custom" : initial.id),
+    ),
+    [permissions, allow] = useState(initial.rights),
+    [mods, enable] = useState(
+      initial.modules.filter((m) => c.enabled.includes(m)),
+    ),
+    [limit, cap] = useState(
+      initial.limit === undefined ? "" : String(initial.limit / 100),
+    ),
+    [error, fail] = useState(""),
+    [linked, link] = useState(person?.employee || employee || "");
+  const people = s.entries.filter(
+      (e) =>
+        e.kind === "staff" &&
+        e.status !== "Arquivado" &&
+        !s.seats?.some((p) => p.employee === e.id && p.id !== person?.id),
+    ),
+    selected = people.find((e) => e.id === linked);
+  const role = roles.find((r) => r.id === roleId);
+  const code =
+    person?.code ?? (roleId === "admin" ? "0" : nextSeatCode(s.seats || []));
+  function apply(k: string) {
+    pick(k);
+    const next = roles.find((r) => r.id === k);
+    allow(next?.rights || []);
+    enable(next?.modules.filter((m) => c.enabled.includes(m)) || []);
+    cap(next?.limit === undefined ? "" : String(next.limit / 100));
+  }
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    const password = data.get("password");
-    if (type === "protect" && password !== data.get("confirm")) {
-      fail("As senhas não coincidem.");
+    const d = Object.fromEntries(new FormData(e.currentTarget));
+    if (protect && d.password !== d.confirm) {
+      fail("As senhas de gestão precisam ser iguais.");
       return;
     }
-    const body =
-      type === "seat"
-        ? {
-            seat: {
-              id,
-              name: data.get("name"),
-              employee: linked || undefined,
-              role: data.get("role"),
-              code: data.get("code"),
-              active: data.has("active"),
-              modules: modules.filter((k) => allowed.includes(k)),
-              rights,
-              password,
-            },
-          }
-        : type === "register"
-          ? {
-              register: {
-                id,
-                name: data.get("name"),
-                assigned: data.get("assigned"),
-              },
-            }
-          : { password, current: data.get("current") };
-    if (first && data.get("managerPassword") !== data.get("confirm")) {
-      fail("A confirmação da senha do titular está diferente.");
+    if ((member || template) && !mods.length) {
+      fail("Selecione pelo menos um módulo.");
       return;
     }
-    if (
-      type === "seat" &&
-      data.has("active") &&
-      !modules.some((m) => allowed.includes(m))
-    ) {
-      fail("Escolha ao menos um módulo para o perfil ativo.");
-      return;
-    }
+    const grants = {
+      modules: mods,
+      rights: permissions,
+      limit: limit === "" ? undefined : Math.round(Number(limit) * 100),
+    };
+    const body: Record<string, unknown> = {};
+    if (protect)
+      Object.assign(body, { password: d.password, current: d.current });
+    if (template) body.role = { ...grants, id: editing?.id, name: d.name };
+    if (member)
+      body.seat = {
+        ...grants,
+        id: person?.id,
+        employee: linked || undefined,
+        name: d.name,
+        email: d.email,
+        roleId,
+        role: d.role,
+        password: d.personal,
+        active: !!d.active,
+      };
+    if (type === "register")
+      body.register = { id, name: d.name, assigned: d.assigned };
     save(
-      first ? "protect" : type,
-      first
-        ? {
-            ...body,
-            current: data.get("current"),
-            password: data.get("managerPassword"),
-          }
-        : body,
-      first ? "Segundo login ativado e acesso criado." : "Alterações salvas.",
+      protect ? "protect" : type,
+      body,
+      member ? "Acesso salvo · código " + code : "Alterações salvas.",
     ).catch(() => {});
   }
-  const pass = (
-    <label>
-      {person
-        ? "Nova senha (deixe em branco para manter)"
-        : "Senha do perfil · mínimo de 6 caracteres"}
-      <input
-        name="password"
-        type="password"
-        autoComplete="new-password"
-        required={!person}
-        minLength={6}
-        maxLength={128}
-      />
-    </label>
+  const checkList = (
+    list: string[],
+    selection: string[],
+    change: (v: string[]) => void,
+    names: (k: string) => string,
+  ) => (
+    <div className="staff-options">
+      {list.map((k) => (
+        <label className="staff-check" key={k}>
+          <input
+            type="checkbox"
+            checked={selection.includes(k)}
+            onChange={(e) =>
+              change(
+                e.target.checked
+                  ? [...selection, k]
+                  : selection.filter((m) => m !== k),
+              )
+            }
+          />
+          {names(k)}
+        </label>
+      ))}
+    </div>
   );
   return (
     <Dialog
-      wide={type === "seat"}
+      wide={member || template}
       title={
-        type === "protect"
-          ? "Ativar segundo login"
-          : type === "seat"
+        template
+          ? "Perfil de acesso"
+          : member
             ? person
-              ? "Editar perfil"
-              : "Criar acesso"
-            : register
-              ? "Editar caixa"
-              : "Novo caixa"
+              ? "Editar acesso"
+              : "Adicionar pessoa"
+            : type === "register"
+              ? "Caixa e responsável"
+              : "Ativar segundo login"
       }
     >
       <form className="pos-stack" onSubmit={submit}>
-        {type === "protect" ? (
-          <>
-            <p>
-              Guarde a senha de gestão em local seguro. Ela é diferente da senha
-              compartilhada de entrada. O código do administrador da empresa é{" "}
-              <b>titular</b>.
-            </p>
-            <label>
-              Senha atual da conta da empresa
-              <input
-                required
-                name="current"
-                type="password"
-                autoComplete="current-password"
-              />
-            </label>
-            {pass}
-            <label>
-              Confirme a senha do titular
-              <input
-                required
-                name="confirm"
-                type="password"
-                autoComplete="new-password"
-              />
-            </label>
-          </>
-        ) : type === "register" ? (
+        {type === "register" && (
           <>
             <label>
               Nome do caixa
               <input
-                name="name"
                 required
+                name="name"
                 maxLength={64}
-                defaultValue={register?.name}
-                placeholder="Caixa 02"
+                defaultValue={box?.name}
               />
             </label>
             <label>
               Responsável
-              <select name="assigned" defaultValue={register?.assigned || ""}>
+              <select name="assigned" defaultValue={box?.assigned || ""}>
                 <option value="">Sem operador fixo</option>
                 {s.seats
                   ?.filter(
@@ -469,222 +581,203 @@ export function StaffDialog({
                   )
                   .map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name} · {p.code}
+                      {p.code} · {p.name}
                     </option>
                   ))}
               </select>
             </label>
             <small>
-              Para atribuir um caixa, o perfil precisa de Financeiro e Consultar
-              caixa. Feche o turno antes de trocar o responsável.
+              Para aparecer aqui, a pessoa precisa de Financeiro e Consultar
+              caixa.
             </small>
           </>
-        ) : (
+        )}
+        {protect && (
           <>
-            {first && (
-              <>
-                <h3>1 · Proteja a gestão da empresa</h3>
-                <p>
-                  Faça isso uma única vez. Entre como <b>titular</b> para
-                  gerenciar a equipe. Guarde a senha de gestão separadamente.
-                </p>
-                <label>
-                  Senha atual da empresa
-                  <input
-                    type="password"
-                    autoComplete="current-password"
-                    name="current"
-                    required
-                    maxLength={128}
-                  />
-                </label>
-                <div className="pos-pair">
-                  <label>
-                    Nova senha do titular
-                    <input
-                      type="password"
-                      autoComplete="new-password"
-                      name="managerPassword"
-                      required
-                      minLength={6}
-                      maxLength={128}
-                    />
-                  </label>
-                  <label>
-                    Confirme a senha do titular
-                    <input
-                      type="password"
-                      autoComplete="new-password"
-                      name="confirm"
-                      required
-                      minLength={6}
-                      maxLength={128}
-                    />
-                  </label>
-                </div>
-                <h3>2 · Crie o acesso da pessoa</h3>
-              </>
-            )}
-            {allowed.includes("staff") && (
+            <h3>Primeira configuração · titular 1</h3>
+            <p>
+              Use uma senha diferente da entrada. Guarde a senha de gestão em
+              lugar seguro.
+            </p>
+            <label>
+              Senha da empresa
+              <input
+                type="password"
+                name="current"
+                required
+                autoComplete="current-password"
+              />
+            </label>
+            <div className="pos-pair">
               <label>
-                Pessoa da equipe
+                Senha do titular
+                <input
+                  type="password"
+                  name="password"
+                  required
+                  minLength={6}
+                  maxLength={128}
+                  autoComplete="new-password"
+                />
+              </label>
+              <label>
+                Confirmar senha do titular
+                <input
+                  type="password"
+                  name="confirm"
+                  required
+                  minLength={6}
+                  maxLength={128}
+                  autoComplete="new-password"
+                />
+              </label>
+            </div>
+          </>
+        )}
+        {member && (
+          <>
+            <h3>Dados da equipe · código automático {code}</h3>
+            {c.enabled.includes("staff") && (
+              <label>
+                Cadastro da equipe
                 <select value={linked} onChange={(e) => link(e.target.value)}>
-                  <option value="">Perfil independente</option>
-                  {staff.map((e) => (
+                  <option value="">Cadastrar nova pessoa</option>
+                  {people.map((e) => (
                     <option key={e.id} value={e.id}>
                       {e.name}
                     </option>
                   ))}
                 </select>
-                <small>
-                  O vínculo identifica a pessoa. Na venda, o vendedor escolhido
-                  recebe a comissão.
-                </small>
               </label>
             )}
             <div className="pos-pair">
               <label>
-                Nome de acesso
+                Nome
                 <input
-                  name="name"
+                  key={linked}
                   required
-                  key={"name" + linked}
-                  defaultValue={
-                    linked === person?.employee
-                      ? person?.name
-                      : selected?.name || person?.name
-                  }
                   maxLength={64}
+                  name="name"
+                  defaultValue={selected?.name || person?.name}
                 />
               </label>
               <label>
-                Código de usuário
+                E-mail
                 <input
-                  name="code"
-                  pattern="[A-Za-z0-9._\-]+"
-                  title="Letras, números, ponto, hífen ou sublinhado"
+                  key={linked + "email"}
+                  type="email"
+                  name="email"
+                  defaultValue={selected?.email || person?.email}
+                  maxLength={254}
+                  placeholder="Para conferir credenciais"
+                />
+              </label>
+            </div>
+            <div className="pos-pair">
+              <label>
+                Perfil de acesso
+                <select
+                  value={roleId}
+                  onChange={(e) => apply(e.target.value)}
+                  disabled={person?.code === "0"}
+                >
+                  {roles
+                    .filter(
+                      (r) =>
+                        r.id !== "admin" ||
+                        person?.code === "0" ||
+                        (!person && !s.seats?.some((p) => p.code === "0")),
+                    )
+                    .map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name}
+                      </option>
+                    ))}
+                  <option value="custom">Personalizado</option>
+                </select>
+              </label>
+              <label>
+                Cargo
+                <input
+                  key={roleId + linked}
+                  name="role"
                   required
-                  defaultValue={person?.code}
-                  maxLength={32}
+                  maxLength={64}
+                  defaultValue={
+                    person?.role || selected?.category || role?.name
+                  }
                 />
               </label>
             </div>
             <label>
-              Cargo
+              {person
+                ? "Nova senha · em branco mantém a atual"
+                : "Senha individual · mínimo de 6 caracteres"}
               <input
-                name="role"
-                required
-                key={"role" + linked}
-                defaultValue={
-                  linked === person?.employee
-                    ? person?.role
-                    : selected?.category ||
-                      person?.role ||
-                      (preset !== "custom" ? choice.name : "")
-                }
-                placeholder="Operador de caixa"
-                maxLength={64}
+                type="password"
+                autoComplete="new-password"
+                name="personal"
+                required={!person}
+                minLength={6}
+                maxLength={128}
               />
             </label>
-            {pass}
             <label className="staff-check">
               <input
                 type="checkbox"
                 name="active"
                 defaultChecked={person?.active ?? true}
               />
-              Perfil ativo
+              Acesso ativo
             </label>
-            <label>
-              Permissões sugeridas
-              <select
-                defaultValue=""
-                onChange={(e) => {
-                  const preset = accessPresets[e.target.value];
-                  if (preset) {
-                    setModules(
-                      preset.modules.filter((m) => allowed.includes(m)),
-                    );
-                    setRights(preset.rights);
-                    e.target.value = "";
-                  }
-                }}
-              >
-                <option value="">
-                  Escolha para preencher as opções abaixo
-                </option>
-                <option value="cash">
-                  Operador de caixa · vendas, abertura, recebimento e fechamento
-                </option>
-                <option value="stock">
-                  Estoquista · cadastro, grade e movimentações
-                </option>
-                <option value="viewer">
-                  Consulta · vendas, estoque e relatórios
-                </option>
-              </select>
-              <small>
-                Revise as opções antes de salvar. Sangrias, suprimentos e
-                estornos exigem autorização separada.
-              </small>
-            </label>
-            <h3>Módulos visíveis</h3>
-            <div className="staff-options">
-              {allowed.map((k) => (
-                <label key={k} className="staff-check">
-                  <input
-                    type="checkbox"
-                    checked={modules.includes(k)}
-                    onChange={(e) =>
-                      setModules(
-                        e.target.checked
-                          ? [...modules, k]
-                          : modules.filter((v) => v !== k),
-                      )
-                    }
-                  />
-                  {label(s.org.config, k)}
-                </label>
-              ))}
-            </div>
-            <h3>Operações permitidas</h3>
+          </>
+        )}
+        {template && (
+          <label>
+            Nome do perfil
+            <input
+              name="name"
+              defaultValue={editing?.name}
+              placeholder="Ex. Operacional de balcão"
+              required
+              maxLength={64}
+            />
+          </label>
+        )}
+        {(member || template) && (
+          <>
+            <h3>Módulos</h3>
+            {checkList(c.enabled, mods, enable, (k) => label(c, k))}
+            <h3>Permissões</h3>
             <small>
-              Cada ação exige acesso ao módulo correspondente. Para operar um
-              caixa, também atribua o perfil na tela Caixa.
+              São necessárias a permissão da ação e a do módulo correspondente.
+              Revise antes de salvar.
             </small>
-            <div className="staff-options">
-              {Object.entries(duties).map(([k, n]) => (
-                <label key={k} className="staff-check">
-                  <input
-                    type="checkbox"
-                    checked={rights.includes(k)}
-                    onChange={(e) =>
-                      setRights(
-                        e.target.checked
-                          ? [...rights, k]
-                          : rights.filter((v) => v !== k),
-                      )
-                    }
-                  />
-                  {n}
-                </label>
-              ))}
-            </div>
+            {checkList(
+              Object.keys(duties),
+              permissions,
+              allow,
+              (k) => duties[k as keyof typeof duties],
+            )}
+            <label>
+              Limite por saída em R$ · vazio para sem limite
+              <input
+                type="number"
+                min="0"
+                step=".01"
+                value={limit}
+                onChange={(e) => cap(e.target.value)}
+              />
+            </label>
           </>
         )}
         {error && (
-          <p role="alert" className="error">
+          <p className="error" role="alert">
             {error}
           </p>
         )}
         <Footer
-          action={
-            first
-              ? "Ativar e criar acesso"
-              : type === "protect"
-                ? "Ativar segundo login"
-                : "Salvar"
-          }
+          action={member && protect ? "Ativar e criar acesso" : "Salvar"}
         />
       </form>
     </Dialog>
@@ -932,13 +1025,28 @@ export function Layouts({
 }
 
 export function Security({ operator = false }: { operator?: boolean }) {
-  const { s } = useUI();
+  const { s, show } = useUI();
   const [target, setTarget] = useState(operator ? "seat" : "account");
   const [error, fail] = useState(""),
     [busy, work] = useState(false);
   return (
     <section className="card staff-panel stack">
       <h2>Trocar senha</h2>
+      <button
+        className="outline"
+        onClick={() =>
+          show({
+            type: "verify",
+            key: operator
+              ? s.operator?.code
+              : target === "owner"
+                ? "1"
+                : "account",
+          })
+        }
+      >
+        Conferir e-mail e senha
+      </button>
       <form
         className="stack"
         style={{ maxWidth: 470 }}

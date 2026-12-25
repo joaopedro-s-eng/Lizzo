@@ -19,6 +19,11 @@ const {
   emptyRecord,
   standard,
   currentTill,
+  byMethod,
+  cashStats,
+  nextSeatCode,
+  reserveSeatCodes,
+  freeSlot,
   today,
   appearanceFor,
   appearanceSchema,
@@ -37,7 +42,20 @@ const config = standard();
 const run = (rows, op, entry, r = other) =>
   transact(rows, config, op, entry, config.enabled, "Caixa", r, "test");
 const movement = (rows, category, amount, r) =>
-  run(rows, "till", { kind: "finance", category, amount, notes: "Teste" }, r);
+  run(
+    rows,
+    "till",
+    {
+      kind: "finance",
+      category,
+      amount,
+      reason: "Troco",
+      origin: "Banco",
+      destination: "Cofre",
+      notes: "Teste",
+    },
+    r,
+  );
 const open = [
   ...movement([], "Abertura", 2000, main),
   ...movement([], "Abertura", 1000, other),
@@ -181,4 +199,157 @@ test("janela de resposta do WhatsApp", () => {
   assert(canReply(1, 86400000));
   assert(!canReply(1, 86400001));
   assert(!canReply(0));
+});
+
+const post = (rows, category, amount, extra = {}) =>
+  run(rows, "till", {
+    kind: "finance",
+    category,
+    amount,
+    origin: "Banco",
+    destination: "Cofre",
+    reason: "Reposição",
+    ...extra,
+  });
+const mergeChanges = (rows, changes) => [
+  ...new Map([...rows, ...changes].map((e) => [e.id, e])).values(),
+];
+test("Pix tem saldo próprio e não altera a gaveta nem autoriza sangria", () => {
+  const rows = [
+    ...open,
+    ...post(open, "Outras entradas", 2500, { method: "Pix" }),
+  ];
+  assert.throws(() => post(rows, "Sangria", 1200));
+  assert.throws(() => post(rows, "Suprimento", 200, { method: "Pix" }));
+  assert.throws(() =>
+    post(rows, "Transporte e entregas", 2501, { method: "Pix" }),
+  );
+  rows.push(...post(rows, "Transporte e entregas", 1500, { method: "Pix" }));
+  const till = currentTill(rows, "B");
+  assert.equal(till.balance, 1000);
+  assert.equal(byMethod(till.items, "Pix"), 1000);
+  const stats = cashStats(till.items);
+  assert.equal(stats.income, 2500);
+  assert.equal(stats.out, 1500);
+  assert.equal(stats.top, "Transporte e entregas");
+});
+test("baixa de fornecedor não duplica o financeiro e o estorno restaura a pendência", () => {
+  const vendor = emptyRecord("suppliers", "Fornecedor A");
+  const bill = {
+    ...emptyRecord("finance", "Insumos"),
+    amount: 370,
+    direction: "Saída",
+    status: "Pendente",
+    supplier: vendor.id,
+  };
+  const base = [...open, vendor, bill];
+  const pay = (rows) =>
+    post(rows, "Pagamento de fornecedores", 370, {
+      billId: bill.id,
+      supplier: vendor.id,
+    });
+  const paid = mergeChanges(base, pay(base));
+  const bills = paid.filter((e) => e.kind === "finance");
+  assert.equal(bills.length, 1);
+  assert.equal(bills[0].status, "Pago");
+  assert.throws(() => pay(paid));
+  assert.equal(currentTill(paid, "B").balance, 630);
+  const reverse = (rows) =>
+    post(rows, "Estorno", 1, { reversalOf: bills[0].movementId });
+  const restored = mergeChanges(paid, reverse(paid));
+  assert.equal(restored.find((e) => e.id === bill.id).status, "Pendente");
+  assert.equal(currentTill(restored, "B").balance, 1000);
+  assert.equal(cashStats(currentTill(restored, "B").items).out, 0);
+  assert.throws(() => reverse(restored), /estornado/);
+});
+test("adiantamento, suprimento, retirada e limite individual", () => {
+  const staff = emptyRecord("staff", "Pessoa");
+  const cat = "Adiantamento de funcionários";
+  assert.throws(() => post(open, cat, 50), /funcionário/);
+  const rows = [...open, staff, ...post(open, "Suprimento", 600)];
+  rows.push(
+    ...post(rows, cat, 150, { employee: staff.id }),
+    ...post(rows, "Sangria", 100),
+  );
+  const t = currentTill(rows, "B");
+  assert.equal(t.balance, 1350);
+  const stats = cashStats(t.items);
+  assert.equal(stats.deposit, 600);
+  assert.equal(stats.withdraw, 100);
+  assert.equal(stats.count, 3);
+  assert.throws(
+    () =>
+      transact(
+        rows,
+        config,
+        "till",
+        {
+          kind: "finance",
+          category: "Sangria",
+          amount: 100,
+          destination: "Banco",
+          reason: "Troco",
+        },
+        config.enabled,
+        "Caixa",
+        other,
+        "test",
+        99,
+      ),
+    /limite/,
+  );
+});
+test("agenda permite horários consecutivos ou simultâneos de profissionais diferentes e libera cancelados", () => {
+  const day = today(),
+    a = emptyRecord("staff", "A"),
+    b = emptyRecord("staff", "B");
+  const c = {
+    ...config,
+    enabled: [...new Set([...config.enabled, "staff", "calendar"])],
+  };
+  const book = (rows, employee, time) =>
+    transact(
+      rows,
+      c,
+      "save",
+      {
+        kind: "calendar",
+        name: "Consulta",
+        date: day,
+        time,
+        duration: 45,
+        employee,
+        amount: 0,
+      },
+      c.enabled,
+      "Operador",
+    );
+  const rows = [a, b, ...book([a, b], a.id, "08:00")];
+  const event = rows.at(-1);
+  assert.equal(freeSlot(rows, day, 500, 30, a.id), false);
+  assert.equal(freeSlot(rows, day, 500, 30, a.id, event.id), true);
+  assert.throws(() => book(rows, a.id, "08:30"), /reservado/);
+  assert.throws(() => book(rows, a.id, "23:30"), /mesmo dia/);
+  book(rows, a.id, "08:45");
+  book(rows, b.id, "08:00");
+  book([a, b, { ...event, status: "Cancelado" }], a.id, "08:00");
+});
+
+test("códigos antigos reservados são realocados sem promover nem duplicar pessoas", () => {
+  const people = [
+    { name: "Ana", code: "1" },
+    { name: "Bia", code: "0" },
+    { name: "Caio", code: "2" },
+    { name: "Dani", code: "001" },
+  ];
+  reserveSeatCodes(people);
+  reserveSeatCodes(people);
+  assert.deepEqual(
+    people.map((p) => p.code),
+    ["3", "4", "2", "001"],
+  );
+  people.push({ name: "Admin", roleId: "admin", code: "0" });
+  reserveSeatCodes(people);
+  assert.equal(people.at(-1).code, "0");
+  assert.equal(nextSeatCode(people), "5");
 });

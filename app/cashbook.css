@@ -1,0 +1,119 @@
+.book-totals,
+.book-filters,
+.week-strip,
+.agenda-slots {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 164px), 1fr));
+}
+.book-totals .quick-total {
+  padding: 14px;
+  overflow-wrap: anywhere;
+}
+.book-totals .quick-total strong {
+  font-size: 1.1rem;
+}
+.book-chips {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  padding: 7px 0;
+}
+.book-chips :is(span, button),
+.agenda-slots button {
+  font-size: 0.82rem;
+  border-radius: 18px;
+  padding: 7px 12px;
+  background: var(--soft);
+  color: var(--tone);
+  border: 1px solid var(--line);
+  white-space: normal;
+}
+.book-chips button[aria-pressed="true"],
+.book-chips button:hover,
+.agenda-slots button:hover,
+.week-strip button[aria-pressed="true"],
+.agenda-slots button[aria-pressed="true"] {
+  color: var(--brand-ink);
+  background: var(--brand);
+}
+.book-filters label,
+.book-filters select,
+.book-filters input {
+  min-width: 0;
+  max-width: 100%;
+}
+.book .table-wrap {
+  max-height: 410px;
+  overflow: auto;
+}
+.book .table-wrap td {
+  white-space: nowrap;
+}
+.book .table-wrap tr:has(button) {
+  cursor: pointer;
+}
+.book .table-wrap tr:has(button):hover {
+  background: var(--soft);
+}
+.book-detail {
+  padding: 18px;
+  border-radius: 14px;
+  background: var(--soft);
+  overflow-wrap: anywhere;
+}
+.week-strip {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+.week-strip button {
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  padding: 12px 2px;
+  justify-items: center;
+}
+.week-strip small {
+  color: inherit;
+  font-size: 0.75rem;
+}
+.agenda-slots {
+  grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+  max-height: 180px;
+  overflow: auto;
+  gap: 5px;
+  padding: 2px;
+}
+.agenda-slot {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  text-align: left;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+  padding: 14px 0;
+  width: 100%;
+}
+.agenda-slot > div {
+  flex: 1;
+  min-width: 150px;
+}
+.agenda-slot small {
+  display: block;
+  color: var(--muted);
+}
+.agenda-slot time {
+  font-weight: 700;
+  color: var(--tone);
+}
+@media (max-width: 540px) {
+  .book-filters,
+  .book-totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .week-strip small {
+    font-size: 0.68rem;
+  }
+}

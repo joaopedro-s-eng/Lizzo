@@ -276,6 +276,9 @@ const entry = {
   kitchen: true,
   status: "Pendente",
 };
+await write("till", {
+  entry: { kind: "finance", category: "Abertura", amount: 0 },
+});
 const requests = [uid(), uid()];
 const race = await Promise.all(
   requests.map((request) => send("sell", { entry, request }, 0)),
@@ -316,7 +319,12 @@ await save({
 });
 assert.equal(rows("delivery")[0].driver, "Ana");
 assert.equal(rows("delivery")[0].sale, rows("sales")[0].id);
-await write("void", { entry: { kind: "sales", id: rows("sales")[0].id } });
+await write("void", {
+  entry: { kind: "sales", id: rows("sales")[0].id, reason: "Devolução" },
+});
+await write("till", {
+  entry: { kind: "finance", category: "Fechamento", amount: 0 },
+});
 assert.equal(rows("stock")[0].quantity, 1);
 for (const kind of ["sales", "finance", "delivery", "kitchen"])
   assert.equal(rows(kind)[0].status, "Cancelado");
@@ -1024,7 +1032,19 @@ assert.equal(received.entries.find((e) => e.id === child.id).quantity, 5);
 assert.equal(received.entries.find((e) => e.id === baseProduct.id).quantity, 3);
 await batch("receive", shipment, 409);
 const tillOp = (category, amount, status = 200) =>
-  batch("till", { kind: "finance", category, amount, notes: "Teste" }, status);
+  batch(
+    "till",
+    {
+      kind: "finance",
+      category,
+      amount,
+      origin: "Cofre",
+      destination: "Banco",
+      reason: "Troco",
+      notes: "Teste",
+    },
+    status,
+  );
 await tillOp("Abertura", 1000);
 await tillOp("Abertura", 1000, 409);
 await tillOp("Suprimento", 500);
@@ -1047,7 +1067,7 @@ const sold = await batch("sell", saleBody);
 assert.equal(sold.entries.find((e) => e.id === child.id).quantity, 4);
 assert.equal(sold.entries.find((e) => e.id === baseProduct.id).quantity, 3);
 const soldId = sold.entries.find((e) => e.kind === "sales").id;
-await batch("void", { kind: "sales", id: soldId });
+await batch("void", { kind: "sales", id: soldId, reason: "Devolução" });
 await batch("sell", { ...saleBody, method: "Pix" });
 const closed = await tillOp("Fechamento", 1150);
 assert.equal(
@@ -1301,7 +1321,9 @@ if (!preset) {
   ).entries.find((e) => e.kind === "staff");
   assert(employee);
   const clerk = {
-    code: "001",
+    code: "99",
+    email: "maria@example.test",
+    roleId: "cash",
     employee: employee.id,
     name: "Maria Alves",
     role: "Caixa",
@@ -1333,6 +1355,43 @@ if (!preset) {
     seat: clerk,
   });
   assert.equal(account.seats[0].employee, employee.id);
+  assert.equal(account.seats[0].code, "2");
+  await internal("conferir", {
+    code: "2",
+    email: clerk.email,
+    password: clerkPassword,
+  });
+  await internal(
+    "conferir",
+    { code: "2", email: clerk.email, password: "errada" },
+    403,
+  );
+  await internal("conferir", {
+    code: "account",
+    email: stranger + "@example.test",
+    password: pass,
+  });
+  const templates = await manage("role", {
+    role: { name: "Balcão", modules: ["stock"], rights: ["move"] },
+  });
+  assert.equal(templates.roles.length, 1);
+  assert(!templates.roles[0].password);
+  const admin = await manage("seat", {
+    seat: {
+      ...clerk,
+      name: "Coordenação",
+      roleId: "admin",
+      employee: undefined,
+      email: "coord@example.test",
+      password: managerPassword,
+    },
+  });
+  assert(admin.seats.some((p) => p.code === "0"));
+  await switchSeat();
+  await switchSeat("0", managerPassword);
+  assert(!(await get(stranger)).org.manager);
+  await switchSeat();
+  await switchSeat("1", managerPassword);
   await manage(
     "seat",
     { seat: { ...clerk, code: "002", name: "Maria Dois" } },
@@ -1352,6 +1411,9 @@ if (!preset) {
     category,
     amount,
     notes: "Conferência",
+    origin: "Cofre",
+    destination: "Banco",
+    reason: "Conferência",
   });
   await manage("till", {
     registerId: "main",
@@ -1361,7 +1423,7 @@ if (!preset) {
   await auth(stranger, "logout");
   await auth(stranger, "login");
   await get(stranger, "", 423);
-  await switchSeat("001", "errada", 403);
+  await switchSeat("2", "errada", 403);
   await switchSeat("maria alves", clerkPassword);
   const restricted = await get(stranger);
   assert.equal(restricted.org.manager, false);
@@ -1457,7 +1519,10 @@ if (!preset) {
       e.registerId === registerId &&
       e.status === "Pendente",
   );
-  const target = { registerId, entry: { kind: "sales", id: unpaid.id } };
+  const target = {
+    registerId,
+    entry: { kind: "sales", id: unpaid.id, reason: "Devolução" },
+  };
   await manage("settle", target);
   const reversed = await manage("void", target);
   assert(
@@ -1470,7 +1535,7 @@ if (!preset) {
     ),
   );
   await switchSeat();
-  await switchSeat("001", clerkPassword);
+  await switchSeat("2", clerkPassword);
   const endedShift = await act("Fechamento", 1100 + child.amount);
   assert.equal(
     endedShift.entries.find(
@@ -1480,7 +1545,7 @@ if (!preset) {
   );
   await switchSeat();
   await get(stranger, "", 423);
-  await switchSeat("001", clerkPassword);
+  await switchSeat("2", clerkPassword);
   await switchSeat();
   await switchSeat("titular", managerPassword);
   const finalTill = await manage("till", {
@@ -1499,14 +1564,14 @@ if (!preset) {
   assert(
     finalTill.log.some(
       (e) =>
-        e.code === "001" &&
+        e.code === "2" &&
         e.target.startsWith("Sangria") &&
         e.register === "Balcão",
     ),
   );
   assert(finalTill.org.manager);
   await switchSeat();
-  await switchSeat("001", clerkPassword);
+  await switchSeat("2", clerkPassword);
   const rotate = {
     target: "seat",
     operatorId,
@@ -1517,8 +1582,8 @@ if (!preset) {
   await internal("senha", { ...rotate, current: "errada" }, 403);
   await internal("senha", rotate);
   await get(stranger, "", 423);
-  await switchSeat("001", clerkPassword, 403);
-  await switchSeat("001", "654321");
+  await switchSeat("2", clerkPassword, 403);
+  await switchSeat("2", "654321");
   await switchSeat();
   await switchSeat("titular", managerPassword);
   await internal("senha", {

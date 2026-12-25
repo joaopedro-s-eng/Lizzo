@@ -3,16 +3,16 @@
 ## Primeiro acesso do titular
 
 1. Entre com a conta que assinou o plano. Abra **Equipe → Pessoas**. O cadastro de uma pessoa permite indicar o vendedor e calcular comissões. Para quem não precisa entrar no sistema, basta este cadastro.
-2. Clique em **Criar acesso** na linha da pessoa ou em **Equipe → Perfis de acesso → Criar acesso**. Se Equipe estiver desativado, use **Perfis de acesso** no menu. O titular pode vincular um cadastro existente ou criar um perfil independente. Um cadastro da equipe só pode estar vinculado a um perfil.
-3. No primeiro acesso, confirme a senha da empresa e digite duas vezes uma senha de gestão exclusiva para o código reservado `titular`. Em seguida, preencha o perfil da pessoa no mesmo formulário. Ao clicar em **Ativar e criar acesso**, o sistema valida as duas etapas e grava tudo junto. Se quiser configurar só a gestão, escolha **Configurar perfil titular**. A sessão atual continua como titular. A próxima entrada exige o perfil depois da conta da empresa.
-4. Informe nome, código, cargo e senha individual. Os modelos de **Operador de caixa**, **Estoquista** e **Consulta** sugerem permissões editáveis. Em **Personalizado**, selecione cada permissão. Revise os módulos visíveis e operações permitidas antes de salvar. O caixa ainda precisa ser atribuído em **Caixa**. Sangria, suprimento e estorno são autorizações separadas.
+2. Clique em **Criar acesso** na linha da pessoa ou use **Equipe e acessos → Equipe → Adicionar pessoa**. Pode escolher um cadastro existente ou criar a pessoa junto com o acesso. Cada cadastro aceita um único acesso.
+3. No primeiro acesso, confirme a senha da empresa e digite duas vezes uma senha de gestão exclusiva para o código `1` (também aceita `titular`). Em seguida, preencha o perfil da pessoa no mesmo formulário. Ao clicar em **Ativar e criar acesso**, o sistema valida as duas etapas e grava tudo junto. Se quiser configurar só a gestão, escolha **Configurar perfil titular**. A sessão atual continua como titular. A próxima entrada exige o perfil depois da conta da empresa.
+4. Informe nome, e-mail, cargo e senha individual. O sistema gera o código. Os modelos de **Operacional**, **Operador de caixa**, **Estoquista** e **Consulta** sugerem permissões editáveis. Em **Personalizado**, selecione cada permissão. Revise os módulos visíveis e operações permitidas antes de salvar. O caixa ainda precisa ser atribuído em **Caixa**. Sangria, suprimento e estorno são autorizações separadas.
 5. Use **Trocar perfil** antes de entregar o terminal a outra pessoa. A troca bloqueia a operação da conta no navegador até o próximo login de perfil. Para dois operadores simultâneos, use terminais ou perfis de navegador independentes. Abas do mesmo navegador compartilham a sessão.
 
 A ativação é opcional e exige uma senha local da conta. Contas que usam apenas Google precisam ter uma senha da Lizzo para fazer a confirmação. Não há senha de gestão predefinida. O fluxo de recuperação por e-mail da conta principal não redefine a senha de gestão. Não há recuperação independente do código `titular` nesta versão.
 
-Em **Editar permissões**, deixe a nova senha em branco para manter a anterior. Salvar uma edição exige que o operador se identifique novamente. Desmarque **Perfil ativo** para bloquear o acesso. Antes de remover a permissão de caixa ou desativar um operador vinculado, feche seus turnos e retire o vínculo nos caixas.
+Em **Editar permissões**, deixe a nova senha em branco para manter a anterior. Salvar uma edição exige que o operador se identifique novamente. Desmarque **Acesso ativo** para bloquear o acesso. Antes de remover a permissão de caixa ou desativar um operador vinculado, feche seus turnos e retire o vínculo nos caixas.
 
-Os códigos aceitam até 32 letras sem acentos, números, ponto, hífen ou sublinhado. Use nomes e códigos exclusivos na empresa. O login ignora diferenças entre maiúsculas e minúsculas. O vínculo com o cadastro da equipe identifica a pessoa. Para arquivar uma pessoa, desative ou desvincule seu acesso primeiro. O convite por e-mail em **Acessos** continua independente do segundo login.
+O administrador da empresa tem código `0`, o titular `1` e as demais pessoas recebem códigos a partir de `2`. Veja [perfis e migração](caixa-equipe-agenda.md). Use nomes e códigos exclusivos na empresa. O login ignora diferenças entre maiúsculas e minúsculas. O vínculo com o cadastro da equipe identifica a pessoa. Para arquivar uma pessoa, desative ou desvincule seu acesso primeiro. O convite por e-mail em **Acessos** continua independente do segundo login.
 
 ## Configurações de segurança
 
@@ -40,12 +40,12 @@ As funções desativadas na empresa continuam indisponíveis. O acesso a **Finan
 - Para **Suprimento**, confira o **Caixa de destino**. Para **Sangria**, confira o **Caixa de origem**. Em ambos, confira o responsável, o saldo e o valor previsto depois do lançamento. Digite um valor positivo e o motivo. Trocar o caixa limpa os dois campos. Um caixa fechado ou uma sangria acima do saldo impede a confirmação.
 - Cada operação movimenta um único caixa. Para passar dinheiro entre caixas, registre a sangria na origem e o suprimento no destino com a mesma referência no motivo. São dois lançamentos independentes.
 - Em vendas, baixas e estornos em dinheiro, confira o caixa selecionado antes de confirmar. Uma venda mantém a referência ao caixa de registro. O movimento em espécie pertence ao caixa escolhido na baixa ou no estorno. Pix, cartões e lançamentos financeiros avulsos não alteram o saldo em dinheiro.
-- Com vários caixas e controle de caixa ativo, abra o caixa selecionado antes de vender. No caixa principal único sem responsável, a operação anterior à primeira abertura continua disponível para lojas que ainda não começaram a controlar o dinheiro.
+- Com o Financeiro e o controle de caixa ativos, abra o caixa selecionado antes de vender, mesmo se houver um único caixa. Cada recebimento entra no histórico do turno com seu meio de pagamento.
 - Para fechar, conte o dinheiro e informe o valor em **Fechar caixa**. A diferença é o valor contado menos o esperado. Um fechamento não encerra os outros caixas. Feche todos antes de desligar o caixa ou o Financeiro.
 
 ## Rastreabilidade e relatórios
 
-Em **Perfis de acesso → Histórico de ações**, consulte as últimas 150 ações registradas e filtre por operador. O histórico de operações inclui data e hora, nome e código de quem atuou, ação, detalhe e caixa quando aplicável. O responsável cadastrado pode ser diferente da pessoa que fez a operação. O autor da venda também pode ser diferente do vendedor indicado para comissão.
+Em **Equipe e acessos → Histórico**, consulte as últimas 150 ações registradas e filtre por operador. O histórico de operações inclui data e hora, nome e código de quem atuou, ação, detalhe e caixa quando aplicável. O responsável cadastrado pode ser diferente da pessoa que fez a operação. O autor da venda também pode ser diferente do vendedor indicado para comissão.
 
 Os detalhes dos registros mostram a autoria e a última alteração quando disponíveis. Os lançamentos antigos sem identificador de caixa pertencem ao caixa principal. Não há atribuição retroativa de autoria. O histórico operacional não registra cada leitura, download ou tentativa de login.
 

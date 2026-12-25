@@ -34,7 +34,7 @@ Em **Limites do suporte**, o titular pode impedir alterações de configuração
 
 Cada caixa pode manter um turno aberto. Use **Novo caixa** para cadastrar outros e escolher os responsáveis. Abra com o fundo inicial. Em **Suprimento**, escolha o caixa de destino. Em **Sangria**, escolha o de origem. Confira o responsável e o saldo, preencha o valor e o motivo e confirme. Informe a contagem física ao fechar. O sistema calcula a diferença entre o valor contado e o esperado de cada caixa.
 
-Com vários caixas e controle de caixa ativo, selecione um caixa aberto antes de vender. Pagamentos, baixas e estornos em dinheiro afetam o caixa escolhido. Pix, cartões e contas financeiras avulsas ficam fora da contagem. Um estorno não processa a devolução bancária. Consulte o [guia de perfis e caixas](perfis-caixas.md) para configurar permissões, consultar a autoria, conferir o comportamento do caixa principal e personalizar os layouts.
+Com o Financeiro e o controle de caixa ativos, selecione um caixa aberto antes de vender. Pagamentos, baixas e estornos em dinheiro afetam o caixa escolhido. Pix, cartões e contas financeiras avulsas ficam fora da contagem. Um estorno não processa a devolução bancária. Consulte o [guia de perfis e caixas](perfis-caixas.md) para configurar permissões, consultar a autoria, conferir o comportamento do caixa principal e personalizar os layouts.
 
 Em **Relatórios**, selecione o período, relatório e detalhamento antes de exportar. Vendas, movimentações de caixa e fechamentos também permitem filtrar o CSV por caixa. O inventário é uma posição atual. Os gráficos permanecem gerais. O CSV geral mistura vendas, lançamentos financeiros e movimentos vinculados. Para calcular faturamento use Vendas e exclua cancelamentos.
 

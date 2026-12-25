@@ -73,7 +73,13 @@ function caption(key: string) {
     )[key] || "Consulte e edite os registros da empresa."
   );
 }
-export function Records({ kind }: { kind: string }) {
+export function Records({
+  kind,
+  embedded = false,
+}: {
+  kind: string;
+  embedded?: boolean;
+}) {
   const { s, show, go } = useUI(),
     c = s.org.config;
   const [query, setQuery] = useState(""),
@@ -204,74 +210,81 @@ export function Records({ kind }: { kind: string }) {
         : [];
   return (
     <>
-      <div className="page-title">
-        <div>
-          {moves && (
-            <button className="text-link" onClick={() => go("stock")}>
-              <ArrowLeft />
-              Estoque
-            </button>
-          )}
-          <h1>{label(c, kind)}</h1>
-          <p>
-            {kind === "staff" && s.org.manager
-              ? "Cadastre pessoas para vendas e comissões. Crie um acesso somente para quem vai entrar no sistema."
-              : caption(kind)}
-          </p>
-        </div>
-        <div className="toolbar flex wrap">
-          {stock && (
-            <>
-              <button className="outline" onClick={() => go("moves")}>
-                <History />
-                Histórico
-              </button>
-              {hasFeature(c, "receive") && (
-                <button
-                  className="outline"
-                  onClick={() => show({ type: "receive" })}
-                >
-                  <Plus /> Dar entrada
-                </button>
-              )}
-              {hasFeature(c, "move") && (
-                <button
-                  className="outline"
-                  onClick={() => show({ type: "form", kind: "moves" })}
-                >
-                  <ArrowDownUp />
-                  Movimentar
-                </button>
-              )}
-            </>
-          )}
-
-          {(!s.operator ||
-            s.operator.rights.includes(
-              stock
-                ? "stockEdit"
-                : moves
-                  ? "move"
-                  : kind === "sales"
-                    ? "sell"
-                    : finances
-                      ? "financeEdit"
-                      : "records",
-            )) &&
-            (!moves || hasFeature(c, "move")) && (
-              <button className="primary" onClick={add}>
-                <Plus />
-                {moves ? "Movimentar" : actions[kind] || "Novo registro"}
+      {!embedded && (
+        <div className="page-title">
+          <div>
+            {moves && (
+              <button className="text-link" onClick={() => go("stock")}>
+                <ArrowLeft />
+                Estoque
               </button>
             )}
+            <h1>{label(c, kind)}</h1>
+            <p>
+              {kind === "staff" && s.org.manager
+                ? "Cadastre pessoas para vendas e comissões. Crie um acesso somente para quem vai entrar no sistema."
+                : caption(kind)}
+            </p>
+          </div>
+          <div className="toolbar flex wrap">
+            {stock && (
+              <>
+                <button className="outline" onClick={() => go("moves")}>
+                  <History />
+                  Histórico
+                </button>
+                {hasFeature(c, "receive") && (
+                  <button
+                    className="outline"
+                    onClick={() => show({ type: "receive" })}
+                  >
+                    <Plus /> Dar entrada
+                  </button>
+                )}
+                {hasFeature(c, "move") && (
+                  <button
+                    className="outline"
+                    onClick={() => show({ type: "form", kind: "moves" })}
+                  >
+                    <ArrowDownUp />
+                    Movimentar
+                  </button>
+                )}
+              </>
+            )}
+
+            {(!s.operator ||
+              s.operator.rights.includes(
+                stock
+                  ? "stockEdit"
+                  : moves
+                    ? "move"
+                    : kind === "sales"
+                      ? "sell"
+                      : finances
+                        ? "financeEdit"
+                        : "records",
+              )) &&
+              (!moves || hasFeature(c, "move")) && (
+                <button className="primary" onClick={add}>
+                  <Plus />
+                  {moves ? "Movimentar" : actions[kind] || "Novo registro"}
+                </button>
+              )}
+          </div>
         </div>
-      </div>
+      )}
       {kind === "staff" && s.org.manager && (
         <div className="tab-buttons">
           <button className="selected" aria-current="page">
             Pessoas
           </button>
-          <button onClick={() => go("profiles")}>Perfis de acesso</button>
+          <button onClick={() => go("profiles")}>
+            Equipe e perfis de acesso
+          </button>
+          <button onClick={() => show({ type: "seat" })}>
+            Adicionar com acesso
+          </button>
         </div>
       )}
       {kind === "staff" && s.org.manager && !s.seats && (
@@ -561,7 +574,7 @@ export function Records({ kind }: { kind: string }) {
                               >
                                 {profile
                                   ? profile.active
-                                    ? "Editar acesso"
+                                    ? "Código " + profile.code + " · Editar"
                                     : "Acesso inativo"
                                   : "Criar acesso"}
                               </button>
@@ -794,6 +807,12 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
       else if (["delivery", "kitchen"].includes(k)) entry[k] = true;
       else entry[k] = String(v);
     }
+    if (kind === "staff" && item?.linkedSeat)
+      Object.assign(entry, {
+        name: item.name,
+        email: item.email,
+        category: item.category,
+      });
     if (custom)
       entry.custom = Object.fromEntries(
         custom.fields.map((f) => [f.key, form["custom-" + f.key] || ""]),
@@ -824,7 +843,13 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
       <form onSubmit={submit} className="stack">
         <div className="field-grid">
           {retail && <ProductFields item={item} onPending={setLookingUp} />}
-          {!retail && !sell && !moves && (
+          {item?.linkedSeat && (
+            <p className="span">
+              {item.name} · {item.category} · {item.email || "Sem e-mail"}
+              <br />O titular pode alterar esses dados em Equipe e acessos.
+            </p>
+          )}
+          {!retail && !sell && !moves && !item?.linkedSeat && (
             <Field
               label={
                 stock
@@ -843,14 +868,16 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
           )}
           {people && (
             <>
-              {category}
+              {!item?.linkedSeat && category}
               <Field label="Telefone" name="phone" initial={item?.phone} />
-              <Field
-                label="E-mail"
-                name="email"
-                type="email"
-                initial={item?.email}
-              />
+              {!item?.linkedSeat && (
+                <Field
+                  label="E-mail"
+                  name="email"
+                  type="email"
+                  initial={item?.email}
+                />
+              )}
               <Field label="Endereço" name="address" initial={item?.address} />
               {kind === "staff" && can("commission") && (
                 <Field
@@ -963,6 +990,16 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
               />
               {value}
               {category}
+              {can("suppliers") && (
+                <Select
+                  name="supplier"
+                  label="Fornecedor"
+                  blank="Sem vínculo"
+                  initial={item?.supplier}
+                  options={choices("suppliers")}
+                />
+              )}
+              {customer}
               {method}
               {date}
               {due}
@@ -1426,6 +1463,7 @@ export function Details({ item: e }: { item: Entry }) {
       registersOf(s)[0]?.id,
   );
   const [received, setReceived] = useState("");
+  const [why, explain] = useState("");
   function run(op: string, next?: string) {
     save(op, {
       registerId,
@@ -1433,6 +1471,7 @@ export function Details({ item: e }: { item: Entry }) {
         kind,
         id: e.id,
         status: next,
+        reason: op === "void" ? why : undefined,
         method: op === "settle" && e.credit ? received : undefined,
       },
     }).catch(() => {});
@@ -1531,8 +1570,7 @@ export function Details({ item: e }: { item: Entry }) {
             </select>
           </label>
         )}
-      {(e.method === "Dinheiro" || received === "Dinheiro") &&
-        (kind === "sales" || e.sale) &&
+      {(kind === "sales" || e.sale) &&
         e.status !== "Cancelado" &&
         c.enabled.includes("finance") &&
         hasFeature(c, "till") && (
@@ -1543,7 +1581,9 @@ export function Details({ item: e }: { item: Entry }) {
           kind === "finance" ? "financeEdit" : "records",
         )) &&
         statuses[kind] &&
+        !e.sale &&
         !e.credit &&
+        !e.movementId &&
         (!s.operator ||
           kind !== "finance" ||
           !e.sale ||
@@ -1583,6 +1623,22 @@ export function Details({ item: e }: { item: Entry }) {
               </button>
             )}
           {hasFeature(c, "void") && confirm && (
+            <label>
+              Motivo do estorno
+              <input
+                value={why}
+                onChange={(ev) => explain(ev.target.value)}
+                list="reasons"
+                maxLength={500}
+              />
+              <datalist id="reasons">
+                <option>Desistência do cliente</option>
+                <option>Venda duplicada</option>
+                <option>Produto devolvido</option>
+              </datalist>
+            </label>
+          )}
+          {hasFeature(c, "void") && confirm && (
             <p>
               O estorno cancela os registros vinculados e devolve as quantidades
               ao estoque. O reembolso ao cliente é feito pelo meio de pagamento
@@ -1592,7 +1648,7 @@ export function Details({ item: e }: { item: Entry }) {
           {hasFeature(c, "void") && (
             <button
               className="outline danger"
-              disabled={busy}
+              disabled={busy || (confirm && !why.trim())}
               onClick={() => (confirm ? run("void") : set(true))}
             >
               {confirm ? "Confirmar estorno" : "Estornar venda"}
@@ -1608,6 +1664,7 @@ export function Details({ item: e }: { item: Entry }) {
               ? "financeEdit"
               : "records",
         )) &&
+        !e.movementId &&
         kind !== "till" &&
         kind !== "moves" &&
         kind !== "sales" &&

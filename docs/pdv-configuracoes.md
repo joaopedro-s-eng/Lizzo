@@ -15,11 +15,11 @@ Em **Assinar → Configure sua empresa**, informe o nome e escolha o **Ramo de a
 | Serviços | Financeiro, agenda, clientes, equipe e relatórios |
 | Personalizado | Vendas, financeiro, clientes, equipe e relatórios como ponto de partida |
 
-O símbolo da plataforma é o L modular verde. A marca aparece na entrada, na navegação, no site e no ícone da aba. A empresa pode manter sua própria imagem em **Configurações → Identidade visual**.
+O símbolo da plataforma combina uma fachada e um recibo na cor do tema. A marca aparece na entrada, na navegação, no site e no ícone da aba. A empresa pode manter sua própria imagem em **Configurações → Identidade visual**.
 
 ## Quem vendeu e quem operou
 
-Em **Equipe → Pessoas**, Ana pode constar como vendedora com comissão. Se Ana também usa o terminal, escolha **Criar acesso** ao lado do nome. No primeiro cadastro, confirme a senha da conta e crie uma senha de gestão para o código `titular`. Defina em seguida o código, cargo, senha e permissões de Ana. Se Bruno registrar a venda e selecionar Ana como profissional, o operador será Bruno e a comissão ficará com Ana.
+Em **Equipe → Pessoas**, Ana pode constar como vendedora com comissão. Se Ana também usa o terminal, escolha **Criar acesso** ao lado do nome. No primeiro cadastro, confirme a senha da conta e crie uma senha de gestão para o código `1`. Defina cargo, senha e permissões de Ana. O sistema gera o código dela. Se Bruno registrar a venda e selecionar Ana como profissional, o operador será Bruno e a comissão ficará com Ana.
 
 Consulte [perfis, caixas e histórico](perfis-caixas.md) para os modelos de permissão, segundo login, vínculo aos caixas e conferência de valores.
 
@@ -59,7 +59,7 @@ Consulte [Central de atendimento](central-atendimento.md) para a conversa intern
 
 | Verificação | Resultado |
 | --- | --- |
-| Testes unitários e catálogo | 14 aprovados. Cobrem seleção de módulos, modelos de layout, caixa, fiado, conciliação, assinatura do webhook, janela de resposta e GTIN. |
+| Testes unitários e catálogo | 19 aprovados. Cobrem seleção de módulos, modelos de layout, caixa, fiado, conciliação, assinatura do webhook, janela de resposta e GTIN. |
 | Verificação de tipos e compilação | Concluídas sem erro. A compilação Vinext avisa sobre a configuração webpack ignorada e o tamanho de arquivos JavaScript. |
 | ESLint | Sem erros. Restam avisos sobre imagens e variáveis sem uso. |
 | Homologação em banco isolado | Aprovada. Inclui o primeiro operador com ativação conjunta, vínculo único, restrições por perfil, troca da senha da conta, do titular e do operador, encerramento de sessões, dois caixas abertos, webhook assinado com mensagem duplicada, bloqueio de cobrança duplicada na simulação e restauração local. |

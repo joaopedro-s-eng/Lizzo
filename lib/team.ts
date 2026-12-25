@@ -6,6 +6,10 @@ import {
   duties,
   uid,
   type Seat,
+  type AccessRole,
+  nextSeatCode,
+  reserveSeatCodes,
+  cashOuts,
   type Register,
   type Config,
   type Entry,
@@ -17,6 +21,7 @@ type Secret = { salt: string; hash: string; version: string };
 type PrivateSeat = Seat & Secret;
 export type Team = {
   owner?: Secret;
+  roles?: AccessRole[];
   people: PrivateSeat[];
   registers: Register[];
 };
@@ -41,6 +46,9 @@ export function publicSeat(p: PrivateSeat): Seat {
     name: p.name,
     code: p.code,
     role: p.role,
+    email: p.email,
+    roleId: p.roleId,
+    limit: p.limit,
     modules: p.modules,
     rights: p.rights,
     active: p.active,
@@ -48,6 +56,11 @@ export function publicSeat(p: PrivateSeat): Seat {
     appearance: p.appearance,
     employee: p.employee,
   };
+}
+function decodeTeam(data: string): Team {
+  const team: Team = JSON.parse(data);
+  reserveSeatCodes(team.people);
+  return team;
 }
 export const readTeam = async (company: string): Promise<Team> => {
   const row = await database()
@@ -57,7 +70,7 @@ export const readTeam = async (company: string): Promise<Team> => {
     .bind(company)
     .first<{ data: string }>();
   return row
-    ? JSON.parse(row.data)
+    ? decodeTeam(row.data)
     : { people: [], registers: [{ ...mainRegister }] };
 };
 export async function workspaceIdentity(key: string, digest: string) {
@@ -68,7 +81,7 @@ export async function workspaceIdentity(key: string, digest: string) {
     .bind(keyFor(digest), key)
     .first<{ company: string; data: string; seat: string | null }>();
   if (!row) return;
-  const team: Team = JSON.parse(row.data);
+  const team = decodeTeam(row.data);
   if (!team.owner) return;
   const seat = row.seat ? JSON.parse(row.seat) : null;
   if (seat?.id === "owner" && seat.version === team.owner.version) return;
@@ -85,7 +98,7 @@ export function unlock(
   login: string,
   password: string,
 ) {
-  const id = norm(login);
+  const id = norm(login) === "1" ? "titular" : norm(login);
   const seat =
     id === "titular"
       ? team.owner
@@ -125,6 +138,33 @@ export function editTeam(
   config: Config,
   entries: Entry[],
 ): string {
+  if (op === "role") {
+    const v = z
+      .object({
+        id: z.string().uuid().optional(),
+        name,
+        modules: z.array(z.string()).max(70),
+        rights: z.array(z.string()).max(30),
+        limit: z.number().int().min(0).max(99999999999).optional(),
+      })
+      .parse(body.role);
+    const roles = (team.roles ??= []);
+    const existing = roles.find((r) => r.id === v.id);
+    requireThat(!v.id || existing, "Perfil inválido.");
+    requireThat(
+      v.modules.length &&
+        v.modules.every((m) => config.enabled.includes(m)) &&
+        v.rights.every((k) => Object.hasOwn(duties, k)),
+      "Selecione módulos e permissões válidas.",
+    );
+    requireThat(
+      !roles.some((r) => r.id !== v.id && norm(v.name) === norm(r.name)),
+      "Já existe um perfil com esse nome.",
+    );
+    if (existing) Object.assign(existing, { ...v, limit: v.limit });
+    else roles.push({ ...v, id: uid() });
+    return "Modelo · " + v.name;
+  }
   if (op === "protect") {
     requireThat(!team.owner, "O acesso já foi ativado.", 409);
     team.owner = secret(body.password);
@@ -170,10 +210,16 @@ export function editTeam(
     .object({
       id: z.string().optional(),
       name,
-      code: z
+      roleId: z.string().max(64).optional(),
+      limit: z.number().int().min(0).max(99999999999).optional(),
+      email: z
         .string()
         .trim()
-        .regex(/^[a-zA-Z0-9._-]{1,32}$/),
+        .toLowerCase()
+        .email()
+        .max(254)
+        .or(z.literal(""))
+        .optional(),
       role: name,
       employee: z.string().uuid().optional(),
       active: z.boolean(),
@@ -198,7 +244,31 @@ export function editTeam(
       409,
     );
   }
-  const credentials = [norm(v.code), norm(v.name)];
+  const administrator = v.roleId === "admin";
+  const validDefaults = [
+    "admin",
+    "cash",
+    "stock",
+    "viewer",
+    "custom",
+    "operational",
+  ];
+  requireThat(
+    !v.roleId ||
+      validDefaults.includes(v.roleId) ||
+      team.roles?.some((r) => r.id === v.roleId),
+    "Perfil desconhecido.",
+  );
+  requireThat(
+    !prior || (prior.code === "0") === administrator,
+    "O código administrativo é reservado.",
+  );
+  const code = prior?.code ?? (administrator ? "0" : nextSeatCode(team.people));
+  requireThat(
+    !/^\d+$/.test(norm(v.name)),
+    "O nome não pode ser um código numérico.",
+  );
+  const credentials = [norm(code), norm(v.name)];
   requireThat(
     !credentials.includes("titular") &&
       !team.people.some(
@@ -228,7 +298,10 @@ export function editTeam(
     name: v.name,
     employee: v.employee,
     role: v.role,
-    code: v.code,
+    code,
+    email: v.email,
+    roleId: v.roleId,
+    limit: v.limit,
     modules: v.modules,
     rights: v.rights,
     active: v.active,
@@ -236,7 +309,7 @@ export function editTeam(
   };
   if (prior) Object.assign(prior, result);
   else team.people.push(result);
-  return v.code + " · " + v.name + " · " + (v.active ? "Ativo" : "Desativado");
+  return code + " · " + v.name + " · " + (v.active ? "Ativo" : "Desativado");
 }
 export function registersFor(
   team: Team,
@@ -254,7 +327,7 @@ export function registersFor(
 }
 export function permitSeat(person: Seat, op: string, entry: unknown) {
   const { kind, category } = z
-    .object({ kind: z.string(), category: z.string().optional() })
+    .object({ kind: z.string(), category: z.string().trim().optional() })
     .parse(entry);
   let duty = op;
   if (op === "till") {
@@ -266,7 +339,13 @@ export function permitSeat(person: Seat, op: string, entry: unknown) {
           ? "deposit"
           : category === "Abertura"
             ? "open"
-            : "close";
+            : category === "Fechamento"
+              ? "close"
+              : category === "Estorno"
+                ? "reverseCash"
+                : cashOuts.includes(category || "")
+                  ? "cashOut"
+                  : "cashIn";
   } else if (["save", "archive", "status"].includes(op)) {
     duty =
       kind === "stock"

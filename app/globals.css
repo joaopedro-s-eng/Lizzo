@@ -218,8 +218,8 @@ a:focus-visible,
   gap: 2.4px;
   flex-shrink: 0;
 }
-.mark svg {width:100%;height:100%;display:block}
-:root[data-theme="dark"] .mark,:root[data-theme="contrast"] .mark,.nexo-art .mark,.shell[data-layout=ocean] aside .mark{--lizzo-green:#d6fff0}
+.mark svg {width:100%;height:100%;display:block;color:var(--brand,#008561)}
+.nexo-art .mark svg,.shell[data-layout=ocean] aside .mark svg{color:#61eac3}
 .wordmark {
   display: flex;
   align-items: center;

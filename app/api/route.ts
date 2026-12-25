@@ -18,6 +18,7 @@ import {
 } from "@/lib/team";
 import {
   appearanceSchema,
+  emptyRecord,
   uid as actionId,
   type StaffLog,
 } from "@/lib/business";
@@ -305,6 +306,8 @@ async function session(
     : undefined;
   return {
     evidence,
+    roles: active.manager ? team.roles || [] : undefined,
+    ownerEmail: active.manager ? user.email : undefined,
     operator: user.operator,
     seats:
       active.manager && team.owner ? team.people.map(publicSeat) : undefined,
@@ -331,12 +334,18 @@ async function session(
     companies: choices
       .filter((r) => r.id === row.id || (r.owner !== "demo" && !active.demo))
       .map((r) => company(r, user)),
-    entries: entries.filter(
-      (e) =>
-        e.kind !== "till" ||
-        ((!user.operator || user.operator.rights.includes("till")) &&
-          registers.some((r) => r.id === (e.registerId || "main"))),
-    ),
+    entries: entries
+      .filter(
+        (e) =>
+          e.kind !== "till" ||
+          ((!user.operator || user.operator.rights.includes("till")) &&
+            registers.some((r) => r.id === (e.registerId || "main"))),
+      )
+      .map((e) =>
+        e.kind === "staff" && team.people.some((p) => p.employee === e.id)
+          ? { ...e, linkedSeat: true }
+          : e,
+      ),
     members,
     support: active.manager ? await supportInfo(row.id) : undefined,
     revision: row.revision,
@@ -371,7 +380,7 @@ export async function GET(request: Request) {
       );
       const privatePhoto = await database()
         .prepare(
-          "SELECT id FROM entries WHERE company=? AND id=? AND kind='chat'",
+          "SELECT id FROM entries WHERE company=? AND id=? AND kind IN ('chat','cash-proof')",
         )
         .bind(row.id, image)
         .first();
@@ -600,7 +609,7 @@ export async function POST(request: Request) {
           )
           .bind(JSON.stringify(team), id),
       );
-    } else if (["protect", "seat", "register"].includes(op)) {
+    } else if (["protect", "seat", "role", "register"].includes(op)) {
       requireThat(
         org.manager,
         "Somente o titular pode gerenciar caixas e perfis.",
@@ -615,13 +624,44 @@ export async function POST(request: Request) {
           "Use uma senha de gestão diferente da senha de entrada.",
         );
       }
-      auditTarget = editTeam(
-        team,
-        op,
-        data,
-        config,
-        await getEntries(id, ["finance", "staff"]),
-      );
+      const roster = await getEntries(id, ["finance", "staff"]);
+      if (
+        (op === "seat" || op === "protect") &&
+        data.seat &&
+        config.enabled.includes("staff")
+      ) {
+        const values = z
+          .object({
+            name: title,
+            role: title,
+            employee: uuid.optional(),
+            email: z.string().optional(),
+          })
+          .passthrough()
+          .parse(data.seat);
+        const existing = roster.find(
+          (e) => e.kind === "staff" && e.id === values.employee,
+        );
+        requireThat(!values.employee || existing, "Pessoa não encontrada.");
+        const person = existing
+          ? {
+              ...existing,
+              name: values.name,
+              email: values.email ?? existing.email,
+              category: values.role,
+            }
+          : {
+              ...emptyRecord("staff", values.name),
+              email: values.email,
+              category: values.role,
+              operator: user.name,
+              operatorId: user.key,
+            };
+        if (!existing) roster.push(person);
+        data.seat = { ...values, email: person.email, employee: person.id };
+        statements.push(...writeRows(id, [person]));
+      }
+      auditTarget = editTeam(team, op, data, config, roster);
       statements.push(
         database()
           .prepare(
@@ -816,7 +856,7 @@ export async function POST(request: Request) {
           hasFeature(config, "till"))
       ) {
         requireThat(register, "Escolha um caixa atribuído ao seu perfil.", 403);
-        if (team.registers.length > 1 && op === "sell")
+        if (op === "sell")
           requireThat(
             currentTill(records, register.id).open,
             "Abra o caixa selecionado antes de vender.",
@@ -848,8 +888,39 @@ export async function POST(request: Request) {
         user.name,
         register,
         user.operator?.id ?? user.key,
+        user.operator?.limit,
       );
+      if (op === "save") {
+        const person = updated.find((e) => e.kind === "staff");
+        if (person && team.people.some((p) => p.employee === person.id)) {
+          const before = records.find((e) => e.id === person.id);
+          requireThat(
+            before &&
+              before.name === person.name &&
+              (before.email || "") === (person.email || "") &&
+              before.category === person.category,
+            "Altere nome, cargo e e-mail em Equipe e acessos.",
+            409,
+          );
+        }
+      }
       const cash = updated.find((e) => e.kind === "till");
+      if (cash?.proof) {
+        const owned = await database()
+          .prepare(
+            "SELECT id FROM entries WHERE company=? AND kind='cash-proof' AND id=? AND data=?",
+          )
+          .bind(
+            id,
+            cash.proof,
+            JSON.stringify({
+              register: register?.id,
+              by: user.operator?.id ?? user.key,
+            }),
+          )
+          .first();
+        requireThat(owned, "Comprovante indisponível.", 403);
+      }
       if (cash)
         requireThat(
           register && (!user.operator || user.operator.rights.includes("till")),
@@ -882,7 +953,7 @@ export async function POST(request: Request) {
               ? "custom"
               : e.kind,
         );
-        if (op === "void") scopes.push("void");
+        if (op === "void" || cash?.category === "Estorno") scopes.push("void");
         requireThat(
           scopes.every((scope) => supportCan(org, scope)),
           "O cliente não autorizou esta operação de suporte ou um de seus lançamentos vinculados.",
@@ -919,7 +990,7 @@ export async function POST(request: Request) {
         operatorId: user.operator?.id ?? user.key,
         code:
           user.operator?.code ??
-          (org.manager ? "titular" : user.isOwner ? "suporte" : "convidado"),
+          (org.manager ? "1" : user.isOwner ? "suporte" : "convidado"),
         action: op,
         target: auditTarget || affectedModule || "",
         register: auditRegister,

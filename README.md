@@ -6,6 +6,7 @@ O fundador entra em **Empresas e clientes**. A lista mostra a empresa, o respons
 
 - [Guia da versão · cadastro por ramo, PDV, fiado, troco, pagamentos e testes](docs/pdv-configuracoes.md)
 
+- [Agenda rápida, perfis de acesso, caixa e relatórios por eixo](docs/caixa-equipe-agenda.md)
 - [Guia do PDV, grade de produtos, caixa, relatórios e permissões](docs/pdv-atendimento.md)
 - [Segundo login, perfis de acesso, múltiplos caixas, histórico e layouts](docs/perfis-caixas.md)
 - [Central de atendimento, anexos, WhatsApp e roteiro de testes](docs/central-atendimento.md)
@@ -57,7 +58,7 @@ O servidor local escuta somente em 127.0.0.1. Não o exponha pela internet. O pr
 | Meu perfil | Altere seu nome e cargo. O e-mail de login é somente leitura. Nenhuma conta pode alterar o perfil pessoal de outra. |
 | Esqueci minha senha ou Meu perfil → Enviar link de redefinição | Siga o link de uso único em até 15 minutos. Redefinir encerra todas as sessões da conta. |
 | Tema | Escolha Claro, Escuro ou Alto contraste no seletor do topo. A preferência fica no navegador. |
-| Equipe → Perfis de acesso | O titular ativa o segundo login, cria operadores, limita ações e consulta o histórico. Guarde a senha de gestão separadamente. |
+| Equipe e acessos | O titular ativa o segundo login, cria operadores, limita ações e consulta o histórico. Guarde a senha de gestão separadamente. |
 | Caixa | Cadastre e atribua caixas. Selecione o destino do suprimento ou a origem da sangria. Confira os saldos e fechamentos por caixa. |
 | Configurações → Personalização | Escolha o modelo da empresa ou uma preferência por perfil. |
 | Atendimento | Envie texto, foto, áudio ou gravação de tela no chat. A aba WhatsApp abre o contato salvo para confirmação externa. |

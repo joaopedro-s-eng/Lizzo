@@ -393,12 +393,8 @@ function Breakdown({ sales }: { sales: boolean }) {
     </section>
   );
 }
+import { CashHistory } from "./cashbook";
 export function download(records: Entry[], name: string) {
-  const escape = (value: string) =>
-    '"' +
-    (/^\s*[=+@-]/.test(value) && !/^-\d+(,\d+)?$/.test(value) ? "'" : "") +
-    value.replaceAll('"', '""') +
-    '"';
   const rows = [
     [
       "Data",
@@ -409,6 +405,16 @@ export function download(records: Entry[], name: string) {
       "Valor (R$)",
       "Quantidade",
       "Detalhes",
+      "Código",
+      "Origem",
+      "Destino",
+      "Motivo",
+      "Conta",
+      "Operação original",
+      "Venda",
+      "Cliente",
+      "Fornecedor",
+      "Beneficiário",
       "Registro (Brasília)",
       "Atualização",
       "Operador",
@@ -431,11 +437,21 @@ export function download(records: Entry[], name: string) {
       dateLabel(r.date),
       r.name,
       r.category,
-      stateOf(r),
+      r.kind === "till" ? r.status : stateOf(r),
       r.direction || r.kind,
       (r.amount / 100).toFixed(2).replace(".", ","),
       String(r.quantity ?? ""),
       r.notes || Object.values(r.custom || {}).join(" | "),
+      r.id,
+      r.origin || "",
+      r.destination || "",
+      r.reason || "",
+      r.billId || "",
+      r.reversalOf || "",
+      r.saleRef || "",
+      r.customer || "",
+      r.supplier || "",
+      r.employee || "",
       timestamp(r.created),
       r.updatedAt ? timestamp(r.updatedAt) : "",
       r.operator || "",
@@ -460,6 +476,14 @@ export function download(records: Entry[], name: string) {
       r.kind,
     ]),
   ];
+  downloadCSV(rows, name);
+}
+export function downloadCSV(rows: string[][], name: string) {
+  const escape = (value: string) =>
+    '"' +
+    (/^\s*[=+@-]/.test(value) && !/^-\d+(,\d+)?$/.test(value) ? "'" : "") +
+    value.replaceAll('"', '""') +
+    '"';
   const blob = new Blob(
     ["\uFEFF" + rows.map((row) => row.map(escape).join(";")).join("\r\n")],
     { type: "text/csv;charset=utf-8" },
@@ -773,6 +797,9 @@ export default function Dashboard({ report = false }: { report?: boolean }) {
         </div>
       </div>
       {!report && hasFeature(c, "shortcuts") && <StoreHome />}
+      {report && finance && hasFeature(c, "till") && (
+        <CashHistory report key={range.from + range.to} />
+      )}
       {report && hasFeature(c, "exports") && (
         <section className="card pos-panel pos-stack">
           <h2>Escolha o que exportar</h2>

@@ -108,7 +108,21 @@ export function SymbolIcon({ k }: { k: string }) {
 }
 export function Mark() {
   return (
-    <span className="mark" aria-hidden="true"><svg viewBox="0 0 32 32" width="32" height="32"><path fill="var(--lizzo-green,#004625)" d="M1 20V8a7 7 0 0114 0v12h11a5 5 0 015 5v1a5 5 0 01-5 5H15V20Z"/><path fill="#00b958" d="M1 20h14v11H8a7 7 0 01-7-7z"/><path fill="#26de74" d="M20 6a5 5 0 015-5h4a2 2 0 012 2v4a5 5 0 01-5 5h-4a2 2 0 01-2-2z"/></svg></span>
+    <span className="mark" aria-hidden="true">
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        viewBox="0 0 44 40"
+        width="44"
+        height="40"
+        fill="currentColor"
+      >
+        <path d="M5.5 5Q6.2 2 9.5 2H15l-1.8 13.5a6.3 6.3 0 0 1-12.5-1.4ZM17 2h10l1.4 12a6.45 6.45 0 1 1-12.8 0Z" />
+        <path
+          fillRule="evenodd"
+          d="M29 2h6q3 0 4 3l4 9a6.2 6.2 0 0 1-5.8 8 6.3 6.3 0 0 1-6.4-6ZM7 23a8 8 0 0 0 7.4-4.3A8.3 8.3 0 0 0 22 23a8.3 8.3 0 0 0 7.6-4.3A8 8 0 0 0 37 23h1v14q0 1-1 1l-4-3-4 3-4-3-4 3-4-3-4 3-4-3-3 2V23Zm6 3a1.3 1.3 0 1 0 0 2.6h18a1.3 1.3 0 1 0 0-2.6Zm0 5a1 1 0 1 0 0 2h11a1 1 0 1 0 0-2Z"
+        />
+      </svg>
+    </span>
   );
 }
 export function OrgLogo({ image, id }: { image: string; id: string }) {

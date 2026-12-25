@@ -1,8 +1,10 @@
 "use client";
+import { Agenda, Booking } from "./agenda";
 import {
   Gate,
   Team,
   StaffDialog,
+  Credentials,
   PersonalSettings,
   seatAction,
 } from "./operators";
@@ -253,7 +255,8 @@ function GlobalDialog({
   if (m.type === "receive") return <ReceiveDialog item={m.item} />;
   if (m.type === "variants") return <Variants item={m.item!} />;
   if (m.type === "logo") return <LogoDialog />;
-  if (["protect", "seat", "register"].includes(m.type))
+  if (m.type === "verify") return <Credentials code={m.key!} />;
+  if (["protect", "seat", "role", "register"].includes(m.type))
     return (
       <StaffDialog
         type={m.type}
@@ -262,7 +265,18 @@ function GlobalDialog({
         preset={m.kind}
       />
     );
-  if (m.type === "till") return <TillDialog action={m.kind!} initial={m.key} />;
+  if (m.type === "till")
+    return <TillDialog action={m.kind!} initial={m.key} original={m.item} />;
+  if (m.type === "repeatAppointment")
+    return <Booking repeat={m.item} day={m.key} />;
+  if (m.type === "appointment" || (m.type === "form" && m.kind === "calendar"))
+    return (
+      <Booking
+        item={m.item}
+        day={m.key}
+        employee={m.type === "appointment" ? m.kind : undefined}
+      />
+    );
   if (m.type === "form") return <FormDialog kind={m.kind!} item={m.item} />;
   if (m.type === "detail") return <Details item={m.item!} />;
   return <AdminDialog m={m} />;
@@ -1076,6 +1090,8 @@ export default function Workspace() {
               <Access />
             ) : key === "ai" ? (
               <AskAI />
+            ) : key === "calendar" ? (
+              <Agenda />
             ) : (
               <Records kind={key} />
             )}

@@ -246,7 +246,7 @@ export function label(c: Config, key: string) {
         moves: "Movimentações de estoque",
         till: "Caixa",
         chat: "Atendimento",
-        profiles: "Perfis de acesso",
+        profiles: "Equipe e acessos",
       } as Record<string, string>
     )[key] ||
     key
@@ -266,6 +266,20 @@ export const catalogSources = {
   openproductsfacts: "Open Products Facts",
 } as const;
 export type Entry = {
+  origin?: string;
+  destination?: string;
+  reason?: string;
+  proof?: string;
+  billId?: string;
+  obligation?: boolean;
+  movementId?: string;
+  reversalOf?: string;
+  saleRef?: string;
+  originalMethod?: string;
+  originalDate?: string;
+  reversedBy?: string;
+  reversedAt?: number;
+  reversedReason?: string;
   registerId?: string;
   registerName?: string;
   cashier?: string;
@@ -303,6 +317,7 @@ export type Entry = {
   photo?: string;
   lot?: string;
   expiry?: string;
+  linkedSeat?: boolean;
   supplier?: string;
   customer?: string;
   employee?: string;
@@ -412,6 +427,9 @@ export const duties = {
   variants: "Criar grades",
   financeEdit: "Alterar lançamentos financeiros",
   till: "Consultar caixa",
+  cashIn: "Registrar entradas",
+  cashOut: "Registrar saídas e pagar contas",
+  reverseCash: "Estornar lançamentos de caixa",
   open: "Abrir caixa",
   close: "Fechar caixa",
   withdraw: "Sangria",
@@ -419,7 +437,36 @@ export const duties = {
   exports: "Exportar CSV",
   records: "Alterar demais cadastros e pedidos",
 } as const;
+export type AccessRole = {
+  id: string;
+  name: string;
+  modules: string[];
+  rights: string[];
+  limit?: number;
+};
+export function nextSeatCode(people: Pick<Seat, "code" | "name">[]) {
+  const occupied = new Set(
+    people.flatMap((p) => [p.code, p.name.trim().normalize("NFKC")]),
+  );
+  let code = 2;
+  while (occupied.has(String(code))) code++;
+  return String(code);
+}
+export function reserveSeatCodes<
+  T extends Pick<Seat, "code" | "name" | "roleId">,
+>(people: T[]) {
+  for (const person of people) {
+    if (
+      person.code === "1" ||
+      (person.code === "0" && person.roleId !== "admin")
+    )
+      person.code = nextSeatCode(people);
+  }
+}
 export type Seat = {
+  email?: string;
+  roleId?: string;
+  limit?: number;
   id: string;
   name: string;
   code: string;
@@ -453,6 +500,8 @@ export type StaffLog = {
   register?: string;
 };
 export type Session = {
+  roles?: AccessRole[];
+  ownerEmail?: string;
   seats?: Seat[];
   operator?: Seat;
   registers?: Register[];
@@ -497,6 +546,48 @@ const clock = new Intl.DateTimeFormat("pt-BR", {
 });
 export const timestamp = (ms: number) => clock.format(ms);
 
+export const cashIns = [
+  "Suprimento",
+  "Reforço",
+  "Aporte de dinheiro",
+  "Outras entradas",
+];
+export const cashOuts = [
+  "Sangria",
+  "Despesas operacionais",
+  "Pagamento de fornecedores",
+  "Retirada do proprietário",
+  "Adiantamento de funcionários",
+  "Transporte e entregas",
+  "Alimentação",
+  "Manutenção",
+  "Material de consumo",
+  "Outras saídas",
+];
+export const isExpense = (e: Entry) =>
+  e.direction === "Saída" &&
+  cashOuts.includes(e.category) &&
+  !["Sangria", "Retirada do proprietário"].includes(e.category);
+export const tender = (e: Entry) => e.method || "Dinheiro";
+export const signedAmount = (e: Entry) =>
+  e.direction === "Saída"
+    ? -e.amount
+    : e.direction === "Entrada"
+      ? e.amount
+      : 0;
+export function byMethod(items: Entry[], method: string) {
+  return items
+    .filter((e) => tender(e) === method)
+    .reduce((v, e) => v + signedAmount(e), 0);
+}
+export const reversedIds = (events: Entry[]) =>
+  new Set(events.flatMap((e) => (e.reversalOf ? [e.reversalOf] : [])));
+export const entryState = (e: Entry, reversed: Set<string>) =>
+  reversed.has(e.id)
+    ? "Estornado"
+    : e.reversalOf || e.category === "Estorno"
+      ? "Estorno"
+      : "Confirmado";
 export function currentTill(rows: Entry[], registerId = "main") {
   const events = rows.filter(
     (e) => e.kind === "till" && (e.registerId || "main") === registerId,
@@ -508,10 +599,7 @@ export function currentTill(rows: Entry[], registerId = "main") {
     (e) => e.category === "Abertura" && !closed.has(e.id),
   );
   const items = open ? events.filter((e) => e.shiftId === open.id) : [];
-  const balance = items.reduce(
-    (v, e) => v + (e.direction === "Saída" ? -e.amount : e.amount),
-    0,
-  );
+  const balance = byMethod(items, "Dinheiro");
   return { events, open, items, balance };
 }
 export function today() {
@@ -608,6 +696,7 @@ export const methods = [
   "Dinheiro",
   "Boleto",
   "Transferência",
+  "Outros",
 ];
 export const photoPath = (org: string, photo: string) =>
   photo.startsWith("/catalog/") ? photo : "/api?id=" + org + "&image=" + photo;
@@ -656,4 +745,60 @@ export function warnings(entries: Entry[], config: Config) {
       return [{ e, info: "Hoje · " + e.time }];
     return [];
   });
+}
+
+export function cashStats(events: Entry[], all: Entry[] = events) {
+  const reversed = reversedIds(all);
+  const active = events.filter(
+    (e) =>
+      e.direction &&
+      !["Abertura", "Estorno", "Fechamento"].includes(e.category) &&
+      !e.reversalOf &&
+      !reversed.has(e.id),
+  );
+  const income = active.filter((e) => e.direction === "Entrada"),
+    expenses = active.filter((e) => e.direction === "Saída");
+  const sum = (cat: string) => total(active.filter((e) => e.category === cat));
+  const groups = new Map<string, number>();
+  for (const e of expenses.filter(isExpense))
+    groups.set(e.category, (groups.get(e.category) || 0) + e.amount);
+  return {
+    count: active.length,
+    income: total(income),
+    out: total(expenses),
+    withdraw: sum("Sangria"),
+    deposit: sum("Suprimento"),
+    credit: sum("Recebimento de fiado"),
+    largest: expenses.reduce((a, e) => Math.max(a, e.amount), 0),
+    top: [...groups].sort((a, b) => b[1] - a[1])[0]?.[0] || "—",
+    active,
+  };
+}
+export function freeSlot(
+  rows: Entry[],
+  day: string,
+  minute: number,
+  length: number,
+  employee: string,
+  id?: string,
+) {
+  return (
+    minute >= 0 &&
+    length > 0 &&
+    minute + length <= 1440 &&
+    !rows.some((r) => {
+      if (
+        r.kind !== "calendar" ||
+        r.id === id ||
+        r.status === "Cancelado" ||
+        r.date !== day ||
+        (r.employee || "") !== employee ||
+        !r.time
+      )
+        return false;
+      const [h, m] = r.time.split(":").map(Number),
+        start = h * 60 + m;
+      return start < minute + length && start + (r.duration || 0) > minute;
+    })
+  );
 }

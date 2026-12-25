@@ -2,7 +2,13 @@ import { z } from "zod";
 import { findProductByGtin, normalizeGtin } from "./gtin";
 import {
   catalogSources,
+  freeSlot,
   currentTill,
+  byMethod,
+  cashIns,
+  cashOuts,
+  isExpense,
+  tender,
   hasFeature,
   type Entry,
   type Config,
@@ -52,6 +58,12 @@ const line = z.object({
   category: text,
 });
 const inputSchema = z.object({
+  origin: z.string().trim().max(160).optional(),
+  destination: z.string().trim().max(160).optional(),
+  reason: z.string().trim().max(500).optional(),
+  proof: id.optional(),
+  billId: id.optional(),
+  reversalOf: id.optional(),
   documentNo: z.string().trim().max(100).optional(),
   variants: z.array(z.string().trim().min(1).max(90)).min(1).max(60).optional(),
   receipt: z
@@ -126,15 +138,13 @@ function overlap(rows: Entry[], item: Entry) {
     end = start + item.duration!;
   requireThat(end <= 1440, "O horário deve terminar no mesmo dia.");
   requireThat(
-    !rows.some(
-      (r) =>
-        r.id !== item.id &&
-        r.kind === "calendar" &&
-        r.date === item.date &&
-        r.employee === item.employee &&
-        r.status !== "Cancelado" &&
-        minutes(r.time!) < end &&
-        minutes(r.time!) + r.duration! > start,
+    freeSlot(
+      rows,
+      item.date,
+      start,
+      item.duration!,
+      item.employee || "",
+      item.id,
     ),
     "Este horário já está reservado.",
     409,
@@ -158,6 +168,7 @@ export function transact(
     name: "Caixa principal",
   },
   operatorId?: string,
+  limit?: number,
 ) {
   const input = inputSchema.parse(raw);
   const kind = input.kind;
@@ -182,6 +193,11 @@ export function transact(
     ? rows.find((r) => r.id === input.id && r.kind === kind)
     : undefined;
   if (input.id) requireThat(prior, "Registro indisponível.", 404);
+  if (prior?.movementId && (op === "save" || op === "status"))
+    throw new BusinessError(
+      "Este lançamento é controlado pelo caixa. Estorne a movimentação original.",
+      409,
+    );
   const changes = new Map<string, Entry>();
   const put = (entry: Entry) => {
     if (rows.some((r) => r.id === entry.id)) {
@@ -260,6 +276,18 @@ export function transact(
     );
   }
   const till = currentTill(rows, register.id);
+  const checkOut = (method: string, amount: number) => {
+    requireThat(
+      limit === undefined || amount <= limit,
+      "Valor superior ao limite do operador.",
+      403,
+    );
+    requireThat(
+      amount <= byMethod(till.items, method),
+      "Saída maior que o saldo disponível em " + method + ".",
+      409,
+    );
+  };
   if (op === "variants") {
     requireThat(
       kind === "stock" &&
@@ -302,48 +330,181 @@ export function transact(
     }
   } else if (op === "till") {
     requireThat(kind === "finance" && !prior, "Operação de caixa inválida.");
-    const action = z
-      .enum(["Abertura", "Sangria", "Suprimento", "Fechamento"])
-      .parse(input.category);
-    const amount = money.parse(input.amount);
-    const opening = action === "Abertura";
-    if (action === "Sangria" || action === "Suprimento")
-      requireThat(
-        hasFeature(config, action === "Sangria" ? "withdraw" : "deposit"),
-        "Operação desativada para esta empresa.",
-        403,
-      );
+    const action = input.category || "";
+    const opening = action === "Abertura",
+      closing = action === "Fechamento";
     requireThat(
       opening ? !till.open : !!till.open,
       opening ? "Já existe um caixa aberto." : "Abra o caixa primeiro.",
       409,
     );
-    if (action === "Sangria" || action === "Suprimento")
-      requireThat(
-        amount > 0 && input.notes,
-        "Informe valor positivo e motivo.",
-      );
-    if (action === "Sangria")
-      requireThat(
-        amount <= till.balance,
-        "Sangria maior que o saldo disponível.",
-        409,
-      );
     const event = emptyRecord("till", action);
-    put({
+    const base = {
       ...event,
       shiftId: till.open?.id ?? event.id,
       category: action,
-      amount,
       notes: input.notes,
-      expected: action === "Fechamento" ? till.balance : undefined,
-      direction:
-        action === "Sangria"
-          ? "Saída"
-          : action === "Fechamento"
-            ? undefined
-            : "Entrada",
-    });
+    };
+    if (opening || closing) {
+      put({
+        ...base,
+        amount: money.parse(input.amount),
+        method: "Dinheiro",
+        expected: closing ? till.balance : undefined,
+        direction: opening ? "Entrada" : undefined,
+      });
+    } else if (action === "Estorno") {
+      const source = till.items.find((r) => r.id === input.reversalOf);
+      requireThat(
+        source &&
+          (cashIns.includes(source.category) ||
+            cashOuts.includes(source.category)) &&
+          !source.reversalOf &&
+          !source.saleRef,
+        "Escolha um lançamento manual deste turno.",
+      );
+      requireThat(input.reason, "Justifique o estorno.");
+      requireThat(
+        !rows.some((r) => r.reversalOf === source.id),
+        "Lançamento já estornado.",
+        409,
+      );
+      if (source.direction === "Entrada")
+        checkOut(tender(source), source.amount);
+      if (source.billId) {
+        const bill = lookup(source.billId, "finance");
+        requireThat(
+          bill.movementId === source.id && bill.status === "Pago",
+          "Conta já alterada.",
+          409,
+        );
+        put({
+          ...bill,
+          status: source.obligation ? "Pendente" : "Cancelado",
+          movementId: source.obligation ? undefined : source.id,
+          method: source.originalMethod,
+          date: source.originalDate || bill.date,
+        });
+      }
+      put({
+        ...base,
+        name: "Estorno · " + source.category,
+        method: tender(source),
+        direction: source.direction === "Entrada" ? "Saída" : "Entrada",
+        amount: source.amount,
+        origin: source.destination,
+        destination: source.origin,
+        reversalOf: source.id,
+        reason: input.reason,
+        billId: source.billId,
+        employee: source.employee,
+        supplier: source.supplier,
+        customer: source.customer,
+      });
+    } else {
+      const out = cashOuts.includes(action);
+      requireThat(
+        out || cashIns.includes(action),
+        "Categoria de caixa inválida.",
+      );
+      const amount = money.positive().parse(input.amount),
+        method = input.method || "Dinheiro";
+      requireThat(methods.includes(method), "Meio de pagamento inválido.");
+      if (action === "Reforço")
+        requireThat(method === "Dinheiro", "Reforço exige dinheiro.");
+      if (action === "Suprimento" || action === "Sangria") {
+        requireThat(
+          hasFeature(config, out ? "withdraw" : "deposit"),
+          "Operação desativada.",
+          403,
+        );
+        requireThat(
+          method === "Dinheiro",
+          "Use dinheiro para sangria e suprimento.",
+        );
+      }
+      const origin =
+        input.origin || (out && method === "Dinheiro" ? register.name : "");
+      const destination = input.destination || (!out ? register.name : "");
+      requireThat(
+        input.reason && origin && destination,
+        "Informe origem, destino e justificativa.",
+      );
+      if (out) checkOut(method, amount);
+      const movement: Entry = {
+        ...base,
+        origin,
+        destination,
+        reason: input.reason,
+        proof: input.proof,
+        amount,
+        method,
+        direction: out ? "Saída" : "Entrada",
+      };
+      if (input.supplier) movement.supplier = link(input.supplier, "suppliers");
+      if (input.employee) movement.employee = link(input.employee, "staff");
+      if (action === "Pagamento de fornecedores")
+        requireThat(movement.supplier, "Selecione o fornecedor.");
+      if (action === "Adiantamento de funcionários")
+        requireThat(movement.employee, "Selecione o funcionário.");
+      if (input.billId) {
+        const bill = lookup(input.billId, "finance");
+        requireThat(
+          isExpense(movement) || action === "Outras entradas",
+          "Categoria incompatível com a conta.",
+        );
+        requireThat(
+          bill.status === "Pendente" &&
+            !bill.sale &&
+            !bill.movementId &&
+            bill.direction === movement.direction,
+          "Esta conta já foi liquidada ou não é compatível.",
+          409,
+        );
+        requireThat(
+          bill.amount === amount,
+          "O valor deve ser igual ao saldo da conta.",
+        );
+        requireThat(
+          !bill.supplier ||
+            !movement.supplier ||
+            bill.supplier === movement.supplier,
+          "Fornecedor diferente da conta.",
+        );
+        Object.assign(movement, {
+          obligation: true,
+          billId: bill.id,
+          originalDate: bill.date,
+          originalMethod: bill.method,
+          customer: bill.customer,
+          supplier: movement.supplier || bill.supplier,
+        });
+        put({
+          ...bill,
+          method,
+          date: today(),
+          status: "Pago",
+          movementId: event.id,
+        });
+      } else if (isExpense(movement) || action === "Outras entradas") {
+        const bill = emptyRecord("finance", input.reason);
+        movement.billId = bill.id;
+        movement.originalMethod = method;
+        put({
+          ...bill,
+          category: action,
+          method,
+          due: today(),
+          amount,
+          status: "Pago",
+          direction: movement.direction,
+          movementId: event.id,
+          supplier: movement.supplier,
+          employee: movement.employee,
+        });
+      }
+      put(movement);
+    }
   } else if (op === "receive") {
     requireThat(
       kind === "moves" && input.receipt && !prior,
@@ -430,12 +591,10 @@ export function transact(
         "Cancele a venda para estornar este lançamento.",
       );
       if (prior.sale) {
-        if (prior.status === "Pago" && input.status !== "Pago")
-          requireThat(
-            hasFeature(config, "void"),
-            "Estorno desativado para esta empresa.",
-            403,
-          );
+        requireThat(
+          prior.status !== "Pago" || input.status === "Pago",
+          "Estorne a venda para desfazer o pagamento.",
+        );
         requireThat(
           !prior.credit,
           "Para quitar o fiado, abra a venda vinculada.",
@@ -453,6 +612,7 @@ export function transact(
       kind === "sales" && prior && prior.status !== "Cancelado",
       "Venda indisponível para estorno.",
     );
+    requireThat(input.reason, "Informe o motivo do estorno.");
     for (const l of prior.lines || [])
       if (l.product) {
         requireThat(
@@ -470,7 +630,13 @@ export function transact(
       );
       put({ ...e, status: "Cancelado" });
     }
-    put({ ...prior, status: "Cancelado" });
+    put({
+      ...prior,
+      status: "Cancelado",
+      reversedBy: operator,
+      reversedAt: Date.now(),
+      reversedReason: input.reason,
+    });
   } else if (op === "move") {
     requireThat(
       kind === "moves" && input.product && input.quantity && input.direction,
@@ -482,6 +648,8 @@ export function transact(
       input.notes || "Ajuste manual",
     );
   } else if (op === "sell") {
+    if (hasFeature(config, "till") && config.enabled.includes("finance"))
+      requireThat(till.open, "Abra o caixa antes de vender.", 409);
     requireThat(
       kind === "sales" && input.lines && !prior,
       "Adicione itens à venda.",
@@ -680,6 +848,12 @@ export function transact(
       );
       Object.assign(entry, {
         direction: input.direction,
+        supplier: permissions.includes("suppliers")
+          ? link(input.supplier, "suppliers")
+          : prior?.supplier,
+        customer: permissions.includes("clients")
+          ? link(input.customer, "clients")
+          : prior?.customer,
         status: input.status,
         due: input.due || entry.date,
         method: input.method,
@@ -735,31 +909,47 @@ export function transact(
     }
     put(entry);
   } else throw new BusinessError("Ação inválida.");
-  // Lançamentos de caixa são imutáveis. Estornos geram o movimento inverso.
-  if (
-    (rows.some((e) => e.kind === "till") ||
-      register.id !== "main" ||
-      !!register.cashier) &&
-    hasFeature(config, "till") &&
-    config.enabled.includes("finance")
-  ) {
+  // Um único movimento por mudança efetiva de pagamento. O financeiro já é atualizado acima.
+  if (hasFeature(config, "till") && config.enabled.includes("finance")) {
     for (const sale of changes.values()) {
-      if (sale.kind !== "sales" || sale.method !== "Dinheiro") continue;
-      const before = rows.find((r) => r.id === sale.id);
-      const paid = sale.status === "Pago";
+      if (sale.kind !== "sales") continue;
+      const before = rows.find((r) => r.id === sale.id),
+        paid = sale.status === "Pago";
       if (paid === (before?.status === "Pago")) continue;
-      requireThat(till.open, "Abra o caixa antes de movimentar dinheiro.", 409);
-      requireThat(
-        paid || till.balance >= sale.amount,
-        "Saldo insuficiente. Registre um suprimento antes do estorno.",
-        409,
+      requireThat(till.open, "Abra o caixa antes de movimentar valores.", 409);
+      const method = sale.method || "Pix";
+      const received = rows.find(
+        (e) =>
+          e.kind === "till" &&
+          e.saleRef === sale.id &&
+          e.direction === "Entrada" &&
+          !rows.some((r) => r.reversalOf === e.id),
+      );
+      if (!paid) {
+        requireThat(input.reason, "Informe a justificativa do estorno.");
+        checkOut(method, sale.amount);
+      }
+      const bill = Array.from(changes.values()).find(
+        (e) => e.kind === "finance" && e.sale === sale.id,
       );
       put({
         ...emptyRecord("till", sale.name),
         shiftId: till.open.id,
-        category: paid ? "Recebimento" : "Estorno",
+        category: paid
+          ? sale.credit
+            ? "Recebimento de fiado"
+            : "Recebimento"
+          : "Estorno",
         amount: sale.amount,
         direction: paid ? "Entrada" : "Saída",
+        method,
+        customer: sale.customer,
+        saleRef: sale.id,
+        billId: bill?.id,
+        origin: paid ? "Cliente" : register.name,
+        destination: paid ? register.name : "Cliente",
+        reason: paid ? sale.name : input.reason,
+        reversalOf: paid ? undefined : received?.id,
       });
     }
   }
