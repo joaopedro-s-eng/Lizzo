@@ -66,7 +66,7 @@ O seletor próximo ao topo oferece Claro, Escuro e Alto contraste na página pú
 | Área | Fluxo disponível em homologação | Limite ou dependência |
 | --- | --- | --- |
 | Vendas e caixa | Venda com itens, liquidação, estorno e controle de contas | Baixas e efeitos entre módulos variam de acordo com os módulos habilitados. Nenhuma transação bancária é executada. |
-| Estoque e logística | Produtos, movimentos, alertas, fornecedores e entregas | Validade, lotes e relações com fornecedores dependem das permissões. Imagens privadas de até 4 MB por arquivo. |
+| Estoque e logística | Produtos, [entrada manual e por XML de NF-e](entrada-estoque.md), movimentos, alertas, fornecedores e entregas | Validade, lotes e relações com fornecedores dependem das permissões. Imagens privadas de até 4 MB por arquivo. |
 | Serviços e alimentação | Agenda com controle de conflitos, comissões e fila de cozinha | Dependem dos módulos e dados de teste selecionados. |
 | Relatórios | Indicadores, filtros de período e exportação de dados permitidos | O arquivo exportado sai da proteção de sessão. Use registros fictícios. |
 | Homologação | Oito cenários, registro de resultado e exportação de evidências | Somente nos ambientes internos. As últimas 15 operações mostradas não compõem uma auditoria integral. |

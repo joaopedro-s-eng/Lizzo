@@ -714,6 +714,7 @@ export async function POST(request: Request) {
       "save",
       "sell",
       "move",
+      "receive",
       "status",
       "archive",
       "settle",

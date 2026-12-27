@@ -18,6 +18,7 @@ import {
   LoaderCircle,
 } from "lucide-react";
 import {
+  canReceive,
   type Entry,
   type ItemLine,
   methods,
@@ -95,6 +96,8 @@ export function Records({ kind }: { kind: string }) {
         e.notes,
         e.category,
         e.sku,
+        e.gtin,
+        e.documentNo,
         e.email,
         e.phone,
         get(e.customer),
@@ -208,6 +211,15 @@ export function Records({ kind }: { kind: string }) {
         <div className="toolbar flex wrap">
           {stock && (
             <>
+              {canReceive(c) && (
+                <button
+                  className="outline"
+                  onClick={() => show({ type: "receive" })}
+                >
+                  <Plus />
+                  Dar entrada
+                </button>
+              )}
               <button className="outline" onClick={() => go("moves")}>
                 <History />
                 Histórico
@@ -363,7 +375,7 @@ export function Records({ kind }: { kind: string }) {
                     </>
                   )}
                   {!moves && <th>Status</th>}
-                  <th />
+                  <th>{stock ? "Ações" : ""}</th>
                 </tr>
               </thead>
               <tbody>
@@ -395,7 +407,9 @@ export function Records({ kind }: { kind: string }) {
                     ) : moves ? (
                       <>
                         <td>{e.direction}</td>
-                        <td>{e.quantity}</td>
+                        <td>
+                          {numeric(e.quantity!)} {e.unit}
+                        </td>
                         <td>{dateLabel(e.date)}</td>
                         <td>{e.category}</td>
                       </>
@@ -458,12 +472,27 @@ export function Records({ kind }: { kind: string }) {
                       </td>
                     )}
                     <td>
-                      <button
-                        aria-label={"Detalhes de " + e.name}
-                        className="icon"
-                      >
-                        <Ellipsis />
-                      </button>
+                      <div className="flex">
+                        {stock && canReceive(c) && e.status !== "Arquivado" && (
+                          <button
+                            className="outline receipt-action"
+                            aria-label={"Dar entrada em " + e.name}
+                            title="Dar entrada no estoque"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              show({ type: "receive", item: e });
+                            }}
+                          >
+                            <Plus /> <span>Entrada</span>
+                          </button>
+                        )}
+                        <button
+                          aria-label={"Detalhes de " + e.name}
+                          className="icon"
+                        >
+                          <Ellipsis />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -620,7 +649,10 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
         custom.fields.map((f) => [f.key, form["custom-" + f.key] || ""]),
       );
     if (sell) entry.lines = cart;
-    if (stock) entry.photo = photo;
+    if (stock) {
+      entry.photo = photo;
+      entry.gtin = String(form.gtin || "").trim();
+    }
     await save(
       sell ? "sell" : moves ? "move" : "save",
       { entry },
@@ -689,6 +721,12 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
             <>
               {category}
               <Field label="Código (SKU)" name="sku" initial={item?.sku} />
+              <Field
+                label="Código de barras (GTIN)"
+                name="gtin"
+                initial={item?.gtin}
+                placeholder="Opcional · 8, 12, 13 ou 14 dígitos"
+              />
               {value}
               <Field
                 label="Custo unitário (R$)"
@@ -1106,6 +1144,8 @@ export function Details({ item: e }: { item: Entry }) {
     ["Endereço", e.address],
     ["Responsável", e.driver],
     ["SKU", e.sku],
+    ["Código de barras", e.gtin],
+    ["Documento", e.documentNo],
     [
       "Quantidade",
       e.quantity != null ? numeric(e.quantity) + " " + (e.unit || "") : "",
@@ -1169,6 +1209,15 @@ export function Details({ item: e }: { item: Entry }) {
             ))}
           </div>
         </>
+      )}
+      {kind === "stock" && e.status !== "Arquivado" && canReceive(c) && (
+        <button
+          className="primary"
+          onClick={() => show({ type: "receive", item: e })}
+        >
+          <Plus />
+          Dar entrada
+        </button>
       )}
       {kind === "stock" && e.status !== "Arquivado" && (
         <button

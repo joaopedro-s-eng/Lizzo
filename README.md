@@ -6,6 +6,7 @@ O fundador entra em **Empresas e clientes**. A lista mostra a empresa, o respons
 
 - [Relatório funcional do Essencial, Personalizado e suporte autorizado](docs/relatorio-funcional.md)
 - [Fluxos disponíveis, matriz de permissões e próximos passos](docs/fluxos.md)
+- [Entrada de estoque manual e por XML de NF-e](docs/entrada-estoque.md)
 - [Como testar, atualizar uma instalação anterior e planejar a reversão](docs/homologacao.md)
 - [Privacidade, responsabilidades e pendências para uso real](docs/privacidade.md)
 - [Configuração da recuperação por e-mail e testes sem envio externo](docs/recuperacao.md)

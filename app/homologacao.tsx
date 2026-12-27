@@ -31,6 +31,7 @@ const actions: Record<string, string> = {
   archive: "Arquivo atualizado",
   status: "Situação alterada",
   move: "Estoque movimentado",
+  receive: "Entrada de mercadorias",
 };
 const shortDate = (value: number) =>
   new Date(value).toLocaleString("pt-BR", {

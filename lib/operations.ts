@@ -1,3 +1,4 @@
+import { findProductByGtin, normalizeGtin } from "./gtin";
 import { z } from "zod";
 import {
   type Entry,
@@ -9,6 +10,7 @@ import {
   title,
   uid,
   operational,
+  canReceive,
 } from "./business";
 
 export class BusinessError extends Error {
@@ -48,6 +50,18 @@ const line = z.object({
   category: text,
 });
 const inputSchema = z.object({
+  documentNo: z.string().trim().max(100).optional(),
+  receipt: z
+    .array(
+      z.object({
+        product: id,
+        quantity: quantity.positive(),
+        cost: money.optional(),
+      }),
+    )
+    .min(1)
+    .max(100)
+    .optional(),
   kind: title,
   id: id.optional(),
   name: text.optional(),
@@ -74,6 +88,7 @@ const inputSchema = z.object({
   photo: text.optional(),
   lot: text.optional(),
   sku: text.optional(),
+  gtin: text.optional(),
   product: text.optional(),
   time: z
     .string()
@@ -157,7 +172,13 @@ export function transact(
     permit(permissions, target);
     return lookup(key, target).id;
   }
-  function adjust(key: string, delta: number, reason: string, sale?: string) {
+  function adjust(
+    key: string,
+    delta: number,
+    reason: string,
+    sale?: string,
+    cost?: number,
+  ) {
     const product = lookup(key, "stock");
     const remaining = calcQty(product.quantity! + delta);
     requireThat(
@@ -165,14 +186,28 @@ export function transact(
       "Estoque insuficiente para " + product.name + ".",
       409,
     );
-    put({ ...product, quantity: remaining });
+    requireThat(remaining <= 999999999, "Quantidade acima do limite.");
+    const amount = Math.round(Math.abs(delta) * (cost ?? product.cost ?? 0));
+    requireThat(
+      Number.isSafeInteger(amount),
+      "Valor do movimento acima do limite.",
+    );
+    put({ ...product, quantity: remaining, cost: cost ?? product.cost });
     put({
       ...emptyRecord("moves", product.name),
       product: key,
       quantity: Math.abs(delta),
       direction: delta < 0 ? "Saída" : "Entrada",
       category: reason,
-      amount: Math.round(Math.abs(delta) * product.cost!),
+      amount,
+      unit: product.unit,
+      ...(op === "receive"
+        ? {
+            documentNo: input.documentNo,
+            notes: input.notes,
+            cost: cost ?? product.cost,
+          }
+        : {}),
       sale,
     });
   }
@@ -182,7 +217,41 @@ export function transact(
       "A venda já foi estornada.",
     );
   }
-  if (op === "archive") {
+  if (op === "receive") {
+    requireThat(
+      canReceive(config),
+      "Entrada desativada para esta empresa.",
+      403,
+    );
+    requireThat(
+      kind === "moves" && input.receipt && !input.id,
+      "Confira os itens da entrada.",
+    );
+    if (input.documentNo) {
+      const ref = input.documentNo.toLowerCase();
+      requireThat(
+        !rows.some(
+          (r) => r.kind === "moves" && r.documentNo?.toLowerCase() === ref,
+        ),
+        "Documento já recebido nesta empresa.",
+        409,
+      );
+    }
+    for (const line of input.receipt) {
+      const product = lookup(line.product, "stock");
+      requireThat(
+        product.unit !== "un" || Number.isInteger(line.quantity),
+        "Use quantidades inteiras para unidades.",
+      );
+      adjust(
+        line.product,
+        line.quantity,
+        input.documentNo ? "Doc. " + input.documentNo : "Entrada manual",
+        undefined,
+        line.cost,
+      );
+    }
+  } else if (op === "archive") {
     requireThat(
       prior &&
         ![
@@ -382,6 +451,20 @@ export function transact(
         "Código de produto já cadastrado.",
         409,
       );
+      if (input.gtin !== undefined) {
+        const gtin = input.gtin ? normalizeGtin(input.gtin) : "";
+        requireThat(
+          gtin !== null,
+          "Código de barras inválido. Confira os dígitos.",
+        );
+        const duplicate = gtin && findProductByGtin(rows, gtin);
+        requireThat(
+          !duplicate || duplicate.id === prior?.id,
+          "Código de barras já cadastrado nesta empresa.",
+          409,
+        );
+        entry.gtin = gtin;
+      }
       const photo = input.photo || "";
       requireThat(
         !photo ||

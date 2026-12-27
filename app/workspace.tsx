@@ -1,4 +1,6 @@
 "use client";
+import { ReceiveDialog } from "./receive";
+import { canReceive } from "@/lib/business";
 import { useState, useEffect, useRef, type CSSProperties } from "react";
 import {
   Search,
@@ -70,7 +72,16 @@ function SearchBox() {
   ].filter((k) => label(s.org.config, k).toLowerCase().includes(term));
   const list = s.entries
     .filter((e) =>
-      [e.name, e.category, e.sku, e.email, e.phone, e.notes]
+      [
+        e.name,
+        e.category,
+        e.sku,
+        e.gtin,
+        e.documentNo,
+        e.email,
+        e.phone,
+        e.notes,
+      ]
         .join(" ")
         .toLowerCase()
         .includes(term),
@@ -112,6 +123,8 @@ function SearchBox() {
 function GlobalDialog({ m }: { m: DialogState }) {
   const { s, show } = useUI();
   const c = s.org.config;
+  if (m.type === "receive" && canReceive(c))
+    return <ReceiveDialog item={m.item} />;
   if (m.type === "search") return <SearchBox />;
   if (m.type === "new") {
     const mods = operational(c);

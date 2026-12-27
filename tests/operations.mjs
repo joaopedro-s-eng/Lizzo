@@ -440,6 +440,12 @@ await post({ op: "claim", token: before.invite }, 400, staff);
 state = await get(owner, id);
 await send("configure", { config }, 403, staff);
 await send(
+  "receive",
+  { entry: { kind: "moves", receipt: [{ product, quantity: 1 }] } },
+  403,
+  staff,
+);
+await send(
   "save",
   { entry: { kind: "stock", name: "Teste", amount: 10 } },
   403,
@@ -478,6 +484,84 @@ assert.equal(
 console.log(
   "PASS · Membership, restricted operations, no cross-company reads, permission updates and revocation",
 );
+{
+  let store = await post({
+    op: "create",
+    config: { ...config, name: "Recebimento" },
+  });
+  const run = async (op, body, status = 200) => {
+    const result = await post(
+      { op, id: store.org.id, revision: store.revision, ...body },
+      status,
+    );
+    if (status === 200) store = result;
+  };
+  const stock = (name, unit, gtin = "") => ({
+    entry: { kind: "stock", name, amount: 1900, cost: 1000, unit, gtin },
+  });
+  await run("save", stock("Produto A", "un", "3017620422003"));
+  const first = store.entries[0].id;
+  await run("save", stock("Repetido", "un", "03017620422003"), 409);
+  await run("save", stock("Inválido", "un", "3017620422004"), 400);
+  await run("save", stock("Produto B", "kg"));
+  const second = store.entries.find((e) => e.name === "Produto B").id;
+  const batch = (receipt, documentNo = "Pedido A") => ({
+    entry: { kind: "moves", receipt, documentNo, notes: "Conferido" },
+  });
+  const a = { product: first, quantity: 2, cost: 1250 };
+  const b = { product: second, quantity: 0.375 };
+  await run("receive", batch([b, { ...a, quantity: 0.5 }]), 400);
+  await run("receive", batch([a, { ...b, product }]), 400);
+  await run("receive", batch([a, { ...b, quantity: 0 }]), 400);
+  await run("receive", batch(Array(101).fill(a)), 400);
+  const before = await get(owner, store.org.id);
+  assert.equal(before.revision, store.revision);
+  assert(
+    before.entries.every(
+      (e) => e.kind === "stock" && e.quantity === 0 && e.cost === 1000,
+    ),
+  );
+  const request = {
+    ...batch([a, b, { product: first, quantity: 1 }]),
+    request: uid(),
+    revision: store.revision,
+  };
+  await run("receive", request);
+  const revision = store.revision;
+  await run("receive", request);
+  assert.equal(store.revision, revision);
+  await run("receive", batch([a], " pedido a "), 409);
+  const saved = await get(owner, store.org.id);
+  const find = (key) => saved.entries.find((e) => e.id === key);
+  assert.equal(find(first).quantity, 3);
+  assert.equal(find(first).cost, 1250);
+  assert.equal(find(second).quantity, 0.375);
+  assert.equal(find(second).cost, 1000);
+  const movements = saved.entries.filter((e) => e.kind === "moves");
+  assert.equal(movements.length, 3);
+  assert(
+    movements.every(
+      (e) =>
+        e.documentNo === "Pedido A" &&
+        e.notes === "Conferido" &&
+        e.direction === "Entrada",
+    ),
+  );
+  assert.equal(
+    movements.reduce((sum, e) => sum + e.amount, 0),
+    4125,
+  );
+  assert(!saved.entries.some((e) => e.kind === "finance"));
+  await run("configure", {
+    config: { ...store.org.config, disabled: ["receive"] },
+  });
+  await run("receive", batch([a], ""), 403);
+  assert.equal((await get(owner, store.org.id)).revision, store.revision);
+  console.log(
+    "PASS · Stock receipts, atomicity, costs, duplicate documents, GTIN and company isolation",
+  );
+}
+
 const salesApi = api + "/comercial";
 async function commercial(user, body, expected = 200) {
   const r = await fetch(salesApi, {

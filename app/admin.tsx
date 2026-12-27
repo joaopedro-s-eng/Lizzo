@@ -148,6 +148,7 @@ const supportActions: Record<string, string> = {
   archive: "Registro arquivado",
   status: "Situação alterada",
   move: "Estoque movimentado",
+  receive: "Entrada de mercadorias",
 };
 
 function SupportAccess({ now }: { now: number }) {
@@ -427,6 +428,21 @@ export function Configuration() {
                     <small>
                       Incluído no catálogo. Consultas de IA ainda indisponíveis.
                     </small>
+                  )}
+                  {k === "stock" && c.enabled.includes(k) && (
+                    <label className="check">
+                      <input
+                        type="checkbox"
+                        checked={!c.disabled?.includes("receive")}
+                        onChange={(e) => {
+                          const disabled = new Set(c.disabled);
+                          if (e.target.checked) disabled.delete("receive");
+                          else disabled.add("receive");
+                          change({ disabled: [...disabled] });
+                        }}
+                      />
+                      Permitir entrada de mercadorias
+                    </label>
                   )}
                   {k === "commission" && <small>Usa Vendas e Equipe.</small>}
                   {k === "expiry" && <small>Usa Estoque.</small>}

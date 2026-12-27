@@ -109,6 +109,7 @@ export const configSchema = z
     enabled: z.array(safeKey).max(70),
     custom: z.array(customSchema).max(40),
     names: z.record(safeKey, title),
+    disabled: z.array(safeKey).max(70).optional(),
     compact: z.boolean(),
   })
   .refine(
@@ -127,6 +128,8 @@ export const configSchema = z
     "Módulo inválido.",
   );
 export type Config = z.infer<typeof configSchema>;
+export const canReceive = (config: Config) =>
+  config.enabled.includes("stock") && !config.disabled?.includes("receive");
 export function standard(
   sector = "Supermercado",
   name = "Mercado Aurora",
@@ -188,6 +191,8 @@ export type Entry = {
   address?: string;
   product?: string;
   sku?: string;
+  gtin?: string;
+  documentNo?: string;
   cost?: number;
   quantity?: number;
   min?: number;

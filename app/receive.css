@@ -1,0 +1,39 @@
+.receipt-stack,
+.receipt-line {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+.receipt-scroll {
+  max-height: 42dvh;
+  overflow: auto;
+}
+.receipt-line {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.receipt-line + .receipt-line {
+  margin-top: 10px;
+}
+.receipt-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.receipt-stack :is(label, select, input) {
+  min-width: 0;
+  max-width: 100%;
+  width: 100%;
+}
+.receipt-stack input[type="file"] {
+  height: auto;
+}
+@media (max-width: 650px) {
+  .receipt-action span {
+    display: none;
+  }
+}
