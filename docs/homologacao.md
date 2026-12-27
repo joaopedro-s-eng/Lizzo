@@ -36,7 +36,7 @@ Use perfis de navegador separados para o administrador, o gestor e o colaborador
 | F | Alterar o cargo de um colaborador para “Fundador” pelo perfil. | O cargo aparece, mas nenhuma permissão administrativa é criada. |
 | G | O gestor altera o próprio nome. Atualize o diretório pela conta de fundador. | O nome muda no diretório. Não há controle para editar o perfil de outra pessoa ou definir senha no painel. |
 | H | Use uma conta de teste em dois navegadores e siga o [roteiro de recuperação](recuperacao.md). | Sem configuração, a indisponibilidade é explícita. Com envio ativo, só o último link válido funciona e o uso encerra as duas sessões. |
-| I | Alterne Claro, Escuro e Alto contraste. Navegue com teclado e recarregue. | A preferência persiste. Confira menus, tabelas, gráficos, formulários, mensagens, foco e janelas de diálogo. |
+| I | Com a preferência antiga de alto contraste salva, confira a migração para Escuro. Alterne entre Claro e Escuro. Navegue com teclado e recarregue. | A preferência persiste. Confira menus, tabelas, gráficos, formulários, mensagens, foco e janelas de diálogo. |
 | J | Teste a página comercial, anote um pedido fictício e altere seu status no painel. | A lista só aparece ao abrir Comercial. Um usuário comum não pode consultá-la. |
 | K | Siga o [teste do Google](google.md) com a conta existente e outra nova. | A primeira exige senha para o vínculo. A segunda começa sem empresa. Ao desvincular, as outras sessões são encerradas. |
 | L | Deixe uma loja sem interação por 90 segundos e observe a rede. Retome o uso. | Param os pedidos periódicos de acesso, que recomeçam na primeira interação. A API continua exigindo acesso em toda operação. |

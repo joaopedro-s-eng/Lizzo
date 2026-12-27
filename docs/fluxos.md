@@ -59,7 +59,7 @@ Na tela de entrada, escolha **Esqueci minha senha**. Já conectado, escolha **Me
 
 ## 4. Aparência
 
-O seletor próximo ao topo oferece Claro, Escuro e Alto contraste na página pública, no login, no plano, na administração e no sistema. A escolha fica no navegador com a chave `lizzo-theme`. Ela se mantém após recarregar e sair, inclusive se outra pessoa usar o mesmo navegador. Em um novo navegador o padrão é claro. Os tons de destaque dos modos escuros priorizam legibilidade e preservam a cor cadastrada da empresa para o modo claro. Fotografias e produtos não são invertidos.
+O seletor próximo ao topo oferece Claro e Escuro na página pública, no login, no plano, na administração e no sistema. A escolha fica no navegador com a chave `lizzo-theme`. Ela se mantém após recarregar e sair, inclusive se outra pessoa usar o mesmo navegador. Em um novo navegador o padrão é claro. A preferência antiga de alto contraste migra automaticamente para Escuro. Os tons de destaque do modo escuro priorizam legibilidade e preservam a cor cadastrada da empresa para o modo claro. Fotografias e produtos não são invertidos.
 
 ## 5. Operações existentes
 

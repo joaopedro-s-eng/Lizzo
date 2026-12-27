@@ -1,10 +1,19 @@
 "use client";
 import { ThemeProvider, useTheme } from "next-themes";
-import { Moon, Sun, Contrast } from "lucide-react";
-import { useSyncExternalStore, type ReactNode } from "react";
+import { Moon, Sun } from "lucide-react";
+import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 
 const subscribe = () => () => {};
-const options = { light: "Claro", dark: "Escuro", contrast: "Alto contraste" };
+const options = { light: "Claro", dark: "Escuro" };
+
+function MigrateTheme() {
+  const { theme, setTheme } = useTheme();
+  useEffect(() => {
+    if (theme === "contrast") setTheme("dark");
+  }, [theme, setTheme]);
+  return null;
+}
+
 export function Appearance({ children }: { children: ReactNode }) {
   return (
     <ThemeProvider
@@ -16,6 +25,7 @@ export function Appearance({ children }: { children: ReactNode }) {
       storageKey="lizzo-theme"
       disableTransitionOnChange
     >
+      <MigrateTheme />
       {children}
     </ThemeProvider>
   );
@@ -27,14 +37,12 @@ export function ThemePicker() {
     () => true,
     () => false,
   );
-  const active =
-    ready && theme && Object.hasOwn(options, theme) ? theme : "light";
-  const Icon =
-    active === "dark" ? Moon : active === "contrast" ? Contrast : Sun;
+  const active = ready && theme === "dark" ? "dark" : "light";
+  const Icon = active === "dark" ? Moon : Sun;
   return (
     <label
       className="theme-picker"
-      title={"Tema · " + options[active as keyof typeof options]}
+      title={"Tema · " + options[active]}
     >
       <Icon aria-hidden="true" />
       <select

@@ -52,7 +52,7 @@ O servidor local escuta somente em 127.0.0.1. Não o exponha pela internet. O pr
 | Continuar com Google | Para contas existentes, entre com senha e escolha Meu perfil → Vincular Google. O botão depende da [configuração do ambiente](docs/google.md). |
 | Meu perfil | Altere seu nome e cargo. O e-mail de login é somente leitura. Nenhuma conta pode alterar o perfil pessoal de outra. |
 | Esqueci minha senha ou Meu perfil → Enviar link de redefinição | Siga o link de uso único em até 15 minutos. Redefinir encerra todas as sessões da conta. |
-| Tema | Escolha Claro, Escuro ou Alto contraste no seletor do topo. A preferência fica no navegador. |
+| Tema | Escolha Claro ou Escuro no seletor do topo. A preferência fica no navegador. |
 | Acessos → Suporte do fundador | Só o dono pode autorizar por 24 horas e encerrar antes. O fundador atualiza a lista em Empresas e clientes e abre a empresa com suporte. O acesso permite personalização e operação. O dono mantém o controle da equipe. |
 | Painel da plataforma → Homologação | Execute os oito cenários em um modelo interno, registre cada resultado e exporte o JSON. A atividade recente registra as 15 últimas operações do fluxo principal. Não é um registro completo de auditoria. |
 

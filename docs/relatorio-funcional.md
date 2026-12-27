@@ -44,7 +44,7 @@ Na versão anterior, reproduzi o relato com uma pizzaria fictícia. O servidor r
 | --- | --- |
 | Conta e perfil | **Testado.** Login por senha, saída e edição do próprio nome e cargo. Cada pessoa altera somente o próprio perfil. O cadastro por senha ainda não comprova a posse do e-mail. |
 | Google e recuperação | **Parcial.** Login, vínculo, expiração e redefinição por link único passaram com serviços simulados. O site indica Google disponível. Faltou concluir o consentimento real e conferir a entrega do e-mail em uma caixa real. |
-| Aparência | **No código.** Claro, escuro e alto contraste nas áreas públicas e internas. A preferência fica no navegador. |
+| Aparência | **No código.** Claro e escuro nas áreas públicas e internas. A preferência fica no navegador. |
 | Fundador | **Testado.** Vê empresas e responsáveis cadastrados. O Mercado Aurora é interno. O diretório não abre as vendas do cliente. Acesso operacional exige concessão da loja. Há um único titular da plataforma. |
 | Empresas e equipe | **Parcial.** Convite ligado ao e-mail, acesso por módulo e revogação funcionam. Faltam cadastro direto com ativação individual, limite de seis funcionários, permissões por ação e histórico completo para o dono. |
 | Isolamento | **Testado na API.** Os casos de acesso cruzado e revogação foram bloqueados. A política de banco usada pelo servidor aceita linhas de várias empresas. O filtro por empresa ainda depende da aplicação. |

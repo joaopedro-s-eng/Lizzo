@@ -6,8 +6,7 @@
   --focus: #185fc2;
   --tint: #e5f6ef;
 }
-:root[data-theme="dark"],
-:root[data-theme="contrast"] {
+:root[data-theme="dark"] {
   color-scheme: dark;
   --surface: #16232b;
   --light: #0e171e;
@@ -31,24 +30,7 @@
   --focus: #82c8ff;
   --tint: var(--accent-surface);
 }
-:root[data-theme="contrast"] {
-  --surface: #000;
-  --light: #000;
-  --ink: #fff;
-  --copy: #fff;
-  --muted: #f4f4f4;
-  --line: #fff;
-  --quiet-surface: #151515;
-  --brand: #ffec59;
-  --brand-ink: #000;
-  --accent-text: #64ffd2;
-  --accent-surface: #00251c;
-  --info-text: #8cdeff;
-  --notice-text: #ffec59;
-  --alert-text: #ffbfb7;
-  --focus: #64faff;
-}
-:root:is([data-theme="dark"], [data-theme="contrast"])
+:root[data-theme="dark"]
   :is(.nexo-landing, .login-shell, .checkout, .shell, .landing-dialog) {
   --brand: inherit !important;
   --brand-ink: inherit !important;
@@ -58,29 +40,29 @@
   --soft: var(--tint);
   --tone: var(--accent-text);
 }
-:root:is([data-theme="dark"], [data-theme="contrast"])
+:root[data-theme="dark"]
   .site-cta:not(.site-secondary) {
   color: var(--brand-ink);
 }
-:root:is([data-theme="dark"], [data-theme="contrast"])
+:root[data-theme="dark"]
   .site-cta:not(.site-secondary):hover {
   background: var(--accent-text);
 }
-:root:is([data-theme="dark"], [data-theme="contrast"]) .checkout .wordmark {
+:root[data-theme="dark"] .checkout .wordmark {
   color: var(--ink);
 }
-:root:is([data-theme="dark"], [data-theme="contrast"])
+:root[data-theme="dark"]
   select:not(.theme-picker select) {
   appearance: auto;
   background-image: none;
 }
-:root:is([data-theme="dark"], [data-theme="contrast"]) .toggle.on i {
+:root[data-theme="dark"] .toggle.on i {
   background: var(--brand-ink);
 }
-:root:is([data-theme="dark"], [data-theme="contrast"]) .toggle:not(.on) {
+:root[data-theme="dark"] .toggle:not(.on) {
   background: #526674;
 }
-:root:is([data-theme="dark"], [data-theme="contrast"]) .recharts-tooltip-item {
+:root[data-theme="dark"] .recharts-tooltip-item {
   color: var(--ink) !important;
 }
 dialog {
@@ -88,14 +70,6 @@ dialog {
 }
 dialog::backdrop {
   background: rgb(4 14 22 / 55%);
-}
-:root[data-theme="contrast"]
-  :is(dialog, button:not(.icon), .pop, .toast, .toggle, .avatar) {
-  box-shadow: inset 0 0 0 1px currentColor;
-}
-:root[data-theme="contrast"] a {
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 :root :is(input, textarea, select, button, a, summary):focus-visible,
 .theme-picker:focus-within {
