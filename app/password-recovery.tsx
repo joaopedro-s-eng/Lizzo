@@ -132,7 +132,7 @@ export function Recovery({ reset = false }: { reset?: boolean }) {
         )}
         {stage === "reset" && (
           <p>
-            Use de 12 a 128 caracteres. A nova senha encerra as sessões abertas
+            Use de 6 a 128 caracteres. A nova senha encerra as sessões abertas
             em todos os dispositivos.
           </p>
         )}
@@ -157,7 +157,7 @@ export function Recovery({ reset = false }: { reset?: boolean }) {
                   <input
                     name="password"
                     type="password"
-                    minLength={12}
+                    minLength={6}
                     maxLength={128}
                     autoComplete="new-password"
                     required
@@ -168,7 +168,7 @@ export function Recovery({ reset = false }: { reset?: boolean }) {
                   <input
                     name="confirmation"
                     type="password"
-                    minLength={12}
+                    minLength={6}
                     maxLength={128}
                     autoComplete="new-password"
                     required

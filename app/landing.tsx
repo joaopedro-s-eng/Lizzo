@@ -150,7 +150,7 @@ const faq = [
   ],
   [
     "Como funciona a personalização?",
-    "O dono configura a própria loja em Personalização. Se precisar de ajuda, pode autorizar o fundador por até 24 horas em Acessos. O plano Personalizado prevê mais tokens de IA e rotinas mais eficientes. As consultas de IA ainda estão desativadas.",
+    "O dono configura a própria loja em Configurações. Se precisar de ajuda, pode autorizar o fundador por até 24 horas em Acessos. O plano Personalizado prevê mais tokens de IA e rotinas mais eficientes. As consultas de IA ainda estão desativadas.",
   ],
   [
     "Cada empresa tem seu próprio acesso?",

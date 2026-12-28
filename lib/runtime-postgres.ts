@@ -104,6 +104,7 @@ export const bucket = () => ({
 });
 
 export const deferMail = (run: () => Promise<void>) => after(run);
+export const integrationSettings=()=>process.env as Record<string,string|undefined>;
 export function serverSettings() {
   return {
     origin: process.env.LIZZO_APP_URL,

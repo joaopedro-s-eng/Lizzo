@@ -143,6 +143,8 @@ export async function checkGoogle({
       headers: {
         "x-nexo": "1",
         origin: from,
+        // O Worker rejeita a origem antes de ler o corpo e encerra a conexão.
+        ...(from !== origin ? { connection: "close" } : {}),
         "Content-Type": "application/json",
         cookie,
       },

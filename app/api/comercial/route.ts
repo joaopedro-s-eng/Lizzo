@@ -5,7 +5,7 @@ import { requireThat, BusinessError } from "@/lib/operations";
 import { uid, standard, title } from "@/lib/business";
 import {
   storeConfig,
-  essentialModules,
+  initialModules,
   leadStates,
   priceCents,
 } from "@/lib/plans";
@@ -124,7 +124,7 @@ export async function POST(r: Request) {
     const config = {
       ...standard("Personalizado", name),
       sector,
-      enabled: essentialModules,
+      enabled: initialModules(sector),
     };
     const owner = "platform";
     const batch = [
@@ -150,7 +150,7 @@ export async function POST(r: Request) {
           org,
           user.name,
           user.email,
-          JSON.stringify(essentialModules),
+          JSON.stringify(config.enabled),
           Date.now(),
         ),
     );

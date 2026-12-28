@@ -1,3 +1,4 @@
+import { labelSchema } from "./labels";
 import { z } from "zod";
 
 export const modules = {
@@ -31,7 +32,73 @@ export const modules = {
   ],
 } as const;
 export const options = Object.keys(modules);
+export const functions = {
+  labels: "Etiquetas · Estoque",
+  receive: "Entrada de mercadorias · Estoque",
+  variants: "Criação de grades · Estoque",
+  move: "Ajustes manuais · Estoque",
+  barcode: "Leitor e catálogo de produtos · Estoque e Vendas",
+  till: "Caixa e fechamento · Financeiro",
+  withdraw: "Sangria · Caixa",
+  deposit: "Suprimento · Caixa",
+  void: "Estorno de vendas",
+  exports: "Exportações CSV · Relatórios",
+  shortcuts: "Painel de atalhos · Início",
+};
+export const supportScopes: Record<string, string> = {
+  configure: "Alterar módulos, funções e identidade",
+  uploads: "Enviar imagens",
+  till: "Operar caixa e movimentar dinheiro",
+  void: "Estornar vendas",
+  custom: "Alterar cadastros personalizados",
+  ...Object.fromEntries(
+    Object.entries(modules)
+      .filter(([k]) => !["reports", "expiry", "commission", "ai"].includes(k))
+      .map(([k, [name]]) => [k, "Alterar registros de " + name]),
+  ),
+};
 export const presets: Record<string, string[]> = {
+  Comércio: [
+    "sales",
+    "finance",
+    "stock",
+    "clients",
+    "suppliers",
+    "staff",
+    "reports",
+  ],
+  Restaurante: [
+    "sales",
+    "finance",
+    "stock",
+    "expiry",
+    "clients",
+    "kitchen",
+    "delivery",
+    "suppliers",
+    "staff",
+    "reports",
+  ],
+  "Salão de beleza": [
+    "sales",
+    "finance",
+    "calendar",
+    "clients",
+    "stock",
+    "staff",
+    "commission",
+    "reports",
+  ],
+  Padaria: [
+    "sales",
+    "finance",
+    "stock",
+    "expiry",
+    "clients",
+    "suppliers",
+    "staff",
+    "reports",
+  ],
   Supermercado: [
     "sales",
     "finance",
@@ -99,6 +166,13 @@ export const customSchema = z.object({
     .max(14),
 });
 export type ExtraModule = z.infer<typeof customSchema>;
+export const appearanceSchema = z.object({
+  menu: z.enum(["left", "right", "top"]),
+  actions: z.enum(["start", "end", "below"]),
+  shape: z.enum(["square", "round", "pill"]),
+  accent: z.string().regex(/^#[0-9a-f]{6}$/i),
+});
+export type Appearance = z.infer<typeof appearanceSchema>;
 export const configSchema = z
   .object({
     name: title,
@@ -109,8 +183,18 @@ export const configSchema = z
     enabled: z.array(safeKey).max(70),
     custom: z.array(customSchema).max(40),
     names: z.record(safeKey, title),
-    disabled: z.array(safeKey).max(70).optional(),
     compact: z.boolean(),
+    labelTemplates: z.array(labelSchema).max(20).optional(),
+    appearance: appearanceSchema.optional(),
+    layout: z.enum(["original", "ocean", "violet", "graphite"]).optional(),
+    disabled: z
+      .array(z.enum(Object.keys(functions) as [string, ...string[]]))
+      .max(30)
+      .optional(),
+    supportBlocked: z
+      .array(safeKey.refine((k) => Object.hasOwn(supportScopes, k)))
+      .max(30)
+      .optional(),
   })
   .refine(
     (c) =>
@@ -128,8 +212,8 @@ export const configSchema = z
     "Módulo inválido.",
   );
 export type Config = z.infer<typeof configSchema>;
-export const canReceive = (config: Config) =>
-  config.enabled.includes("stock") && !config.disabled?.includes("receive");
+export const hasFeature = (c: Config, key: keyof typeof functions) =>
+  !c.disabled?.includes(key);
 export function standard(
   sector = "Supermercado",
   name = "Mercado Aurora",
@@ -159,10 +243,13 @@ export function label(c: Config, key: string) {
       {
         home: "Visão geral",
         review: "Homologação",
-        settings: "Personalização",
+        settings: "Configurações",
         admin: "Modelos internos",
         access: "Acessos",
         moves: "Movimentações de estoque",
+        till: "Caixa",
+        chat: "Atendimento",
+        profiles: "Perfis de acesso",
       } as Record<string, string>
     )[key] ||
     key
@@ -175,7 +262,25 @@ export type ItemLine = {
   price: number;
   category: string;
 };
+export const catalogSources = {
+  openfoodfacts: "Open Food Facts",
+  openbeautyfacts: "Open Beauty Facts",
+  openpetfoodfacts: "Open Pet Food Facts",
+  openproductsfacts: "Open Products Facts",
+} as const;
 export type Entry = {
+  registerId?: string;
+  registerName?: string;
+  cashier?: string;
+  operatorId?: string;
+  updatedBy?: string;
+  shiftId?: string;
+  parentId?: string;
+  variant?: string;
+  expected?: number;
+  documentNo?: string;
+  updatedAt?: number;
+  operator?: string;
   id: string;
   kind: string;
   name: string;
@@ -192,7 +297,8 @@ export type Entry = {
   product?: string;
   sku?: string;
   gtin?: string;
-  documentNo?: string;
+  brand?: string;
+  catalogSource?: keyof typeof catalogSources;
   cost?: number;
   quantity?: number;
   min?: number;
@@ -211,6 +317,10 @@ export type Entry = {
   duration?: number;
   due?: string;
   method?: string;
+  credit?: boolean;
+  remaining?: number;
+  receivedAt?: number;
+  receivedBy?: string;
   direction?: string;
   custom?: Record<string, string>;
   driver?: string;
@@ -223,8 +333,12 @@ export type Company = {
   supportUntil: number | null;
   demo: boolean;
 };
+export const supportCan = (org: Company, key: string) =>
+  !org.supportUntil || !org.config.supportBlocked?.includes(key);
 export const canConfigure = (org: Company) =>
-  org.founder || org.manager || !!org.supportUntil;
+  org.founder ||
+  org.manager ||
+  (!!org.supportUntil && supportCan(org, "configure"));
 export type SupportInfo = {
   expires: number | null;
   events: {
@@ -266,7 +380,89 @@ export type Platform = {
   subscriptions: number;
   directory: DirectoryCompany[];
 };
+export const layouts = {
+  original: {
+    label: "Original",
+    color: "#008561",
+    note: "Menu à esquerda e ações à direita",
+  },
+  ocean: {
+    label: "Oceano",
+    color: "#1661bb",
+    note: "Menu superior e ações sob o título",
+  },
+  violet: {
+    label: "Violeta",
+    color: "#7541bb",
+    note: "Menu à direita e botões em pílula",
+  },
+  graphite: {
+    label: "Grafite",
+    color: "#b44613",
+    note: "Ações à esquerda e botões retos",
+  },
+} as const;
+export const appearanceFor = (key: keyof typeof layouts): Appearance => ({
+  menu: key === "ocean" ? "top" : key === "violet" ? "right" : "left",
+  actions: key === "graphite" ? "start" : key === "ocean" ? "below" : "end",
+  shape: key === "violet" ? "pill" : key === "graphite" ? "square" : "round",
+  accent: layouts[key].color,
+});
+export const duties = {
+  sell: "Registrar vendas",
+  settle: "Receber vendas pendentes",
+  void: "Estornar vendas",
+  stockEdit: "Editar produtos",
+  receive: "Receber mercadorias",
+  move: "Ajustar estoque",
+  variants: "Criar grades",
+  financeEdit: "Alterar lançamentos financeiros",
+  till: "Consultar caixa",
+  open: "Abrir caixa",
+  close: "Fechar caixa",
+  withdraw: "Sangria",
+  deposit: "Suprimento",
+  exports: "Exportar CSV",
+  records: "Alterar demais cadastros e pedidos",
+} as const;
+export type Seat = {
+  id: string;
+  name: string;
+  code: string;
+  role: string;
+  active: boolean;
+  modules: string[];
+  rights: string[];
+  layout?: keyof typeof layouts;
+  appearance?: Appearance;
+  employee?: string;
+};
+export type Register = {
+  id: string;
+  name: string;
+  assigned: string;
+  cashier?: string;
+};
+export const mainRegister: Register = {
+  id: "main",
+  name: "Caixa principal",
+  assigned: "",
+};
+export type StaffLog = {
+  id: string;
+  at: number;
+  by: string;
+  code: string;
+  operatorId: string;
+  action: string;
+  target: string;
+  register?: string;
+};
 export type Session = {
+  seats?: Seat[];
+  operator?: Seat;
+  registers?: Register[];
+  log?: StaffLog[];
   platformAdmin: boolean;
   representation: string;
   account: string;
@@ -294,12 +490,44 @@ export const emptyRecord = (
   status: "Ativo",
   category: "",
 });
+// Quantidades têm até três casas. Calcular em milésimos antes de arredondar
+// evita perder meio centavo por imprecisão binária (0,350 kg × 1290 centavos).
+export function lineTotal(quantity: number, cents: number) {
+  const thousandths = Math.round(quantity * 1000);
+  return Math.round((thousandths * cents) / 1000);
+}
+export const outstanding = (sale: Entry) =>
+  sale.status === "Pendente" ? (sale.remaining ?? sale.amount) : 0;
 export const formatMoney = (v: number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
     v / 100,
   );
 export const numeric = (n: number) =>
   n.toLocaleString("pt-BR", { maximumFractionDigits: 3 });
+const clock = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: "America/Sao_Paulo",
+  dateStyle: "short",
+  timeStyle: "medium",
+});
+export const timestamp = (ms: number) => clock.format(ms);
+
+export function currentTill(rows: Entry[], registerId = "main") {
+  const events = rows.filter(
+    (e) => e.kind === "till" && (e.registerId || "main") === registerId,
+  );
+  const closed = new Set(
+    events.filter((e) => e.category === "Fechamento").map((e) => e.shiftId),
+  );
+  const open = events.find(
+    (e) => e.category === "Abertura" && !closed.has(e.id),
+  );
+  const items = open ? events.filter((e) => e.shiftId === open.id) : [];
+  const balance = items.reduce(
+    (v, e) => v + (e.direction === "Saída" ? -e.amount : e.amount),
+    0,
+  );
+  return { events, open, items, balance };
+}
 export function today() {
   return new Intl.DateTimeFormat("sv-SE", {
     timeZone: "America/Sao_Paulo",

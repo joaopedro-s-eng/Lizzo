@@ -21,7 +21,11 @@ O objetivo é ter uma **homologação compartilhada** que funcione com os comput
 
 ## 2. Prepare o banco de homologação
 
-**Se o banco já tem titular**, preserve a senha e a conta. Faça backup. Aplique somente as etapas pendentes, em consultas separadas, na ordem [03_perfis.sql](03_perfis.sql), [04_recuperacao.sql](04_recuperacao.sql) e [05_google.sql](05_google.sql). Se 03 e 04 já foram aplicadas, execute apenas a 05. O novo campo de vínculo começa vazio. Confira o [roteiro de implantação e reversão](../../docs/homologacao.md). Um deploy não aplica SQL.
+**Se o banco já tem titular**, preserve a senha e a conta. Faça backup. Aplique somente as etapas pendentes, em consultas separadas, na ordem [03_perfis.sql](03_perfis.sql), [04_recuperacao.sql](04_recuperacao.sql), [05_google.sql](05_google.sql) e [06_midias_atendimento.sql](06_midias_atendimento.sql). Confira o [roteiro de implantação e reversão](../../docs/homologacao.md). Um deploy não aplica SQL.
+
+Depois da instalação ou atualização, aplique [07_whatsapp.sql](07_whatsapp.sql) para a caixa de entrada da plataforma. Esta tabela adicional guarda as mensagens e a conexão do WhatsApp. A etapa habilita acesso para o papel de servidor e ativa RLS. Veja [configuração da Meta](../../docs/central-atendimento.md).
+
+A etapa 06 amplia os tipos de arquivo permitidos em `lizzo_app.images` para gravações de áudio e vídeo WebM e MP4. Mantém o limite de 4 MB e os formatos de imagem. O instalador 01 atualizado já inclui essa mudança. Perfis de acesso, históricos e caixas utilizam registros de `entries` e não exigem novas tabelas. Consulte [perfis e caixas](../../docs/perfis-caixas.md) e [atendimento](../../docs/central-atendimento.md).
 
 ### Instalação nova
 
@@ -58,7 +62,7 @@ Para verificar a instalação, copie o [modelo das variáveis](../../.env.exampl
 npm run supabase:check
 ```
 
-O resultado esperado é a confirmação das 13 tabelas, dos privilégios e do titular. O diagnóstico é somente leitura. Se o certificado exigir uma autoridade adicional, obtenha o certificado oficial do provedor e configure `LIZZO_DATABASE_CA` em PEM com quebras representadas por `\n`. Nunca desative a validação TLS. Se a conexão falhar, confira o host, a porta, a senha, a referência depois de `lizzo_server.` e se o projeto está ativo.
+O diagnóstico reconhece 13 tabelas após a etapa 05 e avisa se a etapa 07 estiver pendente. Após a etapa 07, confira 14 tabelas, os privilégios e o titular. A etapa 06 altera os tipos de mídia aceitos e não acrescenta tabelas. O diagnóstico é somente leitura. Se o certificado exigir uma autoridade adicional, obtenha o certificado oficial do provedor e configure `LIZZO_DATABASE_CA` em PEM com quebras representadas por `\n`. Nunca desative a validação TLS. Se a conexão falhar, confira o host, a porta, a senha, a referência depois de `lizzo_server.` e se o projeto está ativo.
 
 ## 4. Conecte a Netlify ao GitHub
 
@@ -95,7 +99,7 @@ A entrada verifica a conexão e a leitura das tabelas. `ready: true` no GET de `
 | LZ02 | Revise o formato da URI, usuário restrito, host e porta. |
 | LZ03 | Revise o certificado TLS. Para o pooler compartilhado do Supabase, o servidor inclui a CA pública de 2021, válida até abril de 2031. LIZZO_DATABASE_CA é opcional nesse caso. Se preenchida, tem prioridade. |
 | LZ04 | O banco recusou as credenciais de conexão do servidor. Confira a senha do papel lizzo_server na URI. |
-| LZ05 | Confira a instalação inicial e as migrações 03, 04 e 05 com `npm run supabase:check`. |
+| LZ05 | Confira a instalação inicial e as migrações 03, 04 e 05, as mídias da etapa 06 e a caixa de entrada da etapa 07. Use `npm run supabase:check` para verificar conexão e privilégios. |
 | LZ06 | Confira se o projeto está ativo, a região e o limite do pool de conexões. |
 | LZ07 | Falha interna sem classificação. Confira os logs da função na Netlify. |
 

@@ -1,8 +1,13 @@
 "use client";
+import { RegisterPick, registersOf } from "./operators";
 import { useState, type FormEvent } from "react";
 import { CircleCheck } from "lucide-react";
 import {
   Plus,
+  Tags,
+  Wallet,
+  ScanBarcode,
+  Grid2X2,
   Search,
   Download,
   Ellipsis,
@@ -18,9 +23,11 @@ import {
   LoaderCircle,
 } from "lucide-react";
 import {
-  canReceive,
   type Entry,
   type ItemLine,
+  lineTotal,
+  outstanding,
+  currentTill,
   methods,
   formatMoney,
   numeric,
@@ -28,6 +35,8 @@ import {
   actions,
   today,
   dateLabel,
+  timestamp,
+  hasFeature,
   statuses,
   personKinds,
   total,
@@ -47,6 +56,9 @@ import {
   type Body,
 } from "./ui";
 import { download } from "./dashboard";
+import { findProductByGtin, normalizeGtin } from "@/lib/gtin";
+import ProductFields, { CatalogCredit } from "./product-fields";
+import BarcodeCamera from "./barcode-camera";
 const cents = (v: unknown) => Math.round(Number(v) * 100);
 function caption(key: string) {
   return (
@@ -95,9 +107,12 @@ export function Records({ kind }: { kind: string }) {
         e.name,
         e.notes,
         e.category,
+        e.method,
+        e.credit ? "Fiado" : "",
+        e.documentNo,
         e.sku,
         e.gtin,
-        e.documentNo,
+        e.brand,
         e.email,
         e.phone,
         get(e.customer),
@@ -137,7 +152,7 @@ export function Records({ kind }: { kind: string }) {
           formatMoney(
             entries
               .filter((e) => e.status !== "Arquivado")
-              .reduce((v, e) => v + Math.round(e.cost! * e.quantity!), 0),
+              .reduce((v, e) => v + lineTotal(e.quantity ?? 0, e.cost ?? 0), 0),
           ),
         ],
         [
@@ -191,7 +206,7 @@ export function Records({ kind }: { kind: string }) {
             ],
             [
               "A receber",
-              formatMoney(total(rows.filter((e) => e.status === "Pendente"))),
+              formatMoney(rows.reduce((sum, e) => sum + outstanding(e), 0)),
             ],
           ]
         : [];
@@ -206,39 +221,98 @@ export function Records({ kind }: { kind: string }) {
             </button>
           )}
           <h1>{label(c, kind)}</h1>
-          <p>{caption(kind)}</p>
+          <p>
+            {kind === "staff" && s.org.manager
+              ? "Cadastre pessoas para vendas e comissões. Crie um acesso somente para quem vai entrar no sistema."
+              : caption(kind)}
+          </p>
         </div>
         <div className="toolbar flex wrap">
+          {kind === "sales" &&
+            c.enabled.includes("clients") &&
+            c.enabled.includes("finance") && (
+              <button
+                className="outline"
+                onClick={() => show({ type: "credit" })}
+              >
+                <Wallet />
+                Fiados
+              </button>
+            )}
           {stock && (
             <>
-              {canReceive(c) && (
+              {hasFeature(c, "labels") && (
                 <button
                   className="outline"
-                  onClick={() => show({ type: "receive" })}
+                  onClick={() => show({ type: "labels" })}
                 >
-                  <Plus />
-                  Dar entrada
+                  <Tags />
+                  Etiquetas
                 </button>
               )}
               <button className="outline" onClick={() => go("moves")}>
                 <History />
                 Histórico
               </button>
-              <button
-                className="outline"
-                onClick={() => show({ type: "form", kind: "moves" })}
-              >
-                <ArrowDownUp />
-                Movimentar
-              </button>
+              {hasFeature(c, "receive") && (
+                <button
+                  className="outline"
+                  onClick={() => show({ type: "receive" })}
+                >
+                  <Plus /> Dar entrada
+                </button>
+              )}
+              {hasFeature(c, "move") && (
+                <button
+                  className="outline"
+                  onClick={() => show({ type: "form", kind: "moves" })}
+                >
+                  <ArrowDownUp />
+                  Movimentar
+                </button>
+              )}
             </>
           )}
-          <button className="primary" onClick={add}>
-            <Plus />
-            {moves ? "Movimentar" : actions[kind] || "Novo registro"}
-          </button>
+
+          {(!s.operator ||
+            s.operator.rights.includes(
+              stock
+                ? "stockEdit"
+                : moves
+                  ? "move"
+                  : kind === "sales"
+                    ? "sell"
+                    : finances
+                      ? "financeEdit"
+                      : "records",
+            )) &&
+            (!moves || hasFeature(c, "move")) && (
+              <button className="primary" onClick={add}>
+                <Plus />
+                {moves ? "Movimentar" : actions[kind] || "Novo registro"}
+              </button>
+            )}
         </div>
       </div>
+      {kind === "staff" && s.org.manager && (
+        <div className="tab-buttons">
+          <button className="selected" aria-current="page">
+            Pessoas
+          </button>
+          <button onClick={() => go("profiles")}>Perfis de acesso</button>
+        </div>
+      )}
+      {kind === "staff" && s.org.manager && !s.seats && (
+        <div className="card staff-panel flex between wrap">
+          <p>
+            Crie o acesso da primeira pessoa. Você também vai definir a senha de
+            gestão do titular.
+          </p>
+          <button className="outline" onClick={() => show({ type: "seat" })}>
+            Criar acesso
+          </button>
+        </div>
+      )}
       {!!indicators.length && (
         <div className="metrics">
           {indicators.map(([text, value]) => (
@@ -309,7 +383,7 @@ export function Records({ kind }: { kind: string }) {
               />
             </div>
           )}
-          {c.enabled.includes("reports") && (
+          {hasFeature(c, "exports") && c.enabled.includes("reports") && (
             <button
               title="Exportar CSV"
               aria-label="Exportar CSV"
@@ -338,7 +412,7 @@ export function Records({ kind }: { kind: string }) {
                     <>
                       <th>Tipo</th>
                       <th>Quantidade</th>
-                      <th>Data</th>
+                      <th>Data e hora</th>
                       <th>Motivo</th>
                     </>
                   ) : person ? (
@@ -369,13 +443,15 @@ export function Records({ kind }: { kind: string }) {
                   ) : (
                     <>
                       <th>{finances ? "Categoria" : "Cliente"}</th>
-                      <th>{finances ? "Vencimento" : "Data"}</th>
+                      <th>{finances ? "Vencimento" : "Data e hora"}</th>
                       <th>Pagamento</th>
                       <th>Valor</th>
                     </>
                   )}
                   {!moves && <th>Status</th>}
-                  <th>{stock ? "Ações" : ""}</th>
+                  <th className={stock ? "stock-actions-heading" : undefined}>
+                    {stock && "Ações"}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -389,7 +465,11 @@ export function Records({ kind }: { kind: string }) {
                         <EntryIcon e={e} />
                         <span>
                           {e.name}
-                          {stock && <small>{e.sku}</small>}
+                          {stock && (
+                            <small>
+                              {[e.sku, e.gtin].filter(Boolean).join(" · ")}
+                            </small>
+                          )}
                         </span>
                       </button>
                     </td>
@@ -408,9 +488,9 @@ export function Records({ kind }: { kind: string }) {
                       <>
                         <td>{e.direction}</td>
                         <td>
-                          {numeric(e.quantity!)} {e.unit}
+                          {e.quantity} {e.unit}
                         </td>
-                        <td>{dateLabel(e.date)}</td>
+                        <td>{timestamp(e.created)}</td>
                         <td>{e.category}</td>
                       </>
                     ) : person ? (
@@ -440,7 +520,9 @@ export function Records({ kind }: { kind: string }) {
                             "—"}
                         </td>
                         <td>
-                          {dateLabel(e.date)} {e.time}
+                          {kind === "calendar"
+                            ? dateLabel(e.date) + " " + e.time
+                            : timestamp(e.created)}
                         </td>
                       </>
                     ) : (
@@ -449,7 +531,14 @@ export function Records({ kind }: { kind: string }) {
                           {(finances ? e.category : get(e.customer)) || "—"}
                         </td>
                         <td>
-                          {dateLabel(finances ? e.due || e.date : e.date)}
+                          {finances
+                            ? dateLabel(e.due || e.date)
+                            : timestamp(e.created)}
+                          {finances && (
+                            <small className="pos-sub">
+                              Registro · {timestamp(e.created)}
+                            </small>
+                          )}
                         </td>
                         <td>{e.method || "—"}</td>
                         <td
@@ -472,22 +561,73 @@ export function Records({ kind }: { kind: string }) {
                       </td>
                     )}
                     <td>
-                      <div className="flex">
-                        {stock && canReceive(c) && e.status !== "Arquivado" && (
-                          <button
-                            className="outline receipt-action"
-                            aria-label={"Dar entrada em " + e.name}
-                            title="Dar entrada no estoque"
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              show({ type: "receive", item: e });
-                            }}
-                          >
-                            <Plus /> <span>Entrada</span>
-                          </button>
+                      <div
+                        className={
+                          stock || kind === "staff"
+                            ? "stock-actions"
+                            : undefined
+                        }
+                      >
+                        {kind === "staff" &&
+                          s.org.manager &&
+                          e.status !== "Arquivado" &&
+                          (() => {
+                            const profile = s.seats?.find(
+                              (p) => p.employee === e.id,
+                            );
+                            return (
+                              <button
+                                className="outline stock-action"
+                                onClick={(ev) => {
+                                  ev.stopPropagation();
+                                  show({
+                                    type: "seat",
+                                    key: profile?.id,
+                                    item: e,
+                                  });
+                                }}
+                              >
+                                {profile
+                                  ? profile.active
+                                    ? "Editar acesso"
+                                    : "Acesso inativo"
+                                  : "Criar acesso"}
+                              </button>
+                            );
+                          })()}
+                        {stock && e.status !== "Arquivado" && (
+                          <>
+                            {hasFeature(c, "variants") && !e.parentId && (
+                              <button
+                                className="outline stock-action"
+                                title="Grade de variações"
+                                aria-label={"Grade de " + e.name}
+                                onClick={(ev) => {
+                                  ev.stopPropagation();
+                                  show({ type: "variants", item: e });
+                                }}
+                              >
+                                <Grid2X2 /> <span>Grade</span>
+                              </button>
+                            )}
+                            {hasFeature(c, "receive") && (
+                              <button
+                                className="outline stock-action stock-receive"
+                                title="Dar entrada no estoque"
+                                aria-label={"Dar entrada em " + e.name}
+                                onClick={(ev) => {
+                                  ev.stopPropagation();
+                                  show({ type: "receive", item: e });
+                                }}
+                              >
+                                <Plus /> <span>Entrada</span>
+                              </button>
+                            )}
+                          </>
                         )}
                         <button
                           aria-label={"Detalhes de " + e.name}
+                          title="Ver detalhes"
                           className="icon"
                         >
                           <Ellipsis />
@@ -536,6 +676,86 @@ export function Records({ kind }: { kind: string }) {
     </>
   );
 }
+export function CreditDesk() {
+  const { s, show } = useUI();
+  const [query, search] = useState("");
+  const [late, onlyLate] = useState(false);
+  const day = today();
+  const names = new Map(
+    s.entries.filter((e) => e.kind === "clients").map((e) => [e.id, e.name]),
+  );
+  const byClient = new Map<string, Entry[]>();
+  for (const sale of s.entries
+    .filter((e) => e.kind === "sales" && e.credit && outstanding(e) > 0)
+    .sort(
+      (a, b) =>
+        (a.due ?? "").localeCompare(b.due ?? "") || a.created - b.created,
+    )) {
+    const key = sale.customer ?? "";
+    if (late && (!sale.due || sale.due >= day)) continue;
+    if (
+      ![names.get(key), sale.name]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.trim().toLowerCase())
+    )
+      continue;
+    const rows = byClient.get(key) ?? [];
+    rows.push(sale);
+    byClient.set(key, rows);
+  }
+  const sum = (rows: Entry[]) => rows.reduce((v, r) => v + outstanding(r), 0);
+  return (
+    <Dialog title="Fiados em aberto" wide>
+      <div className="stack">
+        <div className="flex between wrap">
+          <b>A receber · {formatMoney(sum([...byClient.values()].flat()))}</b>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={late}
+              onChange={(e) => onlyLate(e.target.checked)}
+            />
+            Somente vencidos
+          </label>
+        </div>
+        <input
+          aria-label="Buscar cliente ou venda"
+          placeholder="Buscar cliente ou venda"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+        />
+        {!byClient.size && <p>Nenhum fiado encontrado.</p>}
+        {[...byClient].map(([id, rows]) => (
+          <section className="stack" key={id}>
+            <h3>
+              {names.get(id) ?? "Cliente não disponível"} ·{" "}
+              {formatMoney(sum(rows))}
+            </h3>
+            <div className="choices">
+              {rows.map((e) => (
+                <button
+                  key={e.id}
+                  onClick={() => show({ type: "detail", item: e })}
+                >
+                  <span>
+                    {e.name}
+                    <small>
+                      {e.due && e.due < day ? "Vencido em " : "Vence em "}
+                      {dateLabel(e.due ?? "")} · {formatMoney(outstanding(e))}{" "}
+                      em aberto de {formatMoney(e.amount)}
+                    </small>
+                  </span>
+                  <ChevronRight />
+                </button>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+    </Dialog>
+  );
+}
 export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
   const { s, save } = useUI(),
     c = s.org.config;
@@ -543,7 +763,16 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
     [cart, setCart] = useState<ItemLine[]>([]),
     [query, search] = useState(""),
     [deliver, setDeliver] = useState(false);
+  const [registerId, pickRegister] = useState(
+    () =>
+      registersOf(s).find((r) => currentTill(s.entries, r.id).open)?.id ??
+      registersOf(s)[0]?.id ??
+      "",
+  );
   const [manual, setManual] = useState(false);
+  const [lookingUp, setLookingUp] = useState(false);
+  const [scanSale, setScanSale] = useState(false);
+  const [scanNotice, setScanNotice] = useState("");
   const [customName, setName] = useState(""),
     [customPrice, setPrice] = useState("");
   const can = (k: string) => c.enabled.includes(k);
@@ -556,8 +785,9 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
     sell = kind === "sales",
     finance = kind === "finance",
     moves = kind === "moves";
+  const retail = stock && can("sales") && hasFeature(c, "barcode");
   const amount = cart.reduce(
-    (sum, l) => sum + Math.round(l.quantity * l.price),
+    (sum, l) => sum + lineTotal(l.quantity, l.price),
     0,
   );
   const custom = c.custom.find((x) => x.key === kind);
@@ -599,6 +829,11 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
       required={stock || finance}
     />
   );
+  const [payment, setPayment] = useState(methods[0]);
+  const [cashGiven, setCashGiven] = useState(""),
+    [payState, setPayState] = useState("Pago");
+  const cashSale = sell && payment === "Dinheiro" && payState === "Pago";
+  const change = cents(cashGiven || "0") - amount;
   const method = (
     <Select
       name="method"
@@ -622,22 +857,105 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
       initial={item?.category}
     />
   );
+  const productMap = new Map(items("stock").map((p) => [p.id, p]));
+  const cartWarning = cart
+    .map((line) => {
+      const p = productMap.get(line.product);
+      if (p?.unit === "un" && !Number.isInteger(line.quantity))
+        return "Use quantidades inteiras para " + p.name + ".";
+      if (p && line.quantity > (p.quantity ?? 0))
+        return (
+          "Estoque insuficiente para " +
+          p.name +
+          ". Disponível: " +
+          numeric(p.quantity ?? 0) +
+          " " +
+          p.unit +
+          "."
+        );
+      return "";
+    })
+    .find(Boolean);
+  const hasDraft =
+    (manual || !can("stock")) && !!(customName.trim() || customPrice);
+  const validDraft =
+    !!customName.trim() &&
+    Number(customPrice) > 0 &&
+    /^\d+(?:\.\d{1,2})?$/.test(customPrice);
+  function addManual() {
+    if (!validDraft || cart.length >= 80) return;
+    add({
+      product: "",
+      name: customName.trim(),
+      price: cents(customPrice),
+      quantity: 1,
+      category: "Avulso",
+    });
+    setPrice("");
+    setName("");
+  }
   function add(row: ItemLine) {
+    setScanNotice("");
     const found = cart.find((x) => x.product && x.product === row.product);
+    const product = productMap.get(row.product);
+    if (product && found && found.quantity + 1 > (product.quantity ?? 0)) {
+      setScanNotice(
+        "Estoque insuficiente para " + product.name + ". Confira a quantidade.",
+      );
+      search("");
+      return;
+    }
+    if (!found && cart.length >= 80) {
+      setScanNotice("Limite de 80 itens por venda.");
+      return;
+    }
     if (found)
       setCart(
-        cart.map((x) => (x === found ? { ...x, quantity: x.quantity + 1 } : x)),
+        cart.map((x) =>
+          x === found
+            ? { ...x, quantity: Math.round((x.quantity + 1) * 1000) / 1000 }
+            : x,
+        ),
       );
     else setCart([...cart, row]);
     search("");
   }
+  function addProduct(i: Entry) {
+    add({
+      product: i.id,
+      name: i.name,
+      category: i.category,
+      quantity: i.unit === "un" ? 1 : Math.min(1, i.quantity ?? 0),
+      price: i.amount,
+    });
+  }
+  function readSaleCode(value: string) {
+    setScanSale(false);
+    const gtin = normalizeGtin(value);
+    const products = items("stock");
+    const product =
+      (gtin && findProductByGtin(products, gtin)) ||
+      products.find(
+        (i) => i.sku && i.sku.toLowerCase() === value.trim().toLowerCase(),
+      );
+    if (product?.quantity) return addProduct(product);
+    search(product?.gtin || value);
+    setScanNotice(
+      product ? "Produto sem estoque." : "Código não encontrado no estoque.",
+    );
+  }
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (lookingUp || (sell && (cartWarning || hasDraft))) return;
     const form = Object.fromEntries(new FormData(e.currentTarget));
     const entry: Body = { kind };
     if (item && !moves) entry.id = item.id;
     for (const [k, v] of Object.entries(form)) {
-      if (k.startsWith("custom-") || v === "") continue;
+      if (
+        k.startsWith("custom-") ||
+        (v === "" && !["gtin", "brand", "catalogSource"].includes(k))
+      )
+        continue;
       if (["amount", "cost"].includes(k)) entry[k] = cents(v);
       else if (["min", "quantity", "duration", "rate"].includes(k))
         entry[k] = Number(v);
@@ -649,13 +967,10 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
         custom.fields.map((f) => [f.key, form["custom-" + f.key] || ""]),
       );
     if (sell) entry.lines = cart;
-    if (stock) {
-      entry.photo = photo;
-      entry.gtin = String(form.gtin || "").trim();
-    }
+    if (stock) entry.photo = photo;
     await save(
       sell ? "sell" : moves ? "move" : "save",
-      { entry },
+      { entry, registerId: sell ? registerId : undefined },
       sell
         ? "Venda registrada."
         : moves
@@ -676,7 +991,8 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
     >
       <form onSubmit={submit} className="stack">
         <div className="field-grid">
-          {!sell && !moves && (
+          {retail && <ProductFields item={item} onPending={setLookingUp} />}
+          {!retail && !sell && !moves && (
             <Field
               label={
                 stock
@@ -719,14 +1035,8 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
           )}
           {stock && (
             <>
-              {category}
+              {!retail && category}
               <Field label="Código (SKU)" name="sku" initial={item?.sku} />
-              <Field
-                label="Código de barras (GTIN)"
-                name="gtin"
-                initial={item?.gtin}
-                placeholder="Opcional · 8, 12, 13 ou 14 dígitos"
-              />
               {value}
               <Field
                 label="Custo unitário (R$)"
@@ -842,25 +1152,65 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
                       <button
                         type="button"
                         className="text-link"
-                        onClick={() => setManual(!manual)}
+                        onClick={() => {
+                          setScanSale(false);
+                          setScanNotice("");
+                          setManual(!manual);
+                          setPrice("");
+                          setName("");
+                        }}
                       >
                         {manual ? "Ver estoque" : "Item avulso"}
                       </button>
                     </div>
                     {!manual && (
                       <>
-                        <label className="search-field">
-                          <Search />
-                          <input
-                            placeholder="Buscar nome ou código"
-                            value={query}
-                            onChange={(e) => search(e.target.value)}
+                        <div className="flex">
+                          <label className="search-field" style={{ flex: 1 }}>
+                            <Search />
+                            <input
+                              aria-label="Buscar produto por nome, SKU ou código de barras"
+                              placeholder="Buscar nome ou código"
+                              value={query}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  if (!e.repeat && query.trim())
+                                    readSaleCode(e.currentTarget.value);
+                                }
+                              }}
+                              onChange={(e) => {
+                                setScanNotice("");
+                                search(e.target.value);
+                              }}
+                            />
+                          </label>
+                          {hasFeature(c, "barcode") && (
+                            <button
+                              className="outline"
+                              type="button"
+                              aria-label="Ler código de barras com a câmera"
+                              aria-expanded={scanSale}
+                              onClick={() => setScanSale(!scanSale)}
+                            >
+                              <ScanBarcode /> Ler
+                            </button>
+                          )}
+                        </div>
+                        {scanSale && (
+                          <BarcodeCamera
+                            allowSku
+                            onRead={readSaleCode}
+                            onClose={() => setScanSale(false)}
                           />
-                        </label>
+                        )}
+                        {scanNotice && (
+                          <small role="status">{scanNotice}</small>
+                        )}
                         <div className="product-pick">
                           {items("stock")
                             .filter((i) =>
-                              [i.name, i.sku]
+                              [i.name, i.sku, i.gtin, i.brand]
                                 .join(" ")
                                 .toLowerCase()
                                 .includes(query.toLowerCase()),
@@ -870,15 +1220,7 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
                                 key={i.id}
                                 type="button"
                                 disabled={!i.quantity}
-                                onClick={() =>
-                                  add({
-                                    product: i.id,
-                                    name: i.name,
-                                    category: i.category,
-                                    quantity: 1,
-                                    price: i.amount,
-                                  })
-                                }
+                                onClick={() => addProduct(i)}
                               >
                                 <EntryIcon e={i} />
                                 <span>
@@ -903,7 +1245,19 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
                   </>
                 )}
                 {(manual || !can("stock")) && (
-                  <div className="manual flex">
+                  <div
+                    className="manual flex"
+                    onKeyDown={(e) => {
+                      if (
+                        e.key === "Enter" &&
+                        e.target instanceof HTMLInputElement
+                      ) {
+                        e.preventDefault();
+                        if (!e.repeat && !e.nativeEvent.isComposing)
+                          addManual();
+                      }
+                    }}
+                  >
                     <input
                       placeholder="Produto ou serviço"
                       value={customName}
@@ -921,24 +1275,23 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
                       type="button"
                       className="outline"
                       aria-label="Adicionar item"
-                      disabled={
-                        !customName.trim() || !(Number(customPrice) > 0)
-                      }
-                      onClick={() => {
-                        add({
-                          product: "",
-                          name: customName,
-                          price: cents(customPrice),
-                          quantity: 1,
-                          category: "Avulso",
-                        });
-                        setPrice("");
-                        setName("");
-                      }}
+                      disabled={!validDraft || cart.length >= 80}
+                      onClick={addManual}
                     >
                       <Plus />
                     </button>
                   </div>
+                )}
+                {hasDraft && (
+                  <small role="status">
+                    Use + ou Enter para incluir o item avulso antes de
+                    confirmar.
+                  </small>
+                )}
+                {cartWarning && (
+                  <p className="error" role="alert">
+                    {cartWarning}
+                  </p>
                 )}
                 {cart.map((line, k) => (
                   <div key={k} className="cart-row">
@@ -946,8 +1299,13 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
                     <input
                       aria-label={"Quantidade de " + line.name}
                       type="number"
-                      min=".001"
-                      step=".001"
+                      min={
+                        productMap.get(line.product)?.unit === "un" ? 1 : 0.001
+                      }
+                      step={
+                        productMap.get(line.product)?.unit === "un" ? 1 : 0.001
+                      }
+                      max={productMap.get(line.product)?.quantity}
                       required
                       value={line.quantity || ""}
                       onChange={(e) =>
@@ -960,7 +1318,7 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
                         )
                       }
                     />
-                    <b>{formatMoney(Math.round(line.quantity * line.price))}</b>
+                    <b>{formatMoney(lineTotal(line.quantity, line.price))}</b>
                     <button
                       className="icon"
                       type="button"
@@ -978,13 +1336,82 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
               </div>
               {customer}
               {employee}
-              {method}
-              <Select
-                name="status"
-                label="Pagamento"
-                options={["Pago", "Pendente"]}
-              />
-              {due}
+              {can("finance") && hasFeature(c, "till") && (
+                <RegisterPick value={registerId} onChange={pickRegister} info />
+              )}
+              <label>
+                Meio de pagamento
+                <select
+                  name="method"
+                  value={payment}
+                  onChange={(e) => {
+                    setPayment(e.target.value);
+                    setPayState("Pago");
+                    setCashGiven("");
+                  }}
+                >
+                  {methods.map((m) => (
+                    <option key={m}>{m}</option>
+                  ))}
+                  <option
+                    value="Fiado"
+                    disabled={!can("clients") || !can("finance")}
+                  >
+                    Fiado
+                  </option>
+                </select>
+              </label>
+              {payment === "Fiado" ? (
+                <>
+                  <input type="hidden" name="status" value="Pendente" />
+                  <label>
+                    Vencimento do fiado
+                    <input type="date" name="due" min={today()} required />
+                  </label>
+                  <p>
+                    Selecione o cliente. A venda ficará em Contas a receber até
+                    a quitação.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <label>
+                    Pagamento
+                    <select
+                      name="status"
+                      value={payState}
+                      onChange={(ev) => {
+                        setPayState(ev.target.value);
+                        setCashGiven("");
+                      }}
+                    >
+                      <option>Pago</option>
+                      <option>Pendente</option>
+                    </select>
+                  </label>
+                  {payState === "Pendente" && due}
+                  {cashSale && (
+                    <>
+                      <label>
+                        Dinheiro recebido (R$)
+                        <input
+                          type="number"
+                          min={amount / 100}
+                          step="0.01"
+                          placeholder="Valor exato"
+                          value={cashGiven}
+                          onChange={(ev) => setCashGiven(ev.target.value)}
+                        />
+                      </label>
+                      <strong role="status">
+                        {cashGiven && change < 0
+                          ? "Faltam " + formatMoney(-change)
+                          : "Troco · " + formatMoney(cashGiven ? change : 0)}
+                      </strong>
+                    </>
+                  )}
+                </>
+              )}
               {can("delivery") && (
                 <label className="check">
                   <input
@@ -1103,7 +1530,12 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
           </label>
         </div>
         <Footer
-          disabled={(sell && !amount) || (moves && !items("stock").length)}
+          disabled={
+            lookingUp ||
+            (cashSale && !!cashGiven && change < 0) ||
+            (sell && (!amount || !!cartWarning || hasDraft)) ||
+            (moves && !items("stock").length)
+          }
           action={
             sell
               ? "Confirmar venda"
@@ -1134,18 +1566,34 @@ export function Details({ item: e }: { item: Entry }) {
   const values: [string, unknown][] = [
     ["Situação", status],
     ["Data", dateLabel(e.date)],
+    ["Registrado em", timestamp(e.created)],
+    ["Última alteração", e.updatedAt && timestamp(e.updatedAt)],
+    ["Operador", e.operator],
+    ["Última alteração por", e.updatedBy],
+    ["Caixa", e.registerName],
+    ["Responsável do caixa", e.cashier],
+    ["Documento", e.documentNo],
     ["Categoria", e.category],
     ["Tipo", e.direction],
     ["Vencimento", e.due && dateLabel(e.due)],
     ["Valor", e.amount ? formatMoney(e.amount) : ""],
     ["Meio de pagamento", e.method],
+    ["Venda a prazo", e.credit ? "Fiado" : ""],
+    [
+      "Saldo do fiado",
+      e.credit && kind === "sales" && e.status !== "Cancelado"
+        ? formatMoney(outstanding(e))
+        : "",
+    ],
+    ["Recebido em", e.receivedAt ? timestamp(e.receivedAt) : ""],
+    ["Recebido por", e.receivedBy],
     ["Telefone", e.phone],
     ["E-mail", e.email],
     ["Endereço", e.address],
     ["Responsável", e.driver],
     ["SKU", e.sku],
     ["Código de barras", e.gtin],
-    ["Documento", e.documentNo],
+    ["Marca", e.brand],
     [
       "Quantidade",
       e.quantity != null ? numeric(e.quantity) + " " + (e.unit || "") : "",
@@ -1168,8 +1616,41 @@ export function Details({ item: e }: { item: Entry }) {
     ),
     ["Observações", e.notes],
   ];
+  const [registerId, pickRegister] = useState(
+    registersOf(s).find((r) => r.id === e.registerId)?.id ??
+      registersOf(s)[0]?.id,
+  );
+  const [received, setReceived] = useState("");
+  const [part, setPart] = useState("");
+  const balance = outstanding(e);
+  const portion = part === "" ? balance : cents(part);
+  const receipts = s.entries.filter(
+    (r) =>
+      r.kind === "finance" &&
+      r.sale === e.id &&
+      r.status === "Pago" &&
+      r.credit,
+  );
+  const cashRefund = receipts
+    .filter((r) => r.method === "Dinheiro")
+    .reduce((v, r) => v + r.amount, 0);
+  const linkedSale = s.entries.find(
+    (row) => row.kind === "sales" && row.id === e.sale,
+  );
+  const canCollect =
+    c.enabled.includes("finance") &&
+    (!s.operator || s.operator.rights.includes("settle"));
   function run(op: string, next?: string) {
-    save(op, { entry: { kind, id: e.id, status: next } }).catch(() => {});
+    save(op, {
+      registerId,
+      entry: {
+        kind,
+        id: e.id,
+        status: next,
+        method: op === "settle" && e.credit ? received : undefined,
+        amount: op === "settle" && e.credit ? portion : undefined,
+      },
+    }).catch(() => {});
   }
   return (
     <Dialog title={e.name}>
@@ -1183,14 +1664,29 @@ export function Details({ item: e }: { item: Entry }) {
             </div>
           ))}
       </div>
+      {e.catalogSource && e.gtin && (
+        <CatalogCredit source={e.catalogSource} gtin={e.gtin} />
+      )}
       {e.lines?.map((l, i) => (
         <p className="flex between" key={i}>
           {l.quantity} × {l.name}
-          <b>{formatMoney(Math.round(l.price * l.quantity))}</b>
+          <b>{formatMoney(lineTotal(l.quantity, l.price))}</b>
         </p>
       ))}
       {!!sales.length && (
         <>
+          {kind === "clients" && (
+            <p>
+              Fiado em aberto ·{" "}
+              <b>
+                {formatMoney(
+                  sales
+                    .filter((r) => r.credit)
+                    .reduce((v, r) => v + outstanding(r), 0),
+                )}
+              </b>
+            </p>
+          )}
           <h3>Vendas vinculadas · {formatMoney(total(sales))}</h3>
           {kind === "staff" && c.enabled.includes("commission") && (
             <p>
@@ -1210,71 +1706,202 @@ export function Details({ item: e }: { item: Entry }) {
           </div>
         </>
       )}
-      {kind === "stock" && e.status !== "Arquivado" && canReceive(c) && (
-        <button
-          className="primary"
-          onClick={() => show({ type: "receive", item: e })}
-        >
-          <Plus />
-          Dar entrada
-        </button>
-      )}
       {kind === "stock" && e.status !== "Arquivado" && (
-        <button
-          className="outline"
-          onClick={() => show({ type: "form", kind: "moves", item: e })}
-        >
-          <ArrowDownUp />
-          Movimentar estoque
-        </button>
-      )}
-      {statuses[kind] && e.status !== "Cancelado" && (
-        <label>
-          Alterar situação
-          <select
-            disabled={busy}
-            value={e.status}
-            onChange={(ev) => run("status", ev.target.value)}
-          >
-            {statuses[kind]
-              .filter(
-                (st) => !e.sale || st !== "Cancelado" || kind !== "finance",
-              )
-              .map((st) => (
-                <option key={st}>{st}</option>
-              ))}
-          </select>
-        </label>
-      )}
-      {kind === "sales" && e.status !== "Cancelado" && (
-        <>
-          {e.status === "Pendente" && (
+        <div className="flex wrap">
+          {hasFeature(c, "labels") && (
             <button
-              className="primary"
-              disabled={busy}
-              onClick={() => run("settle")}
+              className="outline"
+              onClick={() => show({ type: "labels", item: e })}
             >
-              <CircleCheck />
-              Marcar como paga
+              <Tags />
+              Gerar etiquetas
             </button>
           )}
-          {confirm && (
+          {hasFeature(c, "variants") && !e.parentId && (
+            <button
+              className="outline"
+              onClick={() => show({ type: "variants", item: e })}
+            >
+              Grade de produtos
+            </button>
+          )}
+          {hasFeature(c, "receive") && (
+            <button
+              className="primary"
+              onClick={() => show({ type: "receive", item: e })}
+            >
+              Dar entrada
+            </button>
+          )}
+          {hasFeature(c, "move") && (
+            <button
+              className="outline"
+              onClick={() => show({ type: "form", kind: "moves", item: e })}
+            >
+              <ArrowDownUp />
+              Movimentar estoque
+            </button>
+          )}
+        </div>
+      )}
+      {receipts.length > 0 && (
+        <div className="stack">
+          <h3>Recebimentos</h3>
+          {receipts.map((r) => (
+            <div key={r.id} className="flex between wrap">
+              <span>
+                {r.receivedAt ? timestamp(r.receivedAt) : dateLabel(r.date)} ·{" "}
+                {r.method} {r.registerName && " · " + r.registerName}
+              </span>
+              <b>{formatMoney(r.amount)}</b>
+            </div>
+          ))}
+        </div>
+      )}
+      {e.credit && linkedSale && (
+        <button
+          className="outline"
+          onClick={() => show({ type: "detail", item: linkedSale })}
+        >
+          Abrir venda vinculada
+        </button>
+      )}
+      {e.credit && e.status === "Pendente" && kind === "finance" && (
+        <p>
+          Para dar baixa, abra a venda correspondente em Vendas e informe o meio
+          de recebimento.
+        </p>
+      )}
+      {e.credit &&
+        e.status === "Pendente" &&
+        kind === "sales" &&
+        canCollect && (
+          <div className="stack">
+            <label>
+              Valor recebido (R$)
+              <input
+                type="number"
+                min="0.01"
+                max={balance / 100}
+                step="0.01"
+                value={part}
+                onChange={(ev) => setPart(ev.target.value)}
+                placeholder={(balance / 100).toFixed(2)}
+              />
+            </label>
+            <small role="status">
+              {part === ""
+                ? "Em branco, quita o saldo integral."
+                : portion > 0 && portion <= balance
+                  ? "Saldo após receber · " + formatMoney(balance - portion)
+                  : "Informe um valor positivo até o saldo em aberto."}
+            </small>
+            <label>
+              Receber fiado · meio de pagamento
+              <select
+                value={received}
+                onChange={(ev) => setReceived(ev.target.value)}
+              >
+                <option value="">Escolha como recebeu</option>
+                {methods.map((m) => (
+                  <option key={m}>{m}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
+      {(e.method === "Dinheiro" || received === "Dinheiro" || cashRefund > 0) &&
+        (kind === "sales" || e.sale) &&
+        e.status !== "Cancelado" &&
+        c.enabled.includes("finance") &&
+        hasFeature(c, "till") && (
+          <RegisterPick value={registerId || ""} onChange={pickRegister} info />
+        )}
+      {(!s.operator ||
+        s.operator.rights.includes(
+          kind === "finance" ? "financeEdit" : "records",
+        )) &&
+        statuses[kind] &&
+        !e.credit &&
+        (!s.operator ||
+          kind !== "finance" ||
+          !e.sale ||
+          (c.enabled.includes("sales") &&
+            s.operator.rights.includes(
+              e.status === "Pago" ? "void" : "settle",
+            ))) &&
+        e.status !== "Cancelado" && (
+          <label>
+            Alterar situação
+            <select
+              disabled={busy}
+              value={e.status}
+              onChange={(ev) => run("status", ev.target.value)}
+            >
+              {statuses[kind]
+                .filter(
+                  (st) => !e.sale || st !== "Cancelado" || kind !== "finance",
+                )
+                .map((st) => (
+                  <option key={st}>{st}</option>
+                ))}
+            </select>
+          </label>
+        )}
+      {kind === "sales" && e.status !== "Cancelado" && (
+        <>
+          {e.status === "Pendente" &&
+            (e.credit
+              ? canCollect
+              : !s.operator || s.operator.rights.includes("settle")) && (
+              <button
+                className="primary"
+                disabled={
+                  busy ||
+                  (!!e.credit &&
+                    (!received ||
+                      portion <= 0 ||
+                      portion > balance ||
+                      (!!part && !/^\d+(?:\.\d{1,2})?$/.test(part))))
+                }
+                onClick={() => run("settle")}
+              >
+                <CircleCheck />
+                {e.credit ? "Confirmar recebimento" : "Marcar como paga"}
+              </button>
+            )}
+          {hasFeature(c, "void") && confirm && (
             <p>
+              {cashRefund > 0 &&
+                "Saída em dinheiro no caixa selecionado: " +
+                  formatMoney(cashRefund) +
+                  ". "}
               O estorno cancela os registros vinculados e devolve as quantidades
               ao estoque. O reembolso ao cliente é feito pelo meio de pagamento
               usado.
             </p>
           )}
-          <button
-            className="outline danger"
-            disabled={busy}
-            onClick={() => (confirm ? run("void") : set(true))}
-          >
-            {confirm ? "Confirmar estorno" : "Estornar venda"}
-          </button>
+          {hasFeature(c, "void") && (
+            <button
+              className="outline danger"
+              disabled={busy}
+              onClick={() => (confirm ? run("void") : set(true))}
+            >
+              {confirm ? "Confirmar estorno" : "Estornar venda"}
+            </button>
+          )}
         </>
       )}
-      {kind !== "moves" &&
+      {(!s.operator ||
+        s.operator.rights.includes(
+          kind === "stock"
+            ? "stockEdit"
+            : kind === "finance"
+              ? "financeEdit"
+              : "records",
+        )) &&
+        kind !== "till" &&
+        kind !== "moves" &&
         kind !== "sales" &&
         (!e.sale || kind === "delivery" || kind === "kitchen") && (
           <footer className="actions">

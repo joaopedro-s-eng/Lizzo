@@ -1,5 +1,7 @@
 "use client";
 import { useState } from "react";
+import { StoreHome } from "./pos";
+import { timestamp, hasFeature } from "@/lib/business";
 import {
   ResponsiveContainer,
   AreaChart,
@@ -27,6 +29,7 @@ import {
 import {
   type Entry,
   type Range,
+  lineTotal,
   cash,
   shift,
   inRange,
@@ -300,7 +303,7 @@ function Breakdown({ sales }: { sales: boolean }) {
       for (const row of e.lines || [])
         increment(
           row.category || "Outros",
-          Math.round(row.quantity * row.price),
+          lineTotal(row.quantity,row.price),
         );
     if (
       !sales &&
@@ -394,7 +397,7 @@ function Breakdown({ sales }: { sales: boolean }) {
 export function download(records: Entry[], name: string) {
   const escape = (value: string) =>
     '"' +
-    (/^[=+@-]/.test(value) ? "'" : "") +
+    (/^\s*[=+@-]/.test(value) && !/^-\d+(,\d+)?$/.test(value) ? "'" : "") +
     value.replaceAll('"', '""') +
     '"';
   const rows = [
@@ -407,6 +410,23 @@ export function download(records: Entry[], name: string) {
       "Valor (R$)",
       "Quantidade",
       "Detalhes",
+      "Registro (Brasília)",
+      "Atualização",
+      "Operador",
+      "Caixa",
+      "Responsável pelo caixa",
+      "Última alteração por",
+      "Pagamento",
+      "Documento",
+      "Turno",
+      "Esperado (R$)",
+      "Diferença (R$)",
+      "SKU",
+      "GTIN",
+      "Variação",
+      "Unidade",
+      "Itens",
+      "Módulo",
     ],
     ...records.map((r) => [
       dateLabel(r.date),
@@ -417,6 +437,28 @@ export function download(records: Entry[], name: string) {
       (r.amount / 100).toFixed(2).replace(".", ","),
       String(r.quantity ?? ""),
       r.notes || Object.values(r.custom || {}).join(" | "),
+      timestamp(r.created),
+      r.updatedAt ? timestamp(r.updatedAt) : "",
+      r.operator || "",
+      r.registerName || "",
+      r.cashier || "",
+      r.updatedBy || "",
+      r.method || "",
+      r.documentNo || "",
+      r.shiftId || "",
+      r.expected === undefined
+        ? ""
+        : (r.expected / 100).toFixed(2).replace(".", ","),
+      r.expected === undefined
+        ? ""
+        : ((r.amount - r.expected) / 100).toFixed(2).replace(".", ","),
+      r.sku || "",
+      r.gtin || "",
+      r.variant || "",
+      r.unit || "",
+      r.lines?.map((l) => numeric(l.quantity) + " × " + l.name).join(" | ") ||
+        "",
+      r.kind,
     ]),
   ];
   const blob = new Blob(
@@ -469,7 +511,9 @@ function Recent({ items, kind }: { items: Entry[]; kind: string }) {
                     </button>
                   </td>
                   <td>{row.category || "—"}</td>
-                  <td>{dateLabel(row.date)}</td>
+                  <td>
+                    {monetary ? timestamp(row.created) : dateLabel(row.date)}
+                  </td>
                   <td>
                     <Badge status={stateOf(row)} />
                   </td>
@@ -606,6 +650,83 @@ export default function Dashboard({ report = false }: { report?: boolean }) {
     });
   const mods = operational(c);
   const filter = rows.filter((e) => inRange(e.date, range));
+  const [topic, setTopic] = useState("geral");
+  const [detail, setDetail] = useState("");
+  const [register, setRegister] = useState("");
+  const topics: [string, string, Entry[]][] = [
+    ["geral", "Geral · todos os registros", filter],
+  ];
+  if (sales)
+    topics.push([
+      "sales",
+      "Vendas por pagamento",
+      filter.filter((e) => e.kind === "sales"),
+    ]);
+  if (finance)
+    topics.push(
+      [
+        "finance",
+        "Financeiro por situação",
+        filter.filter((e) => e.kind === "finance"),
+      ],
+      [
+        "till",
+        "Movimentações de caixa",
+        filter.filter((e) => e.kind === "till"),
+      ],
+      [
+        "close",
+        "Fechamentos e diferenças",
+        filter.filter((e) => e.kind === "till" && e.category === "Fechamento"),
+      ],
+    );
+  if (stock)
+    topics.push(
+      [
+        "documents",
+        "Entradas por documento",
+        filter.filter(
+          (e) =>
+            e.kind === "moves" && e.documentNo && e.direction === "Entrada",
+        ),
+      ],
+      [
+        "moves",
+        "Estoque por movimentação",
+        filter.filter((e) => e.kind === "moves"),
+      ],
+      [
+        "stock",
+        "Inventário atual · sem filtro de datas",
+        rows.filter((e) => e.kind === "stock" && e.status !== "Arquivado"),
+      ],
+    );
+  for (const k of mods.filter(
+    (k) => !["sales", "finance", "stock"].includes(k),
+  ))
+    topics.push([k, label(c, k), filter.filter((e) => e.kind === k)]);
+  const [selected, , source] = topics.find(([k]) => k === topic) ?? topics[0];
+  const group = (e: Entry) =>
+    selected === "sales"
+      ? e.method
+      : selected === "finance"
+        ? stateOf(e)
+        : selected === "documents"
+          ? e.documentNo
+          : selected === "moves"
+            ? e.direction
+            : selected === "till"
+              ? e.category
+              : selected === "stock"
+                ? e.category
+                : undefined;
+  const groups = Array.from(new Set(source.map(group).filter(Boolean)));
+  const byRegister = ["sales", "till", "close"].includes(selected);
+  const output = source.filter(
+    (e) =>
+      (!detail || group(e) === detail) &&
+      (!byRegister || !register || (e.registerId || "main") === register),
+  );
   const main = finance ? "finance" : sales ? "sales" : mods[0];
 
   return (
@@ -621,25 +742,95 @@ export default function Dashboard({ report = false }: { report?: boolean }) {
         </div>
         <div className="flex toolbar">
           <PeriodPicker />
-          {report ? (
-            <button
-              className="primary"
-              disabled={!filter.length}
-              onClick={() => download(filter, "relatorio-" + range.to)}
-            >
-              <Download />
-              Exportar CSV
-            </button>
-          ) : (
-            !!mods.length && (
-              <button className="primary" onClick={() => show({ type: "new" })}>
-                <Plus />
-                Novo registro
-              </button>
-            )
-          )}
+          {report
+            ? hasFeature(c, "exports") && (
+                <button
+                  className="primary"
+                  disabled={!output.length}
+                  onClick={() =>
+                    download(
+                      output,
+                      "relatorio-" +
+                        selected +
+                        (selected === "stock"
+                          ? ""
+                          : "-" + range.from + "-" + range.to),
+                    )
+                  }
+                >
+                  <Download />
+                  Exportar CSV
+                </button>
+              )
+            : !!mods.length && (
+                <button
+                  className="primary"
+                  onClick={() => show({ type: "new" })}
+                >
+                  <Plus />
+                  Novo registro
+                </button>
+              )}
         </div>
       </div>
+      {!report && hasFeature(c, "shortcuts") && <StoreHome />}
+      {report && hasFeature(c, "exports") && (
+        <section className="card pos-panel pos-stack">
+          <h2>Escolha o que exportar</h2>
+          <div className="pos-pair">
+            <label>
+              Relatório
+              <select
+                value={selected}
+                onChange={(e) => {
+                  setTopic(e.target.value);
+                  setDetail("");
+                  setRegister("");
+                }}
+              >
+                {topics.map(([k, name]) => (
+                  <option key={k} value={k}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Detalhamento
+              <select
+                disabled={!groups.length && !detail}
+                value={detail}
+                onChange={(e) => setDetail(e.target.value)}
+              >
+                <option value="">Todos</option>
+                {groups.map((k) => (
+                  <option key={k}>{k}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {byRegister && !!s.registers?.length && (
+            <label>
+              Caixa
+              <select
+                value={register}
+                onChange={(e) => setRegister(e.target.value)}
+              >
+                <option value="">Todos os caixas</option>
+                {s.registers.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <small>
+            {output.length} registros para exportação. Os gráficos abaixo
+            mostram a visão geral do período.
+          </small>
+        </section>
+      )}
       {stats.length > 0 && (
         <div className="metrics">
           {stats.map((stat, i) => (

@@ -32,7 +32,7 @@ rl.on("SIGINT", () => {
 try {
   const email = await rl.question("E-mail do titular do Lizzo: ");
   hidden = true;
-  process.stdout.write("Senha exclusiva de 12 a 128 caracteres (oculta): ");
+  process.stdout.write("Senha exclusiva de 6 a 128 caracteres (oculta): ");
   const secret = await rl.question("");
   process.stdout.write("\nConfirme a senha: ");
   const confirm = await rl.question("");

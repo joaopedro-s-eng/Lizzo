@@ -1,7 +1,12 @@
-import { options, type Config } from "./business";
+import { options, presets, type Config } from "./business";
 
 // IA tem uma chave própria, mas ainda não há provedor de consultas ativo.
 export const essentialModules = options.filter((key) => key !== "ai");
+export const businessSectors = Object.keys(presets);
+export const initialModules = (sector: string) =>
+  Object.hasOwn(presets, sector) && sector !== "Personalizado"
+    ? [...presets[sector]]
+    : ["sales", "finance", "clients", "staff", "reports"];
 const legacyModules = ["sales", "stock", "finance", "clients", "reports"];
 
 // Só a antiga assinatura fixa precisa de atualização. Uma seleção salva, mesmo

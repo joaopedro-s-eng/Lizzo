@@ -381,9 +381,9 @@ export default function Access({
                         creating ? "new-password" : "current-password"
                       }
                       placeholder={
-                        creating ? "Mínimo de 12 caracteres" : "Sua senha"
+                        creating ? "Mínimo de 6 caracteres" : "Sua senha"
                       }
-                      minLength={creating ? 12 : 1}
+                      minLength={creating ? 6 : 1}
                       maxLength={128}
                       required
                     />
@@ -413,7 +413,7 @@ export default function Access({
                         autoComplete="new-password"
                         placeholder="Repita a senha"
                         required
-                        minLength={12}
+                        minLength={6}
                         maxLength={128}
                       />
                     </div>

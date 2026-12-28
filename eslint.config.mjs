@@ -7,6 +7,7 @@ const eslintConfig = defineConfig([
   ...nextTs,
   globalIgnores([
     "dist/**",
+    "public/lizzo-pdf.worker.min.mjs",
     ".vinext/**",
     ".wrangler/**",
     ".sites-runtime/**",

@@ -1,0 +1,131 @@
+dialog.wide:has(.label-studio) {
+  width: min(936px, 96vw);
+}
+.label-studio {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 24px;
+  font-size: 0.84rem;
+}
+.label-left,
+.label-right {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.label-studio label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 550;
+  min-width: 0;
+}
+.label-studio :is(input:not([type="checkbox"]), select) {
+  width: 100%;
+  margin-top: 4px;
+  min-width: 0;
+}
+.label-studio input[type="color"] {
+  height: 34px;
+  padding: 3px;
+}
+.label-studio input[type="range"] {
+  height: 20px;
+  padding: 0;
+  accent-color: var(--brand);
+}
+.label-studio small {
+  display: block;
+  font-size: 0.76rem;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.label-studio [role="alert"] {
+  color: var(--alert-text, #be5038);
+}
+.label-bar,
+.label-pair,
+.label-switch,
+.label-results > div {
+  display: flex;
+  align-items: end;
+  gap: 10px;
+}
+.label-pair label,
+.label-bar label,
+.label-switch button {
+  flex: 1;
+}
+.label-preview {
+  padding: 18px;
+  min-height: 190px;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(var(--line) 1px, transparent 1px) 0 0/13px 13px,
+    var(--light);
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+.label-preview canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 260px;
+  height: auto;
+  box-shadow: 0 4px 15px #0002;
+}
+.label-switch {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 4px;
+  gap: 4px;
+}
+.label-studio [aria-pressed="true"] {
+  background: color-mix(in srgb, var(--brand) 12%, transparent);
+  color: var(--brand);
+}
+.label-sliders {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.label-results {
+  max-height: 158px;
+  overflow: auto;
+}
+.label-results > div {
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  padding: 4px 0;
+}
+.label-results button:first-child {
+  flex: 1;
+  justify-content: space-between;
+  min-width: 0;
+  text-align: left;
+  white-space: nowrap;
+  padding: 8px;
+}
+.label-results button span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 740px) {
+  .label-studio {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .label-preview {
+    min-height: 124px;
+    padding: 10px;
+  }
+  .label-results {
+    max-height: 124px;
+  }
+  .label-preview canvas {
+    max-height: 170px;
+  }
+}

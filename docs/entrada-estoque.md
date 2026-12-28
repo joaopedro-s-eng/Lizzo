@@ -6,8 +6,8 @@
 
 | Perfil ou situação | O que pode fazer |
 | --- | --- |
-| Dono da loja | Habilitar o recurso em **Personalização → Módulos → Estoque → Permitir entrada de mercadorias** e salvar. O recurso começa ativo quando Estoque está habilitado. |
-| Colaborador com Estoque | Receber mercadorias e consultar o histórico da empresa autorizada. Sem o módulo, a API recusa a operação. |
+| Dono da loja | Habilitar o recurso em **Configurações → Funções → Entrada de mercadorias** e salvar. O recurso começa ativo quando Estoque está habilitado. |
+| Colaborador com Estoque e permissão de recebimento | Receber mercadorias e consultar o histórico da empresa autorizada. Sem o módulo, a API recusa a operação. |
 | Fundador | Atuar nos ambientes internos. Na loja de um cliente, precisa de suporte autorizado pelo dono ou de vínculo aceito com permissão de Estoque. A personalização da loja exige suporte autorizado. |
 
 Desmarcar a opção desativa **Dar entrada** e preserva os registros. O ajuste individual em **Movimentar**, o saldo inicial, as vendas e os estornos continuam seguindo suas próprias regras. Para retirar todo acesso de um colaborador ao estoque, revise a permissão do módulo em **Acessos**.

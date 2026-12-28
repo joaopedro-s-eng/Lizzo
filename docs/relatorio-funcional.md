@@ -1,5 +1,7 @@
 # Lizzo · Relatório funcional do Essencial e do Personalizado
 
+> Registro anterior à integração. Consulte a [revisão atual](revisao-integrada.md) para verificar o que já foi entregue, inclusive etiquetas, caixa e recebimentos parciais.
+
 23 de dezembro de 2026 · Revisão local sobre `6e04bea` · Sem publicação
 
 **O dono já pode personalizar a própria empresa na versão local.** O Essencial de **R$ 140 por mês** começa com os 12 recursos de gestão ativos. Em **Personalização**, o dono escolhe o que usar, renomeia módulos, cria cadastros com campos próprios e ajusta marca, logotipo e cores. Os colaboradores só operam o que receberam em Acessos.

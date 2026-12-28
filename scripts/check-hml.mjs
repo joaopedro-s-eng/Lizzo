@@ -1,46 +1,46 @@
-import { startGoogleMock, stopGoogleMock } from "../tests/google.mjs";
-import { enableMailbox, closeMailbox } from "../tests/mailbox.mjs";
-import { spawn } from "node:child_process";
-import { createServer } from "node:net";
+import "./sites-env.mjs";
+import { resolve, dirname } from "node:path";
 import {
   mkdtempSync,
   mkdirSync,
   cpSync,
   rmSync,
   readFileSync,
+  readdirSync,
   writeFileSync,
 } from "node:fs";
-import { once } from "node:events";
 import assert from "node:assert/strict";
-import { setTimeout as delay } from "node:timers/promises";
-import {
-  migrate,
-  upgradeProfiles,
-  wrangler,
-  flags,
-  workerEnvFlags,
-} from "./init-hml.mjs";
+import { migrate, upgradeProfiles, workerEnvFlags } from "./init-hml.mjs";
+import { Miniflare } from "miniflare";
+import { unstable_getMiniflareWorkerOptions } from "wrangler";
+import { startGoogleMock, stopGoogleMock } from "../tests/google.mjs";
+import { enableMailbox, closeMailbox } from "../tests/mailbox.mjs";
+import { createServer } from "node:net";
+import { once } from "node:events";
+import { parseEnv } from "node:util";
 
 mkdirSync(".wrangler", { recursive: true });
 const dir = mkdtempSync(".wrangler/qa-");
 const original = dir + "/original",
   restored = dir + "/restaurado";
 let active;
+// Use the compiled Worker directly, without the development proxy and watchers.
+// dispose() releases D1 and R2 before taking or removing a local snapshot.
 async function start(folder, init) {
   const server = createServer();
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const port = String(server.address().port);
   await new Promise((resolve) => server.close(resolve));
-  const url = "http://127.0.0.1:" + port + "/api";
+  const testUrl = "http://127.0.0.1:" + port + "/api";
   const mail =
     init === "local-only"
       ? {
-          ...(await enableMailbox(new URL(url).origin)),
+          ...(await enableMailbox(new URL(testUrl).origin)),
           ...(await startGoogleMock()),
         }
       : {};
-  // Exercita o mesmo carregamento de arquivo do comando homologar com dados de teste.
+  // Usa o caminho de ambiente da homologação com serviços simulados locais.
   const envFile = dir + "/.env.email.local";
   writeFileSync(
     envFile,
@@ -49,50 +49,41 @@ async function start(folder, init) {
       .join("\n") + "\n",
     { mode: 0o600 },
   );
-  active = spawn(
-    process.execPath,
-    [
-      ...wrangler,
-      "dev",
-      ...flags(folder),
-      "--ip",
-      "127.0.0.1",
-      "--port",
-      port,
-      "--inspector-port",
-      "0",
-      "--var",
-      "NEXO_HML_INIT:" + init,
-      ...workerEnvFlags(envFile),
-    ],
-    { stdio: ["ignore", "pipe", "pipe"] },
+  const [, file] = workerEnvFlags(envFile);
+  const { workerOptions, main } = unstable_getMiniflareWorkerOptions(
+    "dist/server/wrangler.json",
   );
-  let logs = "";
-  const append = (b) => {
-    logs = (logs + b.toString()).slice(-1100);
-  };
-  active.stdout.on("data", append);
-  active.stderr.on("data", append);
-  for (let i = 0; i < 120; i++) {
-    if (active.exitCode !== null) break;
-    if (logs.includes("Ready on")) {
-      const status = await fetch(url, { signal: AbortSignal.timeout(3000) })
-        .then((r) => r.status)
-        .catch(() => 0);
-      if (status === 401) {
-        process.env.NEXO_TEST_PORT = port;
-        return url;
-      }
-    }
-    await delay(250);
-  }
-  throw Error("Não foi possível iniciar o Worker local. " + logs);
+  const modulesRoot = dirname(main);
+  const chunks = readdirSync(modulesRoot, { recursive: true })
+    .filter((name) => /\.m?js$/.test(name))
+    .map((name) => resolve(modulesRoot, name))
+    .filter((path) => path !== main);
+  active = new Miniflare({
+    ...workerOptions,
+    modulesRoot,
+    modules: [main, ...chunks].map((path) => ({ type: "ESModule", path })),
+    host: "127.0.0.1",
+    port: Number(port),
+    bindings: {
+      ...workerOptions.bindings,
+      ...parseEnv(readFileSync(file, "utf8")),
+      NEXO_HML_INIT: init,
+      WA_APP_SECRET: "local-hook-secret",
+      WA_VERIFY_TOKEN: "local-verify",
+      WA_PHONE_NUMBER_ID: "999888777",
+      WA_ACCESS_TOKEN: "local-no-use",
+    },
+    d1Persist: resolve(folder, "v3/d1"),
+    r2Persist: resolve(folder, "v3/r2"),
+  });
+  const url = new URL("/api", await active.ready);
+  assert.equal((await fetch(url)).status, 401);
+  process.env.NEXO_TEST_PORT = url.port;
+  process.env.LIZZO_TEST_WA = "local";
+  return url.href;
 }
 async function stop() {
-  if (!active || active.exitCode !== null || active.signalCode !== null) return;
-  const closed = once(active, "exit");
-  active.kill("SIGINT");
-  await closed;
+  await active?.dispose();
   active = undefined;
 }
 try {
@@ -206,5 +197,5 @@ try {
   await stop();
   closeMailbox();
   stopGoogleMock();
-  rmSync(dir, { recursive: true, force: true });
+  rmSync(dir, { recursive: true, force: true, maxRetries: 6, retryDelay: 200 });
 }

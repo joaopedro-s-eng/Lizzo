@@ -1,6 +1,7 @@
 "use client";
+import { DropdownMenu } from "radix-ui";
 import { ThemeProvider, useTheme } from "next-themes";
-import { Moon, Sun } from "lucide-react";
+import { Moon, Sun, Check } from "lucide-react";
 import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 
 const subscribe = () => () => {};
@@ -40,22 +41,44 @@ export function ThemePicker() {
   const active = ready && theme === "dark" ? "dark" : "light";
   const Icon = active === "dark" ? Moon : Sun;
   return (
-    <label
-      className="theme-picker"
-      title={"Tema · " + options[active]}
-    >
-      <Icon aria-hidden="true" />
-      <select
-        aria-label="Tema"
-        value={active}
-        onChange={(e) => setTheme(e.target.value)}
+    <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Trigger
+        className="theme-picker"
+        aria-label="Escolher tema"
+        title={"Tema · " + options[active as keyof typeof options]}
       >
-        {Object.entries(options).map(([key, name]) => (
-          <option key={key} value={key}>
-            {name}
-          </option>
-        ))}
-      </select>
-    </label>
+        <Icon aria-hidden="true" />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          className="theme-menu"
+          align="end"
+          sideOffset={9}
+          collisionPadding={12}
+        >
+          <DropdownMenu.Label className="theme-label">
+            Aparência
+          </DropdownMenu.Label>
+          <DropdownMenu.RadioGroup value={active} onValueChange={setTheme}>
+            {Object.entries(options).map(([key, name]) => {
+              const Glyph =
+                key === "light" ? Sun : Moon;
+              return (
+                <DropdownMenu.RadioItem
+                  key={key}
+                  value={key}
+                  className="theme-choice"
+                >
+                  <Glyph aria-hidden="true" /> {name}
+                  <DropdownMenu.ItemIndicator>
+                    <Check aria-hidden="true" />
+                  </DropdownMenu.ItemIndicator>
+                </DropdownMenu.RadioItem>
+              );
+            })}
+          </DropdownMenu.RadioGroup>
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 }

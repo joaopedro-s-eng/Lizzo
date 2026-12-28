@@ -10,7 +10,13 @@ import {
   FlaskConical,
 } from "lucide-react";
 import { parse, Mark } from "./ui";
-import { leadStates, type Lead } from "@/lib/plans";
+import { modules } from "@/lib/business";
+import {
+  initialModules,
+  businessSectors,
+  leadStates,
+  type Lead,
+} from "@/lib/plans";
 
 export const submitCommercial = async <T,>(body: Record<string, unknown>) =>
   parse<T>(
@@ -109,6 +115,7 @@ export function LeadInbox() {
   );
 }
 export function Checkout() {
+  const [sector, setSector] = useState("");
   const [email, setEmail] = useState(""),
     [company, complete] = useState(""),
     [error, fail] = useState(""),
@@ -209,14 +216,33 @@ export function Checkout() {
                 />
               </label>
               <label>
-                Segmento
-                <input
-                  maxLength={120}
-                  required
+                Ramo de atividade
+                <select
                   name="sector"
-                  placeholder="Ex. Padaria"
-                />
+                  value={sector}
+                  onChange={(e) => setSector(e.target.value)}
+                  required
+                >
+                  <option value="">Escolha o ramo da empresa</option>
+                  {businessSectors.map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
               </label>
+              {sector && (
+                <div className="stack" role="status">
+                  <b>Módulos iniciais</b>
+                  <p>
+                    {initialModules(sector)
+                      .map((k) => modules[k as keyof typeof modules][0])
+                      .join(" · ")}
+                  </p>
+                  <small>
+                    Você pode mudar os módulos em Configurações. Cada acesso da
+                    equipe terá permissões próprias.
+                  </small>
+                </div>
+              )}
               <label className="sim-check">
                 <input type="checkbox" required name="sim" />
                 Entendo que esta é uma simulação sem cobrança real ou renovação

@@ -52,7 +52,7 @@
   color: var(--ink);
 }
 :root[data-theme="dark"]
-  select:not(.theme-picker select) {
+  select {
   appearance: auto;
   background-image: none;
 }
@@ -99,15 +99,41 @@ dialog::backdrop {
 .theme-picker:hover {
   color: var(--brand);
 }
-.theme-picker select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  padding: 0;
-  min-height: 0;
+.theme-picker[data-state="open"] { background: var(--tint); color: var(--brand); border-color: var(--brand); }
+.theme-menu {
+  z-index: 110;
+  width: 208px;
+  max-height: var(--radix-dropdown-menu-content-available-height);
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 15px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: 0 12px 32px #061a2c24, 0 2px 6px #061a2c0d;
 }
+.theme-label {
+  font-size: .75rem;
+  color: var(--muted);
+  font-weight: 600;
+  padding: 8px 11px;
+}
+.theme-choice {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 11px;
+  min-height: 42px;
+  cursor: pointer;
+  font-size: .9rem;
+  border-radius: 9px;
+  outline: none;
+}
+.theme-choice svg { width: 17px; height: 17px; display: block; }
+.theme-choice > span { margin-left: auto; }
+.theme-choice[data-highlighted] { background: var(--light); box-shadow: inset 0 0 0 1px var(--line); }
+.theme-choice[data-state="checked"] { background: var(--tint); color: var(--brand); font-weight: 650; }
+.theme-choice:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .theme-picker svg {
   pointer-events: none;
 }

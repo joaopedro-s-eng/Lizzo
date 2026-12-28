@@ -7,6 +7,10 @@ try {
   } = await pool.query(`
     select current_user = 'lizzo_server' as role_ok,
       (select count(*)::int from pg_tables where schemaname = 'lizzo_app' and rowsecurity) as tables,
+      to_regclass('lizzo_app.wa_inbox') is not null as has_inbox,
+      exists(select 1 from pg_tables where schemaname='lizzo_app' and tablename='wa_inbox' and rowsecurity
+        and has_table_privilege(to_regclass('lizzo_app.wa_inbox'), 'SELECT')
+        and has_table_privilege(to_regclass('lizzo_app.wa_inbox'), 'INSERT')) as inbox_ok,
       exists(select 1 from lizzo_app.stage_admin where slot=1) as owner,
       has_table_privilege('lizzo_app.stage_admin', 'INSERT, UPDATE, DELETE') as can_promote,
       has_table_privilege('lizzo_app.companies', 'INSERT') as can_create,
@@ -23,7 +27,8 @@ try {
       has_table_privilege('lizzo_app.images', 'INSERT') as can_upload`);
   if (
     !row.role_ok ||
-    row.tables !== 13 ||
+    row.tables !== (row.has_inbox ? 14 : 13) ||
+    (row.has_inbox && !row.inbox_ok) ||
     !row.can_link_google ||
     !row.can_oauth ||
     row.can_promote ||
@@ -37,8 +42,10 @@ try {
   )
     throw new Error("permissões");
   console.log(
-    "Lizzo conectado. 13 tabelas encontradas e permissões do servidor conferidas.",
+    `Lizzo conectado. ${row.tables} tabelas encontradas e permissões do servidor conferidas.`,
   );
+  if (!row.has_inbox)
+    console.warn("Etapa 07_whatsapp.sql pendente para a caixa do WhatsApp.");
   console.log(
     row.owner
       ? "Titular cadastrado."

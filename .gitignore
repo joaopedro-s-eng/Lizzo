@@ -58,3 +58,6 @@ yarn-error.log*
 *.key
 *.log
 !.env.example
+
+# Gerado pelo build com a versão instalada de PDF.js
+/public/lizzo-pdf.worker.min.mjs

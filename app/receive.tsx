@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { type Entry, formatMoney } from "@/lib/business";
+import { type Entry, formatMoney, lineTotal } from "@/lib/business";
 import { findProductByGtin, normalizeGtin } from "@/lib/gtin";
 import { Dialog, Footer, useUI } from "./ui";
 import "./receive.css";
@@ -97,7 +97,7 @@ export function ReceiveDialog({ item }: { item?: Entry }) {
   });
   const total = receipt.reduce(
     (sum, line, i) =>
-      sum + Math.round(line.quantity * (line.cost ?? previousCosts[i])),
+      sum + lineTotal(line.quantity, line.cost ?? previousCosts[i]),
     0,
   );
   return (
@@ -205,6 +205,9 @@ export function ReceiveDialog({ item }: { item?: Entry }) {
                       {products.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.name}
+                          {products.some((v) => v.parentId === p.id)
+                            ? " · Geral"
+                            : ""}
                           {p.sku ? " · " + p.sku : ""} ({p.quantity} {p.unit})
                         </option>
                       ))}

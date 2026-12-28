@@ -1,7 +1,19 @@
 "use client";
-import { ReceiveDialog } from "./receive";
-import { canReceive } from "@/lib/business";
-import { useState, useEffect, useRef, type CSSProperties } from "react";
+import {
+  Gate,
+  Team,
+  StaffDialog,
+  PersonalSettings,
+  seatAction,
+} from "./operators";
+import { layouts, appearanceFor } from "@/lib/business";
+import {
+  useState,
+  useEffect,
+  useRef,
+  useSyncExternalStore,
+  type CSSProperties,
+} from "react";
 import {
   Search,
   ChevronDown,
@@ -26,6 +38,7 @@ import {
 } from "lucide-react";
 import {
   canConfigure,
+  hasFeature,
   period,
   warnings,
   label,
@@ -51,11 +64,17 @@ import {
   NoData,
 } from "./ui";
 import Dashboard from "./dashboard";
+import { lazy, Suspense } from "react";
+const Labels = lazy(() => import("./labels"));
 import { PlatformHome } from "./platform";
 import { ProfileDialog } from "./profile";
 import { ThemePicker } from "./theme";
 import { FlaskConical } from "lucide-react";
-import { Records, FormDialog, Details, AskAI } from "./records";
+import { ChatPopup } from "./wa-desk";
+import { SupportChat, AdminChat } from "./support-chat";
+import { CreditDesk, Records, FormDialog, Details, AskAI } from "./records";
+import { ReceiveDialog } from "./receive";
+import { Till, TillDialog, Variants, LogoDialog } from "./pos";
 import { Admin, Configuration, Access, AdminDialog } from "./admin";
 
 function SearchBox() {
@@ -65,6 +84,11 @@ function SearchBox() {
   const pages = [
     "home",
     ...operational(s.org.config),
+    ...(s.org.manager || s.platformAdmin ? ["chat"] : []),
+    ...(hasFeature(s.org.config, "till") &&
+    s.org.config.enabled.includes("finance")
+      ? ["till"]
+      : []),
     ...(s.org.config.enabled.includes("reports") ? ["reports"] : []),
     ...(s.org.founder ? ["admin"] : []),
     ...(canConfigure(s.org) ? ["settings"] : []),
@@ -77,7 +101,10 @@ function SearchBox() {
         e.category,
         e.sku,
         e.gtin,
+        e.brand,
         e.documentNo,
+        e.method,
+        e.credit ? "Fiado" : "",
         e.email,
         e.phone,
         e.notes,
@@ -120,11 +147,61 @@ function SearchBox() {
   );
 }
 
-function GlobalDialog({ m }: { m: DialogState }) {
+const temporaryReads = new Map<string, string>();
+function subscribeReads(refresh: () => void) {
+  window.addEventListener("storage", refresh);
+  window.addEventListener("lizzo-read", refresh);
+  return () => {
+    window.removeEventListener("storage", refresh);
+    window.removeEventListener("lizzo-read", refresh);
+  };
+}
+function useNotifications(s?: Session) {
+  const key = s
+    ? "lizzo-read:" + (s.operator?.id || s.account) + ":" + s.org.id
+    : "";
+  function snapshot() {
+    if (!key) return "";
+    try {
+      return temporaryReads.get(key) ?? localStorage.getItem(key) ?? "";
+    } catch {
+      return temporaryReads.get(key) ?? "";
+    }
+  }
+  const raw = useSyncExternalStore(subscribeReads, snapshot, () => "");
+  const read = new Set(raw.split("\n"));
+  const alerts = (s ? warnings(s.entries, s.org.config) : []).map(
+    ({ e, info }) => {
+      const id = JSON.stringify([e.id, e.updatedAt || e.created, info]);
+      return { e, info, id, unread: !read.has(id) };
+    },
+  );
+  function mark(id?: string) {
+    const known = new Set(snapshot().split("\n"));
+    const value = alerts
+      .filter((a) => !id || a.id === id || known.has(a.id))
+      .map((a) => a.id)
+      .join("\n");
+    try {
+      localStorage.setItem(key, value);
+      temporaryReads.delete(key);
+    } catch {
+      temporaryReads.set(key, value);
+    }
+    window.dispatchEvent(new Event("lizzo-read"));
+  }
+  return { alerts, mark, unread: alerts.filter((a) => a.unread).length };
+}
+
+function GlobalDialog({
+  m,
+  notifications,
+}: {
+  m: DialogState;
+  notifications: ReturnType<typeof useNotifications>;
+}) {
   const { s, show } = useUI();
   const c = s.org.config;
-  if (m.type === "receive" && canReceive(c))
-    return <ReceiveDialog item={m.item} />;
   if (m.type === "search") return <SearchBox />;
   if (m.type === "new") {
     const mods = operational(c);
@@ -144,17 +221,42 @@ function GlobalDialog({ m }: { m: DialogState }) {
     );
   }
   if (m.type === "alerts") {
-    const alerts = warnings(s.entries, c);
+    const { alerts, mark, unread } = notifications;
     return (
       <Dialog title="Notificações">
+        {!!alerts.length && (
+          <div className="flex between wrap">
+            <small role="status">
+              {unread
+                ? unread === 1
+                  ? "1 não lida"
+                  : unread + " não lidas"
+                : "Todas as notificações foram lidas"}
+            </small>
+            {unread > 0 && (
+              <button className="text-link" onClick={() => mark()}>
+                <Check /> Marcar todas como lidas
+              </button>
+            )}
+          </div>
+        )}
         <div className="choices">
-          {alerts.map(({ e, info }, k) => (
-            <button key={k} onClick={() => show({ type: "detail", item: e })}>
+          {alerts.map(({ e, info, id, unread: pending }) => (
+            <button
+              key={id}
+              onClick={() => {
+                if (pending) mark(id);
+                show({ type: "detail", item: e });
+              }}
+            >
               <EntryIcon e={e} />
               <span>
                 {e.name}
                 <small>{info}</small>
               </span>
+              {pending && (
+                <i className="unread-alert" role="img" aria-label="Não lida" />
+              )}
               <ChevronRight />
             </button>
           ))}
@@ -163,8 +265,43 @@ function GlobalDialog({ m }: { m: DialogState }) {
       </Dialog>
     );
   }
+  if (
+    m.type === "credit" &&
+    ["sales", "finance", "clients"].every((k) => c.enabled.includes(k))
+  )
+    return <CreditDesk />;
+  if (
+    m.type === "receive" &&
+    c.enabled.includes("stock") &&
+    hasFeature(c, "receive")
+  )
+    return <ReceiveDialog item={m.item} />;
+  if (
+    m.type === "labels" &&
+    c.enabled.includes("stock") &&
+    hasFeature(c, "labels")
+  )
+    return (
+      <Suspense
+        fallback={<Dialog title="Etiquetas">Carregando editor…</Dialog>}
+      >
+        <Labels item={m.item} />
+      </Suspense>
+    );
+  if (m.type === "variants") return <Variants item={m.item!} />;
+  if (m.type === "logo") return <LogoDialog />;
+  if (["protect", "seat", "register"].includes(m.type))
+    return (
+      <StaffDialog
+        type={m.type}
+        id={m.key}
+        employee={m.item?.id}
+        preset={m.kind}
+      />
+    );
+  if (m.type === "till") return <TillDialog action={m.kind!} initial={m.key} />;
   if (m.type === "form") return <FormDialog kind={m.kind!} item={m.item} />;
-  if (m.type === "detail") return <Details item={m.item!} />;
+  if (m.type === "detail") return <Details key={m.item!.id} item={m.item!} />;
   return <AdminDialog m={m} />;
 }
 
@@ -175,6 +312,7 @@ export default function Workspace() {
     [page, setPage] = useState("home"),
     [m, setM] = useState<DialogState | null>(null),
     [range, setRange] = useState<Range>(() => period(30));
+  const notifications = useNotifications(s);
   const [menu, setMenu] = useState(""),
     [mobile, setMobile] = useState(false),
     [collapsed, setCollapsed] = useState(false);
@@ -186,6 +324,8 @@ export default function Workspace() {
   const lock = useRef(false);
 
   const [retry, setRetry] = useState(0);
+  const [messageChat, openMessage] = useState("");
+  const [locked, setLocked] = useState(false);
   const [noCompany, setNoCompany] = useState(false);
   function message(text: string) {
     setNote(text);
@@ -257,6 +397,7 @@ export default function Workspace() {
       const next = await post<Result>({
         id: s.org.id,
         revision: s.revision,
+        operatorId: s.operator?.id,
         ...body,
         op,
       });
@@ -293,6 +434,10 @@ export default function Workspace() {
         { cache: "no-store" },
       );
       if (!current) return;
+      if (r.status === 423) {
+        setLocked(true);
+        return;
+      }
       if (r.status === 401) {
         location.reload();
         return;
@@ -389,6 +534,10 @@ export default function Workspace() {
           cache: "no-store",
         });
         if (cancelled) return;
+        if (r.status === 423) {
+          location.reload();
+          return;
+        }
         if (r.status === 401 || r.status === 403 || r.redirected) {
           location.replace("/");
           return;
@@ -396,6 +545,7 @@ export default function Workspace() {
         if (!r.ok) return;
         const next = (await r.json()) as {
           account: string;
+          operator?: string;
           founder: boolean;
           manager: boolean;
           supportUntil: number | null;
@@ -404,6 +554,7 @@ export default function Workspace() {
         if (
           !cancelled &&
           (next.account !== active.account ||
+            next.operator !== active.operator?.id ||
             next.founder !== active.org.founder ||
             next.manager !== active.org.manager ||
             next.supportUntil !== active.org.supportUntil ||
@@ -467,6 +618,7 @@ export default function Workspace() {
       }}
     />
   );
+  if (locked) return <Gate logout={endSession} />;
   if (portal)
     return (
       <>
@@ -579,7 +731,14 @@ export default function Workspace() {
         </div>
       </div>
     );
-  const c = s.org.config,
+  const choice = s.operator?.layout || s.org.config.layout || "original";
+  const c = s.operator?.layout
+      ? {
+          ...s.org.config,
+          accent: s.operator.appearance?.accent || layouts[choice].color,
+          compact: choice === "graphite",
+        }
+      : s.org.config,
     founder = s.org.founder,
     editable = canConfigure(s.org),
     canManage = (founder && !s.org.demo) || s.org.manager;
@@ -587,11 +746,14 @@ export default function Workspace() {
   const visible = [
     "home",
     ...operational(c),
+    ...(can("finance") && hasFeature(c, "till") ? ["till"] : []),
     ...(can("reports") ? ["reports"] : []),
     ...(can("ai") ? ["ai"] : []),
     ...(founder ? ["admin"] : []),
-    ...(editable ? ["settings"] : []),
+    ...(editable || s.operator ? ["settings"] : []),
+    ...(s.org.manager ? ["profiles"] : []),
     ...(canManage ? ["access"] : []),
+    ...(s.org.manager || s.platformAdmin ? ["chat"] : []),
   ];
   const key = visible.includes(page)
     ? page
@@ -604,7 +766,11 @@ export default function Workspace() {
       title={label(c, k)}
       className={
         "navitem " +
-        (key === k || (key === "moves" && k === "stock") ? "active" : "")
+        (key === k ||
+        (key === "profiles" && k === "staff") ||
+        (key === "moves" && k === "stock")
+          ? "active"
+          : "")
       }
       onClick={() => go(k)}
     >
@@ -613,7 +779,9 @@ export default function Workspace() {
     </button>
   );
   const extra = c.custom.filter((x) => can(x.key));
-  const counts = warnings(s.entries, c);
+  const appearance =
+    (s.operator?.layout ? s.operator.appearance : c.appearance) ??
+    appearanceFor(choice);
   const style = {
     "--brand": c.accent,
     "--brand-ink":
@@ -647,6 +815,10 @@ export default function Workspace() {
           (c.compact ? "compact" : "")
         }
         style={style}
+        data-layout={choice}
+        data-menu={appearance.menu}
+        data-actions={appearance.actions}
+        data-shape={appearance.shape}
       >
         {mobile && (
           <button
@@ -698,8 +870,18 @@ export default function Workspace() {
             <div className="nav-group">
               <small>Principal</small>
               {nav("home")}
-              {["sales", "finance", "stock", "delivery", "calendar", "kitchen"]
-                .filter(can)
+              {s.org.manager && !can("staff") && nav("profiles")}
+              {(s.org.manager || s.platformAdmin) && nav("chat")}
+              {[
+                "sales",
+                "till",
+                "finance",
+                "stock",
+                "delivery",
+                "calendar",
+                "kitchen",
+              ]
+                .filter((k) => visible.includes(k))
                 .map(nav)}
             </div>
             {["clients", "suppliers", "staff", "reports", "ai"].some(can) && (
@@ -717,7 +899,7 @@ export default function Workspace() {
               </div>
             )}
           </nav>
-          {editable && (
+          {(editable || s.operator) && (
             <div className="bottom-nav">
               {founder && nav("admin")}
               {nav("settings")}
@@ -753,6 +935,18 @@ export default function Workspace() {
               </button>
             </div>
             <div className="flex top-right">
+              {(s.operator || s.seats) && (
+                <button
+                  className="outline seat-switch"
+                  title="Trocar perfil"
+                  onClick={() =>
+                    seatAction({ action: "lock" }).catch((e) => fail(e.message))
+                  }
+                >
+                  <UserRound />
+                  <span>Trocar perfil</span>
+                </button>
+              )}
               <ThemePicker />
               <button
                 title="Atualizar"
@@ -765,11 +959,15 @@ export default function Workspace() {
               </button>
               <button
                 className="icon bell"
-                aria-label="Notificações"
+                aria-label={
+                  notifications.unread
+                    ? "Notificações não lidas (" + notifications.unread + ")"
+                    : "Notificações"
+                }
                 onClick={() => show({ type: "alerts" })}
               >
                 <Bell />
-                {counts.length > 0 && <i />}
+                {notifications.unread > 0 && <i />}
               </button>
               <i />
               <div className="relative popover-area">
@@ -796,15 +994,29 @@ export default function Workspace() {
                 {menu === "account" && (
                   <div className="pop user-pop">
                     <small>{s.user}</small>
-                    <button
-                      onClick={() => {
-                        setMenu("");
-                        editProfile(true);
-                      }}
-                    >
-                      <UserRound />
-                      Meu perfil
-                    </button>
+                    {(s.operator || s.seats) && (
+                      <button
+                        onClick={() =>
+                          seatAction({ action: "lock" }).catch((e) =>
+                            fail(e.message),
+                          )
+                        }
+                      >
+                        <UserRound />
+                        Trocar perfil
+                      </button>
+                    )}
+                    {!s.operator && (
+                      <button
+                        onClick={() => {
+                          setMenu("");
+                          editProfile(true);
+                        }}
+                      >
+                        <UserRound />
+                        Meu perfil
+                      </button>
+                    )}
                     {s.platformAdmin && (
                       <button disabled={busy} onClick={returnToPlatform}>
                         <Building2 />
@@ -815,7 +1027,7 @@ export default function Workspace() {
                       <>
                         <button onClick={() => go("settings")}>
                           <Settings />
-                          Personalização
+                          Configurações
                         </button>
                       </>
                     )}
@@ -861,13 +1073,42 @@ export default function Workspace() {
               </button>
             )}
           </div>
+          {(s.org.manager || s.platformAdmin) && (
+            <ChatPopup
+              key={s.org.id}
+              company={s.platformAdmin ? undefined : s.org.id}
+              open={(id) => {
+                openMessage(id);
+                go("chat");
+              }}
+            />
+          )}
           <main key={s.org.id + key}>
             {key === "home" || key === "reports" ? (
               <Dashboard report={key === "reports"} />
+            ) : key === "chat" ? (
+              s.platformAdmin ? (
+                <AdminChat
+                  key={messageChat}
+                  company={
+                    messageChat || (s.org.founder ? undefined : s.org.id)
+                  }
+                />
+              ) : (
+                <SupportChat key={s.org.id} id={s.org.id} />
+              )
+            ) : key === "till" ? (
+              <Till />
             ) : key === "admin" ? (
               <Admin />
+            ) : key === "profiles" ? (
+              <Team />
             ) : key === "settings" ? (
-              <Configuration key={s.revision} />
+              s.operator ? (
+                <PersonalSettings />
+              ) : (
+                <Configuration key={s.revision} />
+              )
             ) : key === "access" ? (
               <Access />
             ) : key === "ai" ? (
@@ -877,7 +1118,7 @@ export default function Workspace() {
             )}
           </main>
         </div>
-        {m && <GlobalDialog m={m} />}
+        {m && <GlobalDialog m={m} notifications={notifications} />}
         {!m && (error || note) && (
           <div className={"toast " + (error ? "failure" : "")} role="status">
             {error ? <TriangleAlert /> : <CheckCircle2 />}

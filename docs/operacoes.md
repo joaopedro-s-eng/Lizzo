@@ -1,5 +1,7 @@
 # Lizzo · PDV essencial, arquivos e relatórios
 
+> Registro anterior à integração. Consulte a [revisão atual](revisao-integrada.md) para verificar o que já foi entregue, inclusive etiquetas, caixa e recebimentos parciais.
+
 **Proposta para aprovação.** Este documento delimita o que aproveitar do pedido de PDV completo. O [modelo de equipe e permissões](arquitetura.md) é pré-requisito para atribuir operações ao funcionário correto. A [comparação de integrações](integracoes.md) trata do que depende de serviços externos.
 
 ## 1. O mínimo para um caixa confiável

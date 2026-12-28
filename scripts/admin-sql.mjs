@@ -3,8 +3,8 @@ import { z } from "zod";
 
 export function adminSql(input, password) {
   const email = z.string().trim().max(254).email().parse(input).toLowerCase();
-  if (password.length < 12 || password.length > 128)
-    throw new Error("A senha deve ter de 12 a 128 caracteres.");
+  if (password.length < 6 || password.length > 128)
+    throw new Error("A senha deve ter de 6 a 128 caracteres.");
   const id = randomUUID();
   const salt = randomBytes(16);
   const hash = scryptSync(password, salt, 32, {

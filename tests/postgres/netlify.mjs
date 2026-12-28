@@ -115,6 +115,15 @@ console.log(
 execFileSync(process.execPath, ["scripts/check-supabase.mjs"], {
   stdio: "inherit",
 });
+for (let i = 0; i < 2; i++) {
+  psql("-f", "supabase/servidor/06_midias_atendimento.sql");
+  psql("-f", "supabase/servidor/07_whatsapp.sql");
+}
+assert.equal(install(), "14|14|14");
+execFileSync(process.execPath, ["scripts/check-supabase.mjs"], {
+  stdio: "inherit",
+});
+console.log("PASS · Atualização repetível de mídias e caixa do WhatsApp");
 const socket = createServer().listen(0, "127.0.0.1");
 await once(socket, "listening");
 const port = String(socket.address().port);
@@ -177,6 +186,16 @@ try {
   await f.auth(f.stranger, "login");
   assert.match(f.company, /^[a-f0-9-]{36}$/);
   // A base de teste começa com a configuração legada sem a versão do catálogo.
+  // A ativação de Comissões revela o bônus das vendas. Compare os dados persistidos
+  // e os IDs exibidos, independentemente dos campos liberados por módulo.
+  const stored = () =>
+    psql(
+      "-c",
+      `SELECT id,kind,data FROM lizzo_app.entries WHERE company='${f.company}' ORDER BY id`,
+    );
+  const originalRecords = stored();
+  const beforeUpgrade = (await f.get(f.stranger, f.company)).entries;
+  assert(beforeUpgrade.length > 0);
   const legacy = JSON.stringify([
     "sales",
     "stock",
@@ -194,7 +213,11 @@ try {
   );
   const upgraded = await f.get(f.stranger, f.company);
   assert.equal(upgraded.org.config.enabled.length, 12);
-  assert.equal(upgraded.entries.length, 1);
+  assert.equal(stored(), originalRecords);
+  assert.deepEqual(
+    upgraded.entries.map((e) => e.id).sort(),
+    beforeUpgrade.map((e) => e.id).sort(),
+  );
   await f.storeOp(f.stranger, "support-grant", { confirm: true });
   await f.get(f.owner, f.company);
   psql(

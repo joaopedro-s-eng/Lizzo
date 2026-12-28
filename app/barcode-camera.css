@@ -1,0 +1,32 @@
+.barcode-camera {
+  min-width: 0;
+}
+
+.barcode-camera p {
+  font-size: 0.875rem;
+}
+
+.barcode-camera-frame {
+  position: relative;
+  overflow: hidden;
+  height: clamp(140px, 28dvh, 240px);
+  margin-top: 6px;
+  background: var(--ink);
+  border-radius: 10px;
+}
+
+.barcode-camera-frame video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.barcode-camera-frame::after {
+  content: "";
+  position: absolute;
+  inset: 24% 9%;
+  border: 2px solid white;
+  border-radius: 8px;
+  box-shadow: 0 0 0 120px #08152173;
+}

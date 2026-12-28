@@ -66,6 +66,8 @@ export function upgradeProfiles(folder) {
     file: "0006_google",
     fields: ["google_identity", "oauth_requests"],
   });
+  if(JSON.parse(query("--command","PRAGMA table_info(wa_inbox)"))[0].results.length)names.add("wa_inbox");
+  upgrades.push({file:"0007_whatsapp",fields:["wa_inbox"]});
   const pending = upgrades.filter(({ fields }) => {
     const existing = fields.filter((field) => names.has(field));
     if (existing.length && existing.length !== fields.length)

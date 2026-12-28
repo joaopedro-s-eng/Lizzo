@@ -1,12 +1,33 @@
 import type { Statement } from "@/lib/storage";
 import { database, bucket, mode } from "@/lib/runtime";
 import { z, ZodError } from "zod";
-import { requireLogin, inviteDigest, emailField } from "@/lib/auth";
+import {
+  requireLogin,
+  inviteDigest,
+  emailField,
+  sessionDigest,
+  verifyOwnPassword,
+} from "@/lib/auth";
+import {
+  authorize,
+  editTeam,
+  permitSeat,
+  readTeam,
+  publicSeat,
+  registersFor,
+} from "@/lib/team";
+import {
+  appearanceSchema,
+  uid as actionId,
+  type StaffLog,
+} from "@/lib/business";
 import {
   configSchema,
+  hasFeature,
+  supportCan,
+  currentTill,
   canConfigure,
   type Config,
-  type Company,
   type Platform,
   type DirectoryCompany,
   type Entry,
@@ -25,6 +46,17 @@ import {
   supportStatements,
 } from "@/lib/company-support";
 import { companyConfig, storeConfig } from "@/lib/plans";
+
+import {
+  type Context,
+  type OrgRecord,
+  company,
+  orgs,
+  getOrg,
+  getEntries,
+  sampleId,
+  studio,
+} from "@/lib/companies";
 
 const uuid = z.string().uuid();
 const response = (body: unknown, status = 200) =>
@@ -55,77 +87,6 @@ function fail(error: unknown) {
     { error: "A operação falhou. Confira a conexão e tente novamente." },
     500,
   );
-}
-type OrgRecord = {
-  id: string;
-  config: string;
-  owner: string;
-  demo_for?: string;
-  created: number;
-  revision: number;
-  allowed: string | null;
-  expires: number | null;
-  subscriber: string | null;
-};
-type Context = Awaited<ReturnType<typeof requireLogin>>;
-// A amostra é um recurso interno sem vínculo com accounts ou access.
-const sampleId = "e3fb5b07-27f3-49f2-93e4-5d6c6cb17641";
-const studio = (user: Context) => "studio:" + user.key;
-function company(row: OrgRecord, user: Context): Company {
-  const config = companyConfig(row.config, !!row.subscriber);
-  // A marca padrão antiga pode estar salva em empresas anteriores à mudança.
-  if (config.brand === "Nexo") config.brand = "Lizzo";
-  const demo = row.id === sampleId && row.owner === "demo";
-  const founder =
-    user.isOwner && !row.subscriber && (demo || row.owner === studio(user));
-  const manager = !user.isOwner && row.subscriber === user.key;
-  const supportUntil =
-    user.isOwner &&
-    row.subscriber &&
-    row.allowed === supportAccess &&
-    row.expires &&
-    row.expires > Date.now()
-      ? row.expires
-      : null;
-  requireThat(
-    row.allowed !== supportAccess || !!supportUntil,
-    "Autorização de suporte indisponível.",
-    403,
-  );
-  if (!founder && !manager && !supportUntil) {
-    const allowed: string[] = JSON.parse(row.allowed || "[]");
-    config.enabled = config.enabled.filter((m) => allowed.includes(m));
-    config.custom = config.custom.filter((m) => config.enabled.includes(m.key));
-    config.names = Object.fromEntries(
-      Object.entries(config.names).filter(([k]) => config.enabled.includes(k)),
-    );
-  }
-  return { id: row.id, config, founder, manager, supportUntil, demo };
-}
-async function orgs(user: Context) {
-  const { results } = await database()
-    .prepare(
-      `SELECT c.*,a.allowed,a.expires,sub.account AS subscriber FROM companies c
-        LEFT JOIN access a ON c.id=a.company AND a."user"=?
-        LEFT JOIN subscriptions sub ON sub.company=c.id
-        WHERE (c.owner<>'demo' AND a."user"=? AND
-          (a.allowed<>? OR (?=1 AND sub.account IS NOT NULL AND a.expires>?)))
-           OR (?=1 AND sub.company IS NULL AND c.demo_for IS NULL AND
-               (c.owner=? OR (c.owner='demo' AND c.id=?)))
-        ORDER BY c.created`,
-    )
-    .bind(
-      user.key,
-      user.key,
-      supportAccess,
-      Number(user.isOwner),
-      Date.now(),
-      Number(user.isOwner),
-      studio(user),
-      sampleId,
-    )
-    .all<OrgRecord>();
-  return results;
 }
 // Diretório comercial somente para o titular. Não consulta entradas, fotos, equipe ou e-mails.
 async function platform(user: Context): Promise<Platform> {
@@ -245,34 +206,13 @@ async function newCompany(
   }
   return id;
 }
-async function getEntries(org: string, allowed?: string[]) {
-  const kinds = allowed
-    ? [...allowed, ...(allowed.includes("stock") ? ["moves"] : [])]
-    : [];
-  if (allowed && !kinds.length) return [];
-  const filter = allowed
-    ? " AND kind IN (" + kinds.map(() => "?").join(",") + ")"
-    : "";
-  const rows = await database()
-    .prepare(
-      "SELECT data FROM entries WHERE company=?" +
-        filter +
-        " ORDER BY rowid DESC",
-    )
-    .bind(org, ...kinds)
-    .all<{ data: string }>();
-  return rows.results
-    .map((r) => JSON.parse(r.data) as Entry)
-    .sort((a, b) => b.date.localeCompare(a.date) || b.created - a.created);
-}
-async function getOrg(user: Context, org: string) {
-  const row = (await orgs(user)).find((r) => r.id === org);
-  requireThat(row, "Esta empresa não está disponível para sua conta.", 403);
-  return row;
-}
 function visible(entries: Entry[], c: Config) {
   return entries
-    .filter((e) => c.enabled.includes(e.kind === "moves" ? "stock" : e.kind))
+    .filter((e) =>
+      c.enabled.includes(
+        e.kind === "moves" ? "stock" : e.kind === "till" ? "finance" : e.kind,
+      ),
+    )
     .map((e) => {
       if (!c.enabled.includes("commission")) {
         delete e.bonus;
@@ -310,6 +250,12 @@ async function session(
     403,
   );
   const active = company(row, user);
+  const team = await readTeam(row.id);
+  const registers = registersFor(
+    team,
+    user.operator,
+    active.manager || active.founder || !!active.supportUntil,
+  );
   const entries = visible(
     await getEntries(row.id, active.config.enabled),
     active.config,
@@ -359,6 +305,24 @@ async function session(
     : undefined;
   return {
     evidence,
+    operator: user.operator,
+    seats:
+      active.manager && team.owner ? team.people.map(publicSeat) : undefined,
+    registers:
+      active.config.enabled.includes("finance") ||
+      active.config.enabled.includes("sales")
+        ? registers
+        : [],
+    log: active.manager
+      ? (
+          await database()
+            .prepare(
+              "SELECT data FROM entries WHERE company=? AND kind='staff-log' ORDER BY rowid DESC LIMIT 150",
+            )
+            .bind(row.id)
+            .all<{ data: string }>()
+        ).results.map((r) => JSON.parse(r.data) as StaffLog)
+      : undefined,
     org: active,
     platformAdmin: user.isOwner,
     representation: user.representation,
@@ -367,7 +331,12 @@ async function session(
     companies: choices
       .filter((r) => r.id === row.id || (r.owner !== "demo" && !active.demo))
       .map((r) => company(r, user)),
-    entries,
+    entries: entries.filter(
+      (e) =>
+        e.kind !== "till" ||
+        ((!user.operator || user.operator.rights.includes("till")) &&
+          registers.some((r) => r.id === (e.registerId || "main"))),
+    ),
     members,
     support: active.manager ? await supportInfo(row.id) : undefined,
     revision: row.revision,
@@ -376,7 +345,7 @@ async function session(
 }
 export async function GET(request: Request) {
   try {
-    const user = await requireLogin(request);
+    const user = await requireLogin(request, true);
     const params = new URL(request.url).searchParams,
       id = params.get("id");
     if (params.has("access")) {
@@ -388,6 +357,7 @@ export async function GET(request: Request) {
         supportUntil: org.supportUntil,
         enabled: org.config.enabled,
         account: user.key,
+        operator: user.operator?.id,
       });
     }
     if (params.has("image")) {
@@ -399,6 +369,13 @@ export async function GET(request: Request) {
         "Imagem indisponível.",
         403,
       );
+      const privatePhoto = await database()
+        .prepare(
+          "SELECT id FROM entries WHERE company=? AND id=? AND kind='chat'",
+        )
+        .bind(row.id, image)
+        .first();
+      requireThat(!privatePhoto, "Imagem indisponível.", 403);
       const file = await bucket().get(row.id + "/" + image);
       requireThat(file, "Arquivo não encontrado.", 404);
       return new Response(file.body, {
@@ -448,7 +425,7 @@ async function commit(
 }
 export async function POST(request: Request) {
   try {
-    const user = await requireLogin(request);
+    const user = await requireLogin(request, true);
     requireThat(
       request.headers.get("x-nexo") === "1" &&
         ["same-origin", "none", null].includes(
@@ -461,6 +438,11 @@ export async function POST(request: Request) {
     if (["image/jpeg", "image/webp", "image/png"].includes(type)) {
       const id = uuid.parse(new URL(request.url).searchParams.get("id")),
         row = await getOrg(user, id);
+      requireThat(
+        supportCan(company(row, user), "uploads"),
+        "Envio de imagens não autorizado pelo cliente.",
+        403,
+      );
       requireThat(
         canConfigure(company(row, user)) ||
           company(row, user).config.enabled.includes("stock"),
@@ -485,6 +467,13 @@ export async function POST(request: Request) {
     const data = (await request.json()) as Record<string, unknown>;
     const op = title.parse(data.op),
       requestId = uuid.parse(data.request);
+    requireThat(
+      data.operatorId === user.operator?.id,
+      "O perfil mudou. Atualize a tela.",
+      409,
+    );
+    if (user.operator && op !== "layout")
+      permitSeat(user.operator, op, data.entry);
     if (op === "demo") {
       requireThat(user.isOwner, "Acesso restrito.", 403);
       const demo = (await orgs(user)).find(
@@ -588,7 +577,63 @@ export async function POST(request: Request) {
     );
     let invite: string | undefined;
     const statements: Statement[] = [];
-    if (op === "support-grant" || op === "support-revoke") {
+    let auditTarget = "",
+      auditRegister = "";
+    if (op === "layout") {
+      requireThat(user.operator, "Entre com um perfil de equipe.", 403);
+      const team = await readTeam(id);
+      const person = team.people.find(
+        (p) => p.id === user.operator?.id && p.active,
+      );
+      requireThat(person, "Perfil indisponível.", 403);
+      person.layout = z
+        .enum(["original", "ocean", "violet", "graphite"])
+        .parse(data.layout);
+      person.appearance = appearanceSchema.optional().parse(data.appearance);
+      user.operator.appearance = person.appearance;
+      user.operator.layout = person.layout;
+      auditTarget = person.layout;
+      statements.push(
+        database()
+          .prepare(
+            "UPDATE entries SET data=? WHERE company=? AND kind='team-private' AND id='team'",
+          )
+          .bind(JSON.stringify(team), id),
+      );
+    } else if (["protect", "seat", "register"].includes(op)) {
+      requireThat(
+        org.manager,
+        "Somente o titular pode gerenciar caixas e perfis.",
+        403,
+      );
+      const team = await readTeam(id);
+      if (op === "protect") {
+        const password = z.string().max(128).parse(data.current);
+        await verifyOwnPassword(user, password);
+        requireThat(
+          data.password !== password,
+          "Use uma senha de gestão diferente da senha de entrada.",
+        );
+      }
+      auditTarget = editTeam(
+        team,
+        op,
+        data,
+        config,
+        await getEntries(id, ["finance", "staff"]),
+      );
+      statements.push(
+        database()
+          .prepare(
+            "INSERT INTO entries(company,id,kind,data) VALUES (?,'team','team-private',?) ON CONFLICT(company,id) DO UPDATE SET data=excluded.data WHERE entries.kind='team-private'",
+          )
+          .bind(id, JSON.stringify(team)),
+      );
+      if (op === "protect")
+        statements.push(
+          authorize(id, sessionDigest(request)!, "owner", team.owner!.version),
+        );
+    } else if (op === "support-grant" || op === "support-revoke") {
       requireThat(
         op === "support-revoke" || data.confirm === true,
         "Confirme a autorização temporária.",
@@ -619,6 +664,39 @@ export async function POST(request: Request) {
       );
     } else if (op === "configure") {
       const next = configSchema.parse(data.config);
+      if (!org.manager)
+        requireThat(
+          JSON.stringify(next.supportBlocked ?? []) ===
+            JSON.stringify(config.supportBlocked ?? []),
+          "Somente o titular pode definir as permissões de suporte.",
+          403,
+        );
+      if (
+        ["sales", "finance", "clients"].some(
+          (k) => config.enabled.includes(k) && !next.enabled.includes(k),
+        )
+      ) {
+        const ledger = await getEntries(id, ["sales"]);
+        requireThat(
+          !ledger.some((e) => e.credit && e.status === "Pendente"),
+          "Há fiados em aberto. Quite ou estorne as vendas antes de desativar Vendas, Clientes ou Financeiro.",
+          409,
+        );
+      }
+      if (
+        config.enabled.includes("finance") &&
+        hasFeature(config, "till") &&
+        (!next.enabled.includes("finance") || !hasFeature(next, "till"))
+      ) {
+        const ledger = await getEntries(id, ["finance"]);
+        requireThat(
+          !(await readTeam(id)).registers.some(
+            (r) => currentTill(ledger, r.id).open,
+          ),
+          "Feche o caixa antes de desativá-lo.",
+          409,
+        );
+      }
       requireThat(
         !config.custom.some((m) => !next.custom.some((n) => n.key === m.key)),
         "Desative o módulo para preservar seu histórico.",
@@ -703,18 +781,147 @@ export async function POST(request: Request) {
         );
     } else {
       const records = await getEntries(id);
-      statements.push(
-        ...writeRows(
-          id,
-          transact(records, config, op, data.entry, org.config.enabled),
-        ),
+      const team = await readTeam(id);
+      if (
+        op === "archive" &&
+        team.people.some(
+          (p) =>
+            p.active &&
+            p.employee &&
+            p.employee === (data.entry as { id?: string })?.id,
+        )
+      )
+        throw new BusinessError(
+          "Desative ou desvincule o acesso antes de arquivar esta pessoa.",
+          409,
+        );
+      const assigned = registersFor(
+        team,
+        user.operator,
+        org.manager || org.founder || !!org.supportUntil,
       );
+      if (op === "status" && user.operator) {
+        const target = records.find(
+          (e) =>
+            e.kind === "finance" && e.id === (data.entry as { id?: string }).id,
+        );
+        if (target?.sale)
+          requireThat(
+            user.operator.modules.includes("sales") &&
+              user.operator.rights.includes(
+                target.status === "Pago" ? "void" : "settle",
+              ),
+            "Sem permissão para alterar o pagamento da venda.",
+            403,
+          );
+      }
+      const register = assigned.find(
+        (r) =>
+          r.id ===
+          (data.registerId ??
+            (assigned.length === 1 ? assigned[0].id : undefined)),
+      );
+      if (
+        op === "till" ||
+        (op === "sell" &&
+          config.enabled.includes("finance") &&
+          hasFeature(config, "till"))
+      ) {
+        requireThat(register, "Escolha um caixa atribuído ao seu perfil.", 403);
+        if (team.registers.length > 1 && op === "sell")
+          requireThat(
+            currentTill(records, register.id).open,
+            "Abra o caixa selecionado antes de vender.",
+            409,
+          );
+      }
+      if (
+        team.registers.length > 1 &&
+        config.enabled.includes("finance") &&
+        hasFeature(config, "till") &&
+        !register &&
+        ["void", "status", "settle"].includes(op)
+      ) {
+        const origin = records.find(
+          (e) => e.id === (data.entry as { id?: string })?.id,
+        );
+        if (
+          origin &&
+          (origin.kind === "sales" || origin.sale) &&
+          (origin.method === "Dinheiro" ||
+            (origin.credit &&
+              ((op === "settle" &&
+                (data.entry as { method?: string }).method === "Dinheiro") ||
+                (op === "void" &&
+                  records.some(
+                    (e) =>
+                      e.kind === "finance" &&
+                      e.sale === origin.id &&
+                      e.status === "Pago" &&
+                      e.method === "Dinheiro",
+                  )))))
+        )
+          requireThat(false, "Escolha um caixa autorizado.", 403);
+      }
+      const updated = transact(
+        records,
+        config,
+        op,
+        data.entry,
+        org.config.enabled,
+        user.name,
+        register,
+        user.operator?.id ?? user.key,
+      );
+      const cash = updated.find((e) => e.kind === "till");
+      if (cash)
+        requireThat(
+          register && (!user.operator || user.operator.rights.includes("till")),
+          "Caixa não autorizado.",
+          403,
+        );
+      const primary =
+        updated.find((e) => e.kind === (data.entry as { kind: string }).kind) ??
+        updated[0];
+      auditTarget = cash
+        ? [
+            cash.category,
+            cash.name !== cash.category ? cash.name : "",
+            cash.amount !== undefined
+              ? (cash.amount / 100).toLocaleString("pt-BR", {
+                  style: "currency",
+                  currency: "BRL",
+                })
+              : "",
+          ]
+            .filter(Boolean)
+            .join(" · ")
+        : primary?.name || "";
+      if (cash || op === "sell") auditRegister = register?.name ?? "";
+      if (org.supportUntil) {
+        const scopes = updated.map((e) =>
+          e.kind === "moves"
+            ? "stock"
+            : e.kind.startsWith("mod-")
+              ? "custom"
+              : e.kind,
+        );
+        if (op === "void") scopes.push("void");
+        requireThat(
+          scopes.every((scope) => supportCan(org, scope)),
+          "O cliente não autorizou esta operação de suporte ou um de seus lançamentos vinculados.",
+          403,
+        );
+      }
+      statements.push(...writeRows(id, updated));
     }
     const affectedModule = [
+      "variants",
+      "receive",
+      "till",
       "save",
       "sell",
       "move",
-      "receive",
       "status",
       "archive",
       "settle",
@@ -728,6 +935,27 @@ export async function POST(request: Request) {
         "A autorização de suporte expirou.",
         403,
       );
+    if (row.subscriber) {
+      const event: StaffLog = {
+        id: requestId,
+        at: Date.now(),
+        by: user.name,
+        operatorId: user.operator?.id ?? user.key,
+        code:
+          user.operator?.code ??
+          (org.manager ? "titular" : user.isOwner ? "suporte" : "convidado"),
+        action: op,
+        target: auditTarget || affectedModule || "",
+        register: auditRegister,
+      };
+      statements.push(
+        database()
+          .prepare(
+            "INSERT INTO entries(company,id,kind,data) VALUES (?,?,'staff-log',?)",
+          )
+          .bind(id, actionId(), JSON.stringify(event)),
+      );
+    }
     await commit(user, row, requestId, statements, op, affectedModule);
     return response({ ...(await session(user, id)), invite });
   } catch (e) {

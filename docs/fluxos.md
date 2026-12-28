@@ -39,7 +39,7 @@ O [login pelo Supabase Auth](google.md) e a senha usam as mesmas permissões. Um
 
 **Modelo interno.** Use Novo modelo, informe um nome e escolha Supermercado, Barbearia, Pizzaria, Serviços, Loja ou Personalizado. O sistema cria uma configuração sem cadastros. Em Personalização, altere marca, categoria, cores, módulos e campos. Desativar um módulo preserva seu histórico. Duplicar copia a configuração sem equipe, imagens, operações ou cadastros. Use um modelo interno separado para testar convites. Um modelo interno é um laboratório da equipe Lizzo. Não insira dados de clientes reais nele.
 
-**Plano Essencial.** A pessoa entra por Assinar, cria a conta ou usa uma existente, informa empresa e categoria, confirma a simulação e entra no ambiente vazio. A referência de preço é R$ 140 por mês. Nenhum valor é cobrado. A operação cria empresa, assinatura simulada e acesso do gestor na mesma transação. Repetir mantém a empresa da conta. O plano inicia com os 12 recursos de gestão ativos. A área Personalização permite ao dono configurar módulos, nomes, campos, marca e cores. Desativar preserva os registros e remove a permissão correspondente da equipe e dos convites pendentes. Reativar exige redistribuir essa permissão em Acessos. Hoje há uma assinatura simulada por conta. Convites para outros ambientes são independentes.
+**Plano Essencial.** A pessoa entra por Assinar, cria a conta ou usa uma existente, informa empresa e categoria, confirma a simulação e entra no ambiente vazio. A referência de preço é R$ 140 por mês. Nenhum valor é cobrado. A operação cria empresa, assinatura simulada e acesso do gestor na mesma transação. Repetir mantém a empresa da conta. Os 12 recursos de gestão estão incluídos. A seleção inicial segue o ramo escolhido. A área Configurações permite ao dono configurar módulos, nomes, campos, marca e cores. Desativar preserva os registros e remove a permissão correspondente da equipe e dos convites pendentes. Reativar exige redistribuir essa permissão em Acessos. Hoje há uma assinatura simulada por conta. Convites para outros ambientes são independentes.
 
 **Suporte do fundador.** Na própria loja, só o dono pode usar Acessos → Autorizar suporte → Autorizar por 24 horas. O sistema identifica o titular da plataforma no servidor e substitui o convite ou acesso anterior dele nesta empresa. O fundador atualiza Empresas e clientes, abre os detalhes e escolhe Abrir com suporte autorizado. Pode configurar a marca, os campos e módulos e operar os registros. O dono mantém a gestão da equipe e vê até dez alterações e autorizações recentes. Encerrar suporte bloqueia novas requisições. O prazo também é verificado no servidor. Um convite comum jamais libera Personalização.
 
@@ -65,8 +65,8 @@ O seletor próximo ao topo oferece Claro e Escuro na página pública, no login,
 
 | Área | Fluxo disponível em homologação | Limite ou dependência |
 | --- | --- | --- |
-| Vendas e caixa | Venda com itens, liquidação, estorno e controle de contas | Baixas e efeitos entre módulos variam de acordo com os módulos habilitados. Nenhuma transação bancária é executada. |
-| Estoque e logística | Produtos, [entrada manual e por XML de NF-e](entrada-estoque.md), movimentos, alertas, fornecedores e entregas | Validade, lotes e relações com fornecedores dependem das permissões. Imagens privadas de até 4 MB por arquivo. |
+| Vendas e caixa | Venda por unidade ou peso, [fiado com baixa parcial](pdv-configuracoes.md#venda-fiado-e-troco), caixa, liquidação e estorno | Baixas e efeitos entre módulos variam de acordo com os módulos habilitados. Nenhuma transação bancária é executada. |
+| Estoque e logística | Produtos, [etiquetas](etiquetas.md), [entrada manual e por XML de NF-e](entrada-estoque.md), movimentos, alertas, fornecedores e entregas | Validade, lotes e relações com fornecedores dependem das permissões. Imagens privadas de até 4 MB por arquivo. |
 | Serviços e alimentação | Agenda com controle de conflitos, comissões e fila de cozinha | Dependem dos módulos e dados de teste selecionados. |
 | Relatórios | Indicadores, filtros de período e exportação de dados permitidos | O arquivo exportado sai da proteção de sessão. Use registros fictícios. |
 | Homologação | Oito cenários, registro de resultado e exportação de evidências | Somente nos ambientes internos. As últimas 15 operações mostradas não compõem uma auditoria integral. |
@@ -83,6 +83,7 @@ O seletor próximo ao topo oferece Claro e Escuro na página pública, no login,
 | `GET /api?id=…` | Sessão de ambiente autorizado. `access` verifica escopo e `image` exige direito sobre a empresa e a imagem. |
 | `POST /api` | Ambiente interno e criação de modelos restritos ao fundador. Convites e operações verificam permissões. Personalização verifica o dono da assinatura ou suporte ativo. Só o dono da loja emite ou encerra suporte. A revisão evita sobrescrever mudanças concorrentes. |
 | `GET /api/perfil` | Retorna o perfil da própria sessão. A antiga consulta de pedidos é recusada. |
+| `POST /api/senha` | Troca a senha do próprio perfil interno de gestão ou operação. A senha da conta exige recuperação por e-mail. |
 | `POST /api/perfil` | Só aceita `save`, nome e representação. O servidor determina a conta pela sessão. Rejeita identificador de destino, e-mail, senha e ações de aprovação. |
 | `/api/comercial` | Formulário público, assinatura simulada da própria conta e gestão de pedidos comerciais pelo titular. |
 
