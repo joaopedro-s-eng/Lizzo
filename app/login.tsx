@@ -1,5 +1,11 @@
 "use client";
 import {
+  passwordMinLength,
+  passwordMaxLength,
+  passwordHint,
+  validNewPassword,
+} from "@/lib/password-policy.mjs";
+import {
   GoogleMark,
   GoogleSetup,
   googleAccess,
@@ -7,7 +13,7 @@ import {
   useGoogleAccess,
 } from "./google-access";
 import { ThemePicker } from "./theme";
-import { useState, useEffect, type FormEvent } from "react";
+import { useState, useEffect, useRef, type FormEvent } from "react";
 import {
   Eye,
   EyeOff,
@@ -102,6 +108,9 @@ export default function Access({
   const subscribe = destination === "subscribe";
   const [maySetup, allowSetup] = useState(false);
   const [mode, setMode] = useState<Mode>("login");
+  const [firstEmail, firstAccess] = useState("");
+  // A senha provisória existe só na memória desta tentativa, nunca em URL ou storage.
+  const temporary = useRef("");
   const [phase, change] = useState<
     "check" | "login" | "in" | "outside" | "error"
   >("check");
@@ -201,7 +210,11 @@ export default function Access({
     if (busy) return;
     const form = new FormData(e.currentTarget);
     const password = String(form.get("password"));
-    if (mode !== "login" && password !== form.get("confirm")) {
+    if ((firstEmail || mode !== "login") && !validNewPassword(password)) {
+      fail(passwordHint);
+      return;
+    }
+    if ((firstEmail || mode !== "login") && password !== form.get("confirm")) {
       fail("As senhas não coincidem.");
       return;
     }
@@ -211,15 +224,32 @@ export default function Access({
       const r = await fetch("/api/auth", {
         method: "POST",
         headers: { "content-type": "application/json", "x-nexo": "1" },
-        body: JSON.stringify({
-          action: mode,
-          email: form.get("email"),
-          password,
-          name: form.get("name") || undefined,
-          token: mode === "register" ? invite : undefined,
-        }),
+        body: JSON.stringify(
+          firstEmail
+            ? {
+                action: "first-access",
+                email: firstEmail,
+                password: temporary.current,
+                next: password,
+                confirmation: form.get("confirm"),
+              }
+            : {
+                action: mode,
+                email: form.get("email"),
+                password,
+                name: form.get("name") || undefined,
+                token: mode === "register" ? invite : undefined,
+              },
+        ),
       });
-      await parse(r);
+      const auth = await parse<{ mustChangePassword?: boolean }>(r);
+      if (auth.mustChangePassword) {
+        temporary.current = password;
+        firstAccess(String(form.get("email")));
+        toggle(false);
+        return;
+      }
+      temporary.current = "";
       const session = await parse<{ signedIn: boolean }>(
         await fetch("/api/auth", { cache: "no-store" }),
       );
@@ -298,6 +328,81 @@ export default function Access({
               <button className="outline" onClick={() => location.reload()}>
                 Tentar novamente
               </button>
+            </>
+          ) : firstEmail ? (
+            <>
+              <h1>Defina sua senha</h1>
+              <p>
+                Primeiro acesso de <strong>{firstEmail}</strong>. Escolha uma
+                senha diferente da inicial para entrar.
+              </p>
+              <form method="post" onSubmit={submit} key="first-access">
+                <input
+                  type="hidden"
+                  name="email"
+                  autoComplete="username"
+                  value={firstEmail}
+                />
+                <label>
+                  Nova senha
+                  <div className="credential">
+                    <LockKeyhole />
+                    <input
+                      name="password"
+                      type={shown ? "text" : "password"}
+                      autoComplete="new-password"
+                      minLength={passwordMinLength}
+                      maxLength={passwordMaxLength}
+                      placeholder={`Mínimo de ${passwordMinLength} caracteres`}
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="icon"
+                      aria-label={shown ? "Ocultar senha" : "Mostrar senha"}
+                      onClick={() => toggle(!shown)}
+                    >
+                      {shown ? <EyeOff /> : <Eye />}
+                    </button>
+                  </div>
+                </label>
+                <label>
+                  Confirmar nova senha
+                  <div className="credential">
+                    <LockKeyhole />
+                    <input
+                      name="confirm"
+                      type={shown ? "text" : "password"}
+                      autoComplete="new-password"
+                      minLength={passwordMinLength}
+                      maxLength={passwordMaxLength}
+                      placeholder="Repita a nova senha"
+                      required
+                    />
+                  </div>
+                </label>
+                {error && (
+                  <div role="alert" className="error">
+                    {error}
+                  </div>
+                )}
+                <button className="primary" disabled={busy} type="submit">
+                  {busy ? "Salvando…" : "Salvar senha e entrar"}
+                </button>
+                <button
+                  type="button"
+                  className="text-link"
+                  disabled={busy}
+                  onClick={() => {
+                    temporary.current = "";
+                    firstAccess("");
+                    toggle(false);
+                    fail("");
+                  }}
+                >
+                  Voltar ao login
+                </button>
+              </form>
             </>
           ) : (
             <>
@@ -381,10 +486,12 @@ export default function Access({
                         creating ? "new-password" : "current-password"
                       }
                       placeholder={
-                        creating ? "Mínimo de 6 caracteres" : "Sua senha"
+                        creating
+                          ? `Mínimo de ${passwordMinLength} caracteres`
+                          : "Sua senha"
                       }
-                      minLength={creating ? 6 : 1}
-                      maxLength={128}
+                      minLength={creating ? passwordMinLength : 1}
+                      maxLength={passwordMaxLength}
                       required
                     />
                     <button
@@ -413,8 +520,8 @@ export default function Access({
                         autoComplete="new-password"
                         placeholder="Repita a senha"
                         required
-                        minLength={6}
-                        maxLength={128}
+                        minLength={passwordMinLength}
+                        maxLength={passwordMaxLength}
                       />
                     </div>
                   </label>

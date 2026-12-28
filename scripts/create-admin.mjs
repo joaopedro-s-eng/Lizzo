@@ -1,3 +1,8 @@
+import {
+  passwordRange,
+  validNewPassword,
+  passwordHint,
+} from "../lib/password-policy.mjs";
 import { randomBytes } from "node:crypto";
 import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
@@ -48,23 +53,26 @@ try {
     );
   } else {
     hidden = true;
-    process.stdout.write(
-      `Senha exclusiva de ${second ? 12 : 6} a 128 caracteres (oculta): `,
-    );
+    process.stdout.write(`Senha exclusiva de ${passwordRange} (oculta): `);
     secret = await rl.question("");
+    if (!validNewPassword(secret)) {
+      throw new RangeError("\n" + passwordHint);
+    }
     process.stdout.write("\nConfirme a senha: ");
     const confirm = await rl.question("");
     process.stdout.write("\n");
-    if (secret !== confirm) throw new Error("As senhas não coincidem.");
+    if (secret !== confirm) throw new RangeError("As senhas não coincidem.");
   }
   const sql = adminSql(email, secret, second ? { slot: 2, name } : undefined);
   console.log(
     "Copie somente de BEGIN a COMMIT para o SQL Editor. O resultado contém dados privados.",
   );
   console.log(sql);
-} catch {
+} catch (error) {
   console.error(
-    "Confira o nome, o e-mail, o tamanho da senha e a confirmação. Nenhum SQL foi gerado.",
+    error instanceof RangeError
+      ? error.message
+      : "Confira o nome e o e-mail. Nenhum SQL foi gerado.",
   );
   process.exitCode = 1;
 } finally {

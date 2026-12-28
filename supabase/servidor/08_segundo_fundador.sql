@@ -11,9 +11,17 @@ begin
   end if;
 end
 $check$;
-alter table lizzo_app.stage_admin
-  drop constraint if exists stage_admin_slot_check,
-  add constraint stage_admin_slot_check check (slot in (1, 2));
+-- Se a etapa 09 já foi instalada, não restaure o limite anterior.
+do $slots$
+begin
+  if not exists (select 1 from information_schema.columns where table_schema='lizzo_app'
+      and table_name='accounts' and column_name='provisioned_by') then
+    alter table lizzo_app.stage_admin
+      drop constraint if exists stage_admin_slot_check,
+      add constraint stage_admin_slot_check check (slot in (1, 2));
+  end if;
+end
+$slots$;
 create unique index if not exists stage_admin_user_uq on lizzo_app.stage_admin ("user");
 commit;
 

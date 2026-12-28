@@ -1,3 +1,4 @@
+import { passwordMaxLength } from "@/lib/password-policy.mjs";
 import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import {
@@ -35,7 +36,7 @@ const pages = {
 };
 type Destination = keyof typeof pages;
 const destination = z.enum(["login", "subscribe", "admin"]);
-const password = z.string().min(1).max(128);
+const password = z.string().min(1).max(passwordMaxLength);
 const start = z.discriminatedUnion("action", [
   z.object({ action: z.literal("login"), destination }).strict(),
   z.object({ action: z.literal("link"), password }).strict(),

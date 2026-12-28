@@ -1,4 +1,5 @@
 "use client";
+import { passwordMaxLength } from "@/lib/password-policy.mjs";
 import { useEffect, useState, type FormEvent } from "react";
 import { LoaderCircle } from "lucide-react";
 import { parse } from "./ui";
@@ -183,7 +184,7 @@ export function GoogleProfile() {
               type="password"
               autoComplete="current-password"
               required
-              maxLength={128}
+              maxLength={passwordMaxLength}
             />
           </label>
           {linked && (

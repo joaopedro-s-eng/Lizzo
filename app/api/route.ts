@@ -1,3 +1,4 @@
+import { passwordMaxLength } from "@/lib/password-policy.mjs";
 import type { Statement } from "@/lib/storage";
 import { paymentGate, bankAccounts } from "@/lib/pos-payments";
 import { database, bucket, mode, integrationSettings } from "@/lib/runtime";
@@ -646,7 +647,7 @@ export async function POST(request: Request) {
       );
       const team = await readTeam(id);
       if (op === "protect") {
-        const password = z.string().max(128).parse(data.current);
+        const password = z.string().max(passwordMaxLength).parse(data.current);
         await verifyOwnPassword(user, password);
         requireThat(
           data.password !== password,
@@ -680,7 +681,13 @@ export async function POST(request: Request) {
         id,
         op === "support-grant",
         op === "support-grant"
-          ? z.number().int().min(1).max(2).optional().parse(data.founderSlot)
+          ? z
+              .number()
+              .int()
+              .positive()
+              .max(2147483647)
+              .optional()
+              .parse(data.founderSlot)
           : undefined,
       );
       auditTarget = authorization.target;

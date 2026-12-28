@@ -36,6 +36,22 @@
         }
       },
       {
+        "label": "Lizzo • Gerar SQL do segundo fundador",
+        "type": "shell",
+        "command": "npm",
+        "args": ["run", "supabase:fundador"],
+        "options": {
+          "cwd": "${workspaceFolder:Lizzo · Homologação}"
+        },
+        "problemMatcher": [],
+        "presentation": {
+          "reveal": "always",
+          "focus": true,
+          "panel": "dedicated",
+          "clear": true
+        }
+      },
+      {
         "label": "Lizzo • Recompilar",
         "type": "shell",
         "command": "npm",

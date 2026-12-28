@@ -1,3 +1,4 @@
+import { validNewPassword } from "../lib/password-policy.mjs";
 import { randomBytes, randomUUID, scryptSync } from "node:crypto";
 import { z } from "zod";
 
@@ -14,11 +15,7 @@ export function adminSql(input, password, options = { slot: 1 }) {
           .parse(options.name)
       : "Titular Lizzo";
   const email = z.string().trim().max(254).email().parse(input).toLowerCase();
-  z.string()
-    .min(slot === 2 ? 12 : 6)
-    .max(128)
-    .refine((s) => !!s.trim())
-    .parse(password);
+  z.string().refine(validNewPassword).parse(password);
   const id = randomUUID();
   const salt = randomBytes(16);
   const hash = scryptSync(password, salt, 32, {

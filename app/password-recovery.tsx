@@ -1,4 +1,10 @@
 "use client";
+import {
+  passwordMinLength,
+  passwordMaxLength,
+  passwordHint,
+  validNewPassword,
+} from "@/lib/password-policy.mjs";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CheckCircle2, KeyRound, Mail, LoaderCircle } from "lucide-react";
 import { Mark, parse } from "./ui";
@@ -66,6 +72,8 @@ export function Recovery({ reset = false }: { reset?: boolean }) {
         await requestLink(String(fields.get("email")));
         show("sent");
       } else if (stage === "reset") {
+        if (!validNewPassword(String(fields.get("password"))))
+          throw Error(passwordHint);
         if (fields.get("password") !== fields.get("confirmation"))
           throw Error("A confirmação está diferente da nova senha.");
         await auth({
@@ -132,8 +140,8 @@ export function Recovery({ reset = false }: { reset?: boolean }) {
         )}
         {stage === "reset" && (
           <p>
-            Use de 6 a 128 caracteres. A nova senha encerra as sessões abertas
-            em todos os dispositivos.
+            {passwordHint} A nova senha encerra as sessões abertas em todos os
+            dispositivos.
           </p>
         )}
         {(stage === "request" || stage === "reset") && (
@@ -157,8 +165,8 @@ export function Recovery({ reset = false }: { reset?: boolean }) {
                   <input
                     name="password"
                     type="password"
-                    minLength={6}
-                    maxLength={128}
+                    minLength={passwordMinLength}
+                    maxLength={passwordMaxLength}
                     autoComplete="new-password"
                     required
                   />
@@ -168,8 +176,8 @@ export function Recovery({ reset = false }: { reset?: boolean }) {
                   <input
                     name="confirmation"
                     type="password"
-                    minLength={6}
-                    maxLength={128}
+                    minLength={passwordMinLength}
+                    maxLength={passwordMaxLength}
                     autoComplete="new-password"
                     required
                   />

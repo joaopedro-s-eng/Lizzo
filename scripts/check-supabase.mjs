@@ -13,6 +13,9 @@ try {
         and has_table_privilege(to_regclass('lizzo_app.wa_inbox'), 'INSERT')) as inbox_ok,
       exists(select 1 from lizzo_app.stage_admin where slot=1) as owner,
       exists(select 1 from lizzo_app.stage_admin where slot=2) as second_founder,
+      exists(select 1 from pg_proc p join pg_namespace n on p.pronamespace=n.oid
+        where n.nspname='lizzo_app' and p.proname='provision_account'
+        and has_function_privilege(p.oid,'EXECUTE')) as panel_ready,
       to_regclass('lizzo_app.stage_admin_user_uq') is not null as second_ready,
       has_table_privilege('lizzo_app.stage_admin', 'INSERT, UPDATE, DELETE') as can_promote,
       has_table_privilege('lizzo_app.companies', 'INSERT') as can_create,
@@ -50,6 +53,11 @@ try {
     console.warn("Etapa 07_whatsapp.sql pendente para a caixa do WhatsApp.");
   if (!row.second_ready)
     console.warn("Para um segundo fundador, aplique 08_segundo_fundador.sql.");
+  if (!row.panel_ready)
+    console.warn(
+      "Para criar contas pelo painel, aplique 09_contas_painel.sql.",
+    );
+  else console.log("Cadastro de contas pelo painel disponível.");
   if (row.second_founder) console.log("Segunda vaga de fundador ocupada.");
   console.log(
     row.owner

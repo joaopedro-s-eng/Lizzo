@@ -1,3 +1,4 @@
+import { checkPanel } from "../platform-accounts.mjs";
 import { startGoogleMock, stopGoogleMock } from "../google.mjs";
 import { enableMailbox, closeMailbox, nextLink } from "../mailbox.mjs";
 import assert from "node:assert/strict";
@@ -26,11 +27,14 @@ const applyLocal = (sql) =>
   });
 const second = randomUUID();
 const secondEmail = second + "@example.test";
-const secondPassword = randomUUID();
+const secondPassword = randomUUID().slice(0, 5) + "!";
 const secondProfile = { slot: 2, name: "José D'Ávila" };
 const founderSql = adminSql(secondEmail, secondPassword, secondProfile);
 assert(!founderSql.includes(secondPassword));
-assert.throws(() => adminSql(secondEmail, "curta", secondProfile));
+for (const password of ["curta", " ".repeat(6), "a".repeat(129)]) {
+  assert.throws(() => adminSql(secondEmail, password, secondProfile));
+  assert.throws(() => adminSql(secondEmail, password));
+}
 assert.throws(() =>
   adminSql(secondEmail, secondPassword, { ...secondProfile, slot: 3 }),
 );
@@ -336,8 +340,14 @@ try {
   await f.storeOp(
     f.stranger,
     "support-grant",
-    { confirm: true, founderSlot: 3 },
+    { confirm: true, founderSlot: 0 },
     400,
+  );
+  await f.storeOp(
+    f.stranger,
+    "support-grant",
+    { confirm: true, founderSlot: 3 },
+    409,
   );
   const grant2 = await f.storeOp(f.stranger, "support-grant", {
     confirm: true,
@@ -361,7 +371,13 @@ try {
   await f.get(second, f.company, 403);
   await f.credential({ action: "recover", email: secondEmail });
   const setupLink = await nextLink(second, url);
-  const ownSecret = randomUUID();
+  for (const password of ["curta", " ".repeat(6), "a".repeat(129)]) {
+    await f.credential(
+      { action: "reset", token: setupLink, password, confirmation: password },
+      400,
+    );
+  }
+  const ownSecret = randomUUID().repeat(4).slice(0, 128);
   await f.credential({
     action: "reset",
     token: setupLink,
@@ -377,9 +393,67 @@ try {
     ownerId,
   );
   console.log(
-    "PASS · Segundo fundador, login independente, troca por e-mail, escolha pelo cliente, revogação e recusa de terceira vaga",
+    "PASS · Segundo fundador, login independente, troca por e-mail, escolha pelo cliente, revogação e limite de duas vagas antes da etapa 09",
   );
 
+  const upgradePanel = () =>
+    psql("-f", "supabase/servidor/09_contas_painel.sql").trim();
+  assert.equal(upgradePanel(), "2");
+  assert.equal(upgradePanel(), "2");
+  assert.equal(
+    psql(
+      "-c",
+      "select has_table_privilege('lizzo_server','lizzo_app.stage_admin','INSERT,UPDATE,DELETE')",
+    ).trim(),
+    "f",
+  );
+  assert.equal(
+    psql(
+      "-c",
+      "select has_function_privilege('lizzo_server','lizzo_app.provision_account(text,text,text,text,text,text,text,text,boolean)','EXECUTE')",
+    ).trim(),
+    "t",
+  );
+  const actor = await checkPanel(
+    url + "/api",
+    f.headers(second).cookie,
+    ownSecret,
+    f.stranger,
+    f.company,
+    f.headers(f.stranger).cookie,
+  );
+  assert.equal(actor.slot, 3);
+  assert.equal(upgradePanel(), "4");
+  upgradeFounders();
+  const grant3 = await f.storeOp(f.stranger, "support-grant", {
+    confirm: true,
+    founderSlot: actor.slot,
+  });
+  assert.equal(grant3.support.activeSlot, 3);
+  assert.equal(
+    (
+      await fetch(url + "/api?id=" + f.company, {
+        headers: { cookie: actor.cookie },
+      })
+    ).status,
+    200,
+  );
+  await f.get(second, f.company, 403);
+  await f.storeOp(f.stranger, "support-revoke");
+  assert.equal(
+    (
+      await fetch(url + "/api?id=" + f.company, {
+        headers: { cookie: actor.cookie },
+      })
+    ).status,
+    403,
+  );
+  execFileSync(process.execPath, ["scripts/check-supabase.mjs"], {
+    stdio: "inherit",
+  });
+  console.log(
+    "PASS · Migração 09 repetível, terceiro fundador selecionável e revogação imediata",
+  );
   // Um link sintético expirado nunca pode abrir o formulário.
   const expired = randomUUID().replaceAll("-", "").repeat(2);
   const { createHash } = await import("node:crypto");

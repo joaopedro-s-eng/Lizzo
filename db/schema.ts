@@ -1,4 +1,5 @@
 import {
+  type AnySQLiteColumn,
   sqliteTable,
   text,
   integer,
@@ -72,12 +73,16 @@ export const access = sqliteTable(
   (t) => [uniqueIndex("membership").on(t.user, t.company)],
 );
 
-// This environment is reserved for a single, privately provisioned founder.
-export const stageAdmin = sqliteTable("stage_admin", {
-  slot: integer("slot").primaryKey(),
-  user: text("user").notNull(),
-  created: integer("created").notNull(),
-});
+// A primeira vaga é criada na instalação. Cada fundador ocupa uma vaga própria.
+export const stageAdmin = sqliteTable(
+  "stage_admin",
+  {
+    slot: integer("slot").primaryKey(),
+    user: text("user").notNull(),
+    created: integer("created").notNull(),
+  },
+  (t) => [uniqueIndex("stage_admin_user_uq").on(t.user)],
+);
 
 export const acceptance = sqliteTable(
   "acceptance",
@@ -93,25 +98,32 @@ export const acceptance = sqliteTable(
   (t) => [primaryKey({ columns: [t.company, t.checkId] })],
 );
 
-export const accounts = sqliteTable("accounts", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull(),
-  email: text("email").notNull().unique(),
-  salt: text("salt").notNull(),
-  hash: text("hash").notNull(),
-  representation: text("representation").notNull().default(""),
-  profileTicket: text("profile_ticket").unique(),
-  proposedName: text("proposed_name"),
-  proposedRole: text("proposed_role"),
-  profileExpires: integer("profile_expires"),
-  profileState: text("profile_state"),
-  profileUpdated: integer("profile_updated"),
-  profileActor: text("profile_actor"),
-  resetDigest: text("reset_digest").unique(),
-  resetExpires: integer("reset_expires"),
-  googleIdentity: text("google_identity").unique(),
-  created: integer("created").notNull(),
-});
+export const accounts = sqliteTable(
+  "accounts",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    email: text("email").notNull().unique(),
+    salt: text("salt").notNull(),
+    hash: text("hash").notNull(),
+    representation: text("representation").notNull().default(""),
+    profileTicket: text("profile_ticket").unique(),
+    proposedName: text("proposed_name"),
+    proposedRole: text("proposed_role"),
+    profileExpires: integer("profile_expires"),
+    profileState: text("profile_state"),
+    profileUpdated: integer("profile_updated"),
+    profileActor: text("profile_actor"),
+    resetDigest: text("reset_digest").unique(),
+    resetExpires: integer("reset_expires"),
+    googleIdentity: text("google_identity").unique(),
+    provisionedBy: text("provisioned_by").references(
+      (): AnySQLiteColumn => accounts.id,
+    ),
+    created: integer("created").notNull(),
+  },
+  (t) => [index("accounts_provisioned_by").on(t.provisionedBy)],
+);
 export const oauthRequests = sqliteTable(
   "oauth_requests",
   {

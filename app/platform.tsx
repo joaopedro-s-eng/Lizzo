@@ -21,6 +21,7 @@ import { SupportDesk } from "./support-chat";
 import { MessagesSquare } from "lucide-react";
 import { Mark, parse, post } from "./ui";
 import { Directory } from "./directory";
+import { PlatformAccounts } from "./platform-accounts";
 import { ReviewHub } from "./homologacao";
 import { ThemePicker } from "./theme";
 
@@ -95,6 +96,7 @@ export function PlatformHome({
   }
   const links = [
     { key: "home", label: "Empresas e clientes", Icon: UsersRound },
+    { key: "accounts", label: "Contas", Icon: ShieldCheck },
     { key: "models", label: "Modelos internos", Icon: Layers3 },
     { key: "leads", label: "Comercial", Icon: Inbox },
     { key: "chat", label: "Atendimento", Icon: MessagesSquare },
@@ -161,7 +163,7 @@ export function PlatformHome({
                 <MessagesSquare /> Iniciar atendimento
               </button>
             )}
-            {tab !== "leads" && (
+            {tab !== "leads" && tab !== "accounts" && (
               <button className="outline" disabled={busy} onClick={reload}>
                 <RefreshCw className={busy ? "spin" : ""} />
                 Atualizar lista
@@ -191,6 +193,8 @@ export function PlatformHome({
         )}
         {tab === "chat" ? (
           <SupportDesk key={chatId} data={data} initial={chatId} />
+        ) : tab === "accounts" ? (
+          <PlatformAccounts />
         ) : tab === "review" ? (
           <ReviewHub data={data} />
         ) : tab === "leads" ? (

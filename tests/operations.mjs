@@ -1,3 +1,4 @@
+import { checkPanel } from "./platform-accounts.mjs";
 import { googleMockEnabled, checkGoogle } from "./google.mjs";
 // Only addresses the loopback test server. All organizations and identities are test fixtures.
 import { nextLink, mailboxEnabled, assertNoMail } from "./mailbox.mjs";
@@ -1908,6 +1909,15 @@ if (!preset) {
     "PASS · Segundo login, permissões, nomes e códigos, layout individual, dois caixas, sangria e suprimento isolados, autoria",
   );
 }
+if (!preset)
+  await checkPanel(
+    api,
+    headers(owner).cookie,
+    pass,
+    stranger,
+    plan.company,
+    headers(stranger).cookie,
+  );
 await auth(stranger, "logout");
 console.log(
   "PASS · Plano mensal simulado por R$ 140, empresa em branco, isolamento e acesso do assinante",

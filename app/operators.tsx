@@ -1,4 +1,10 @@
 "use client";
+import {
+  passwordMinLength,
+  passwordMaxLength,
+  passwordHint,
+  validNewPassword,
+} from "@/lib/password-policy.mjs";
 import { useState, type FormEvent } from "react";
 import {
   KeyRound,
@@ -77,7 +83,7 @@ export function Gate({ logout }: { logout: () => void }) {
             name="password"
             autoComplete="current-password"
             required
-            maxLength={128}
+            maxLength={passwordMaxLength}
           />
         </label>
         {error && (
@@ -334,6 +340,13 @@ export function StaffDialog({
     e.preventDefault();
     const data = new FormData(e.currentTarget);
     const password = data.get("password");
+    if (
+      (password && !validNewPassword(String(password))) ||
+      (first && !validNewPassword(String(data.get("managerPassword"))))
+    ) {
+      fail(passwordHint);
+      return;
+    }
     if (type === "protect" && password !== data.get("confirm")) {
       fail("As senhas não coincidem.");
       return;
@@ -390,14 +403,14 @@ export function StaffDialog({
     <label>
       {person
         ? "Nova senha (deixe em branco para manter)"
-        : "Senha do perfil · mínimo de 6 caracteres"}
+        : `Senha do perfil · mínimo de ${passwordMinLength} caracteres`}
       <input
         name="password"
         type="password"
         autoComplete="new-password"
         required={!person}
-        minLength={6}
-        maxLength={128}
+        minLength={passwordMinLength}
+        maxLength={passwordMaxLength}
       />
     </label>
   );
@@ -495,7 +508,7 @@ export function StaffDialog({
                     autoComplete="current-password"
                     name="current"
                     required
-                    maxLength={128}
+                    maxLength={passwordMaxLength}
                   />
                 </label>
                 <div className="pos-pair">
@@ -506,8 +519,8 @@ export function StaffDialog({
                       autoComplete="new-password"
                       name="managerPassword"
                       required
-                      minLength={6}
-                      maxLength={128}
+                      minLength={passwordMinLength}
+                      maxLength={passwordMaxLength}
                     />
                   </label>
                   <label>
@@ -517,8 +530,8 @@ export function StaffDialog({
                       autoComplete="new-password"
                       name="confirm"
                       required
-                      minLength={6}
-                      maxLength={128}
+                      minLength={passwordMinLength}
+                      maxLength={passwordMaxLength}
                     />
                   </label>
                 </div>
@@ -958,6 +971,10 @@ export function Security({ operator = false }: { operator?: boolean }) {
             onSubmit={async (e) => {
               e.preventDefault();
               const fields = Object.fromEntries(new FormData(e.currentTarget));
+              if (!validNewPassword(String(fields.password))) {
+                fail(passwordHint);
+                return;
+              }
               work(true);
               fail("");
               try {
@@ -999,18 +1016,18 @@ export function Security({ operator = false }: { operator?: boolean }) {
                 name="current"
                 autoComplete="current-password"
                 required
-                maxLength={128}
+                maxLength={passwordMaxLength}
               />
             </label>
             <label>
-              Nova senha · mínimo de 6 caracteres
+              Nova senha · mínimo de {passwordMinLength} caracteres
               <input
                 type="password"
                 name="password"
                 autoComplete="new-password"
-                minLength={6}
+                minLength={passwordMinLength}
                 required
-                maxLength={128}
+                maxLength={passwordMaxLength}
               />
             </label>
             <label>
@@ -1019,9 +1036,9 @@ export function Security({ operator = false }: { operator?: boolean }) {
                 type="password"
                 name="confirm"
                 autoComplete="new-password"
-                minLength={6}
+                minLength={passwordMinLength}
                 required
-                maxLength={128}
+                maxLength={passwordMaxLength}
               />
             </label>
             {error && (

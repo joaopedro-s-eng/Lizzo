@@ -68,6 +68,7 @@ export function upgradeProfiles(folder) {
   });
   if(JSON.parse(query("--command","PRAGMA table_info(wa_inbox)"))[0].results.length)names.add("wa_inbox");
   upgrades.push({file:"0007_whatsapp",fields:["wa_inbox"]});
+  upgrades.push({ file: "0008_contas_painel", fields: ["provisioned_by"] });
   const pending = upgrades.filter(({ fields }) => {
     const existing = fields.filter((field) => names.has(field));
     if (existing.length && existing.length !== fields.length)

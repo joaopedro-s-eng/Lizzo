@@ -1,3 +1,8 @@
+import {
+  passwordMaxLength,
+  validNewPassword,
+  passwordHint,
+} from "@/lib/password-policy.mjs";
 import type { Statement } from "@/lib/storage";
 import { database as db, mode, clientAddress, deferMail } from "@/lib/runtime";
 import {
@@ -65,7 +70,7 @@ export async function profile(r: Request): Promise<Profile | null> {
   const binding = await boundary(r);
   const row = await db()
     .prepare(
-      `SELECT a.id, a.email, a.name, a.representation, EXISTS(SELECT 1 FROM stage_admin WHERE slot IN (1,2) AND "user"=a.id) AS owner FROM sessions s JOIN accounts a ON a.id=s.account WHERE s.digest=? AND s.binding=? AND s.expires>?`,
+      `SELECT a.id, a.email, a.name, a.representation, EXISTS(SELECT 1 FROM stage_admin WHERE slot>0 AND "user"=a.id) AS owner FROM sessions s JOIN accounts a ON a.id=s.account WHERE s.digest=? AND s.binding=? AND s.expires>? AND a.hash NOT LIKE 'initial:%'`,
     )
     .bind(key, binding, Date.now())
     .first<{
@@ -154,7 +159,7 @@ export async function issueSession(
   writes.push(
     db()
       .prepare(
-        "INSERT INTO sessions(digest,account,binding,expires) SELECT ?,id,?,? FROM accounts WHERE id=?" +
+        "INSERT INTO sessions(digest,account,binding,expires) SELECT ?,id,?,? FROM accounts WHERE id=? AND hash NOT LIKE 'initial:%' " +
           condition +
           (mode() === "postgres" ? " FOR UPDATE" : ""),
       )
@@ -175,7 +180,7 @@ export async function verifyOwnPassword(user: Profile, password: string) {
     account &&
       timingSafeEqual(
         derive(password, account.salt),
-        Buffer.from(account.hash, "hex"),
+        passwordBytes(account.hash),
       ),
     "Confira a senha atual do Lizzo.",
     403,
@@ -221,6 +226,11 @@ export async function throttle(
     429,
   );
 }
+// O prefixo marca a credencial provisória, sem mudar o algoritmo de derivação.
+// A conta não pode emitir sessões enquanto o prefixo existir.
+function passwordBytes(hash: string) {
+  return Buffer.from(hash.replace(/^initial:/, ""), "hex");
+}
 const resetToken = z.string().regex(/^[a-f0-9]{64}$/);
 const resetKey = (token: string) => digest("recovery:" + token);
 const invalidLink =
@@ -233,8 +243,8 @@ const recoveryInput = z.discriminatedUnion("action", [
     .object({
       action: z.literal("reset"),
       token: resetToken,
-      password: z.string().min(6).max(128),
-      confirmation: z.string().min(6).max(128),
+      password: z.string().refine(validNewPassword),
+      confirmation: z.string().refine(validNewPassword),
     })
     .strict(),
 ]);
@@ -296,7 +306,7 @@ async function recover(r: Request, raw: unknown, binding: string) {
   requireThat(
     !timingSafeEqual(
       derive(data.password, account.salt),
-      Buffer.from(account.hash, "hex"),
+      passwordBytes(account.hash),
     ),
     "Escolha uma senha diferente da anterior.",
   );
@@ -321,10 +331,12 @@ async function recover(r: Request, raw: unknown, binding: string) {
 }
 
 const input = z.object({
-  action: z.enum(["setup", "register", "login", "signup"]),
+  action: z.enum(["setup", "register", "login", "signup", "first-access"]),
   email: emailField,
-  password: z.string().min(1).max(128),
+  password: z.string().min(1).max(passwordMaxLength),
   name: title.optional(),
+  next: z.string().max(passwordMaxLength).optional(),
+  confirmation: z.string().max(passwordMaxLength).optional(),
   token: z.string().uuid().optional(),
 });
 const errorText = "E-mail ou senha inválidos.";
@@ -406,22 +418,50 @@ export async function authenticate(r: Request) {
       .first<Account>();
     let id: string;
     const writes: Statement[] = [];
-    if (data.action === "login") {
+    let sessionHash = account?.hash;
+    if (data.action === "login" || data.action === "first-access") {
       const actual = derive(
         data.password,
         account?.salt || randomBytes(16).toString("hex"),
       );
       requireThat(
-        account && timingSafeEqual(actual, Buffer.from(account.hash, "hex")),
+        account && timingSafeEqual(actual, passwordBytes(account.hash)),
         errorText,
         401,
       );
       id = account.id;
+      const pending = account.hash.startsWith("initial:");
+      if (pending && data.action === "login")
+        return reply({ signedIn: false, mustChangePassword: true });
+      if (data.action === "first-access") {
+        requireThat(
+          pending,
+          "A senha inicial já foi substituída. Entre normalmente.",
+          409,
+        );
+        requireThat(data.next && validNewPassword(data.next), passwordHint);
+        requireThat(
+          data.next === data.confirmation,
+          "As senhas não coincidem.",
+        );
+        requireThat(
+          data.next !== data.password,
+          "Escolha uma senha diferente da inicial.",
+        );
+        const salt = randomBytes(16).toString("hex");
+        sessionHash = derive(data.next, salt).toString("hex");
+        // A guarda do hash também impede duas ativações concorrentes.
+        writes.push(
+          db()
+            .prepare(
+              "UPDATE accounts SET salt=?,hash=?,reset_digest=NULL,reset_expires=NULL WHERE id=? AND hash=?",
+            )
+            .bind(salt, sessionHash, id, account.hash),
+        );
+      }
     } else {
-      requireThat(
-        data.password.length >= 6 && data.name,
-        "Informe o nome e uma senha de 6 a 128 caracteres.",
-      );
+      requireThat(data.name, "Informe o nome.");
+      requireThat(validNewPassword(data.password), passwordHint);
       if (data.action === "setup") {
         requireThat(
           await canSetup(r),
@@ -470,7 +510,7 @@ export async function authenticate(r: Request) {
       binding,
       id,
       writes,
-      account ? { hash: account.hash } : null,
+      sessionHash ? { hash: sessionHash } : null,
       data.email,
     );
     return reply({ signedIn: true }, r, token);

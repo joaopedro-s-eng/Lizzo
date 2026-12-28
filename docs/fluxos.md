@@ -15,7 +15,7 @@ Este documento descreve a versão para **homologação com dados fictícios**. P
 | Usuário autenticado sem empresa | Tela de acesso limitado | Pode abrir o perfil, ver o plano ou trocar de conta. Um convite válido permite ingressar em uma empresa. |
 | Quem abriu um link de convite | Confirmação de convite após login | Vinculação somente depois de aceitar. Voltar descarta o convite pendente nesse navegador. |
 
-A plataforma aceita [dois fundadores com contas independentes](segundo-fundador.md). `stage_admin` é a fonte dessa permissão. O cargo escrito no perfil e o endereço digitado no navegador não promovem ninguém. Visitar `/administracao` com uma conta de cliente mantém os direitos dessa conta.
+Em [Administração → Contas](segundo-fundador.md), qualquer fundador ativo pode criar uma conta comum ou outro fundador após confirmar a própria senha. A conta criada só recebe sessão após trocar a senha inicial. Nenhuma empresa é vinculada automaticamente. `stage_admin` é a fonte dessa permissão. O cargo escrito no perfil e o endereço digitado no navegador não promovem ninguém. Visitar `/administracao` com uma conta de cliente mantém os direitos dessa conta.
 
 ### Acesso com Google
 
@@ -41,7 +41,7 @@ O [login pelo Supabase Auth](google.md) e a senha usam as mesmas permissões. Um
 
 **Plano Essencial.** A pessoa entra por Assinar, cria a conta ou usa uma existente, informa empresa e categoria, confirma a simulação e entra no ambiente vazio. A referência de preço é R$ 140 por mês. Nenhum valor é cobrado. A operação cria empresa, assinatura simulada e acesso do gestor na mesma transação. Repetir mantém a empresa da conta. Os 12 recursos de gestão estão incluídos. A seleção inicial segue o ramo escolhido. A área Configurações permite ao dono configurar módulos, nomes, campos, marca e cores. Desativar preserva os registros e remove a permissão correspondente da equipe e dos convites pendentes. Reativar exige redistribuir essa permissão em Acessos. Hoje há uma assinatura simulada por conta. Convites para outros ambientes são independentes.
 
-**Suporte do fundador.** Na própria loja, só o dono pode usar Acessos → Autorizar suporte → escolher o fundador → Autorizar por 24 horas. O servidor confirma a conta selecionada e substitui o convite ou acesso anterior dela nesta empresa. O outro fundador não herda a autorização. O fundador atualiza Empresas e clientes, abre os detalhes e escolhe Abrir com suporte autorizado. Pode configurar a marca, os campos e módulos e operar os registros. O dono mantém a gestão da equipe e vê até dez alterações e autorizações recentes. Encerrar suporte bloqueia novas requisições. O prazo também é verificado no servidor. Um convite comum jamais libera Personalização.
+**Suporte do fundador.** Na própria loja, só o dono pode usar Acessos → Autorizar suporte → escolher o fundador → Autorizar por 24 horas. O servidor confirma a conta selecionada e substitui o convite ou acesso anterior dela nesta empresa. Os demais fundadores não herdam a autorização. O fundador atualiza Empresas e clientes, abre os detalhes e escolhe Abrir com suporte autorizado. Pode configurar a marca, os campos e módulos e operar os registros. O dono mantém a gestão da equipe e vê até dez alterações e autorizações recentes. Encerrar suporte bloqueia novas requisições. O prazo também é verificado no servidor. Um convite comum jamais libera Personalização.
 
 **Homologação.** A aba fica no painel principal do fundador. Selecione um exemplo ou modelo interno e abra o roteiro para registrar ou exportar resultados. Empresas de clientes ficam fora do seletor, mesmo com suporte autorizado.
 
@@ -92,7 +92,7 @@ Os dados de sessão têm resposta privada sem cache. As operações autenticadas
 ## 7. Próximos fluxos, em ordem sugerida
 
 1. **Identidade.** Homologar o retorno real do Google, validar a entrega do link de recuperação, verificar a caixa postal no cadastro com senha e exigir segundo fator para administradores.
-2. **Equipe e suporte.** Separar leitura de escrita, adicionar validade ao convite comum já aceito, motivo e histórico detalhado. O suporte do fundador já tem autorização explícita, validade e revogação. As duas contas de fundador já usam credenciais individuais.
+2. **Equipe e suporte.** Separar leitura de escrita, adicionar validade ao convite comum já aceito, motivo e histórico detalhado. O suporte do fundador já tem autorização explícita, validade e revogação. Cada fundador usa credenciais individuais.
 3. **Entrega personalizada.** Formalizar o responsável pela empresa. Aplicar uma versão de modelo aprovada pelo cliente sem copiar dados operacionais. Exibir diferenças, registrar aceite e permitir reverter a configuração sem perder registros.
 4. **Privacidade e segurança.** Implementar as pendências descritas no guia de privacidade, com teste de restauração, revisão independente de autorização e registro de decisões antes de qualquer uso real.
 5. **Integrações.** Planejar cobrança e conciliação em ambiente de testes, notificações idempotentes, emissão e cancelamento fiscal, renovação e suspensão. Avaliar IA separadamente com escopo mínimo e autorização por empresa. Esses fluxos ainda não estão ativos.

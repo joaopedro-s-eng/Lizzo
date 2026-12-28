@@ -2,7 +2,7 @@
 
 28 de dezembro de 2026 · Homologação local com dados fictícios
 
-A atualização inclui [controle de pagamento, Pix e impressão térmica](frente-caixa.md), [som dos avisos do suporte](central-atendimento.md#avisos-no-canto-da-tela) e [dois fundadores](segundo-fundador.md). O Pix real exige uma integração bancária por empresa. A conferência de cartão, boleto e transferência continua manual. Os comprovantes são não fiscais.
+A atualização inclui [controle de pagamento, Pix e impressão térmica](frente-caixa.md), [som dos avisos do suporte](central-atendimento.md#avisos-no-canto-da-tela) e [cadastro de contas e fundadores pelo painel](segundo-fundador.md). O Pix real exige uma integração bancária por empresa. A conferência de cartão, boleto e transferência continua manual. Os comprovantes são não fiscais.
 
 ## O que mudou para cada perfil
 
@@ -35,7 +35,8 @@ O chat manteve o desenho existente. O registro da venda conserva o valor origina
 
 - Os 27 testes unitários passaram, assim como a verificação de configuração, a checagem de tipos e os dois builds. O lint registrou nove avisos sobre imagens e navegação, sem erros.
 - No navegador, o caixa somou R$ 12,90 de Pix simulado, R$ 5 em espécie e R$ 13,70 no débito. A impressão de quitação do fiado de R$ 18,70 ficou bloqueada até a segunda baixa. O fechamento exibiu R$ 31,60 de entradas e R$ 5 de saldo físico. O aviso do chat soou uma vez e respeitou a preferência de silenciar.
-- A migração 08 foi aplicada mais de uma vez em PostgreSQL temporário. Os testes confirmaram as duas contas, a preservação do primeiro fundador, a recuperação por e-mail de teste, a seleção de suporte por pessoa e a recusa de uma terceira vaga. No navegador, o dono da loja escolheu o segundo fundador e encerrou o acesso.
+- A migração 08 foi aplicada mais de uma vez em PostgreSQL temporário. Os testes confirmaram as duas contas, a preservação do primeiro fundador, a recuperação por e-mail de teste, a seleção de suporte por pessoa e o limite antigo de duas vagas antes da etapa 09. No navegador, o dono da loja escolheu o segundo fundador e encerrou o acesso.
+- A etapa 09 permite novos fundadores. Os testes com D1 e PostgreSQL temporários cobrem cadastro de contas, confirmação de senha, recusa de e-mail repetido, primeiro acesso e isolamento entre empresas. A suíte PostgreSQL verifica também a reaplicação da migração e a concessão e revogação do suporte ao terceiro fundador.
 - A homologação verificou uma base D1 isolada, sua restauração e a versão Next.js em PostgreSQL 16 temporário. A verificação de migração comparou o conteúdo persistido e os identificadores dos registros antes e depois da atualização.
 - No Chrome, uma entrada por XML elevou o saldo de 1 para 4 unidades. A entrada manual seguinte levou o saldo a 10. O cenário de estorno misto terminou com diferença de R$ 0,00 no fechamento.
 - O PDF de 15 etiquetas ocupou duas folhas A4. A página individual foi renderizada a 300 dpi e a leitura digital do EAN-13 coincidiu com o cadastro. A impressão física permanece pendente.
@@ -63,7 +64,7 @@ npm run test:netlify
 ## Antes de enviar para o GitHub
 
 1. Confirme o backup e a versão do banco. O push na main aciona o projeto conectado da Netlify. O deploy não executa SQL.
-2. Em uma instalação já atualizada até a etapa 05, confira no [guia do servidor](../supabase/servidor/README.md) se faltam [06, mídias do atendimento](../supabase/servidor/06_midias_atendimento.sql), [07, caixa do WhatsApp](../supabase/servidor/07_whatsapp.sql) ou [08, segunda vaga de fundador](../supabase/servidor/08_segundo_fundador.sql). Aplique somente as pendentes, em ordem e em consultas separadas. Não recrie o titular ou a senha do banco. Etiquetas e baixas parciais usam os registros atuais.
+2. Em uma instalação já atualizada até a etapa 05, confira no [guia do servidor](../supabase/servidor/README.md) se faltam [06, mídias do atendimento](../supabase/servidor/06_midias_atendimento.sql), [07, caixa do WhatsApp](../supabase/servidor/07_whatsapp.sql), [08, segunda vaga de fundador](../supabase/servidor/08_segundo_fundador.sql) ou [09, contas pelo painel](../supabase/servidor/09_contas_painel.sql). Aplique somente as pendentes, em ordem e em consultas separadas. Não recrie o titular ou a senha do banco. Etiquetas e baixas parciais usam os registros atuais.
 3. Com a conexão segura configurada, `npm run supabase:check` reconhece 13 tabelas antes de 07 e 14 depois. A etapa 06 só altera os tipos de mídia. Na Netlify, revise as variáveis do ambiente de produção e a branch de publicação.
 4. Revise a lista do commit. Mantenha segredos, backups, dados de clientes e variáveis locais fora do Git. Confira os dois builds e só então envie a main.
 5. Após a publicação, verifique o commit exibido na Netlify e teste login, saída, tema, impressão, uma baixa parcial e seu estorno com dados fictícios. Confira também uma segunda conta sem acesso à loja.

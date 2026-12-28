@@ -45,9 +45,13 @@ Use essa URI sem parâmetros no fim. A aplicação valida o certificado TLS das 
 
 Uma consulta que procura apenas `accounts` fora do esquema correto pode falhar mesmo com a tabela `lizzo_app.accounts` já criada. Descarte o texto antigo do editor e abra uma nova consulta com o primeiro arquivo atualizado. Ele identifica todas as tabelas pelo nome completo e ativa a RLS explicitamente. Se retornar **12 | 12 | 12**, prossiga para o segundo arquivo apenas se ainda não gerou a senha. Se indicar instalação incompleta, pare e verifique a mensagem. Não apague as tabelas.
 
-### Segunda vaga de fundador
+### Contas e fundadores
 
-Para habilitar o segundo fundador em uma instalação existente, execute [08_segundo_fundador.sql](08_segundo_fundador.sql). O arquivo altera as restrições da tabela já existente e preserva os acessos. O instalador atual já inclui essas restrições. Em seguida, publique o código atualizado e siga o [passo a passo da segunda conta](../../docs/segundo-fundador.md). O comando `npm run supabase:fundador` aceita uma senha escolhida no terminal. Com `-- --por-email`, a pessoa define a senha pelo fluxo de recuperação depois de o SQL ser aplicado.
+Em uma instalação anterior à etapa 08, aplique [08_segundo_fundador.sql](08_segundo_fundador.sql). O instalador 01 atual já inclui a segunda vaga. Em todas as instalações, execute [09_contas_painel.sql](09_contas_painel.sql) em uma nova consulta antes de publicar esta versão. O arquivo preserva as contas e senhas, registra o criador das novas contas e habilita múltiplos fundadores. A consulta final informa a quantidade de fundadores, que pode ser zero em uma instalação nova.
+
+A etapa 09 mantém o papel `lizzo_server` sem escrita direta em `stage_admin`. A função privada `lizzo_app.provision_account` só pode ser chamada pela aplicação com o papel do servidor ou por um administrador do banco. Mantenha o esquema fora da Data API. Com a conexão configurada, confirme a mensagem **Cadastro de contas pelo painel disponível** em `npm run supabase:check`.
+
+Com o titular criado, use **Administração → Contas → Nova conta**. Confira o [fluxo de criação, troca inicial e autorização de suporte](../../docs/segundo-fundador.md). O comando opcional `npm run supabase:fundador` continua restrito à segunda vaga livre.
 
 ## 3. Crie o primeiro titular e confira a conexão
 

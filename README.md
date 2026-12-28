@@ -5,7 +5,7 @@ Lizzo é um sistema de gestão modular e multiempresa. Cada negócio tem seus pr
 O fundador entra em **Empresas e clientes**. A lista mostra a empresa, o responsável da assinatura, o plano e a situação de acesso. O Mercado Aurora fica como ambiente interno e não é atribuído ao fundador. Só o titular do perfil pode editar seu nome e cargo. A senha da conta é redefinida por link de uso único enviado ao e-mail. As senhas dos perfis internos são separadas.
 
 - [Revisão da integração, pendências e roteiro para publicar a main](docs/revisao-integrada.md)
-- [Cadastrar um segundo fundador e conferir o acesso de suporte](docs/segundo-fundador.md)
+- [Criar contas e fundadores pelo painel e conferir o primeiro acesso](docs/segundo-fundador.md)
 - [Frente de caixa, leitor, pagamento e comprovante](docs/frente-caixa.md)
 - [Revisão da grade, testes e pendências de estoque](docs/revisao-grade.md)
 - [Etiquetas de preço, modelos, importação e impressão](docs/etiquetas.md)
@@ -24,7 +24,7 @@ O fundador entra em **Empresas e clientes**. A lista mostra a empresa, o respons
 - [Banco sob demanda, inatividade e teste opcional do Neon](docs/banco-sob-demanda.md)
 - [Análise das próximas etapas para equipe, PDV, arquivos e integrações](docs/arquitetura.md)
 
-**Antes de publicar**, faça backup. Em uma instalação com titular cadastrado, aplique no banco de homologação somente as etapas pendentes, nesta ordem — [03_perfis.sql](supabase/servidor/03_perfis.sql), [04_recuperacao.sql](supabase/servidor/04_recuperacao.sql), [05_google.sql](supabase/servidor/05_google.sql), [06_midias_atendimento.sql](supabase/servidor/06_midias_atendimento.sql), [07_whatsapp.sql](supabase/servidor/07_whatsapp.sql) e [08_segundo_fundador.sql](supabase/servidor/08_segundo_fundador.sql). A etapa 06 habilita gravações em instalações PostgreSQL anteriores. A etapa 07 cria a caixa de mensagens do WhatsApp. A etapa 08 habilita a segunda vaga de fundador sem criar contas. Valide a recuperação por e-mail e o login com senha antes de ativar o Google. O modo local atualiza o D1 ao iniciar, sem SQL remoto.
+**Antes de publicar**, faça backup. Em uma instalação com titular cadastrado, aplique no banco de homologação somente as etapas pendentes, nesta ordem — [03_perfis.sql](supabase/servidor/03_perfis.sql), [04_recuperacao.sql](supabase/servidor/04_recuperacao.sql), [05_google.sql](supabase/servidor/05_google.sql), [06_midias_atendimento.sql](supabase/servidor/06_midias_atendimento.sql), [07_whatsapp.sql](supabase/servidor/07_whatsapp.sql), [08_segundo_fundador.sql](supabase/servidor/08_segundo_fundador.sql) e [09_contas_painel.sql](supabase/servidor/09_contas_painel.sql). A etapa 06 habilita gravações em instalações PostgreSQL anteriores. A etapa 07 cria a caixa de mensagens do WhatsApp. A etapa 08 prepara a segunda vaga. A etapa 09 habilita **Administração → Contas → Nova conta**, com múltiplos fundadores e troca obrigatória da senha inicial. Ambas preservam as contas existentes. Só o dono da loja pode autorizar o acesso de suporte. Valide a recuperação por e-mail e o login com senha antes de ativar o Google. O modo local atualiza o D1 ao iniciar, sem SQL remoto.
 
 **Para testar em dupla pela internet**, siga o [guia de homologação com Netlify, GitHub e Supabase](supabase/servidor/README.md). A versão online usa Next.js, PostgreSQL e login próprio. A versão local abaixo usa Cloudflare D1 e R2. As duas instalações mantêm dados independentes.
 

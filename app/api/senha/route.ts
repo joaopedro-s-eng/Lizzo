@@ -1,3 +1,8 @@
+import {
+  passwordMaxLength,
+  validNewPassword,
+  passwordHint,
+} from "@/lib/password-policy.mjs";
 import { z } from "zod";
 import { timingSafeEqual } from "node:crypto";
 import { database } from "@/lib/runtime";
@@ -22,9 +27,9 @@ export async function POST(req: Request) {
     const input = z
       .object({
         target: z.enum(["account", "owner", "seat"]),
-        current: z.string().min(1).max(128),
-        password: z.string().min(6).max(128),
-        confirm: z.string().max(128),
+        current: z.string().min(1).max(passwordMaxLength),
+        password: z.string().refine(validNewPassword),
+        confirm: z.string().max(passwordMaxLength),
         operatorId: z.string().optional(),
       })
       .parse(await req.json());
@@ -92,7 +97,7 @@ export async function POST(req: Request) {
     return e instanceof BusinessError
       ? response({ error: e.message }, e.status)
       : response(
-          { error: "Confira os campos e use de 6 a 128 caracteres." },
+          { error: "Confira os campos. " + passwordHint },
           e instanceof z.ZodError ? 400 : 500,
         );
   }

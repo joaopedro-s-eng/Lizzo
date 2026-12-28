@@ -1,3 +1,4 @@
+import { passwordMaxLength, validNewPassword } from "@/lib/password-policy.mjs";
 import { z } from "zod";
 import { database } from "@/lib/runtime";
 import { BusinessError, requireThat } from "./operations";
@@ -31,7 +32,7 @@ const derive = (password: string, salt: string) =>
     maxmem: 32 * 1024 * 1024,
   });
 export function secret(password: unknown): Secret {
-  const value = z.string().min(6).max(128).parse(password);
+  const value = z.string().refine(validNewPassword).parse(password);
   const salt = randomBytes(16).toString("hex");
   return { salt, hash: derive(value, salt).toString("hex"), version: uid() };
 }
@@ -179,7 +180,7 @@ export function editTeam(
       active: z.boolean(),
       modules: z.array(z.string()).max(70),
       rights: z.array(z.string()).max(30),
-      password: z.string().max(128).optional(),
+      password: z.string().max(passwordMaxLength).optional(),
     })
     .parse(body.seat);
   const prior = team.people.find((p) => p.id === v.id);

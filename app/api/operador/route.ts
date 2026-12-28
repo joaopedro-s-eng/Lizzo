@@ -1,3 +1,4 @@
+import { passwordMaxLength } from "@/lib/password-policy.mjs";
 import { z } from "zod";
 import { profile, sessionDigest, throttle } from "@/lib/auth";
 import { database } from "@/lib/runtime";
@@ -36,7 +37,7 @@ export async function POST(request: Request) {
         .object({
           action: z.literal("login"),
           login: z.string().trim().min(1).max(64),
-          password: z.string().min(1).max(128),
+          password: z.string().min(1).max(passwordMaxLength),
         })
         .parse(body);
       await throttle("seat:" + user.key, 30, 60000);

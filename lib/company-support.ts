@@ -14,7 +14,7 @@ async function supportContacts(company: string) {
         `SELECT f.slot, u.name, u.id, u.email, a.expires
        FROM stage_admin f JOIN accounts u ON u.id=f."user"
        LEFT JOIN access a ON a."user"=f."user" AND a.company=? AND a.allowed=? AND a.expires>?
-       WHERE f.slot IN (1,2) ORDER BY f.slot`,
+       WHERE f.slot>0 AND u.hash NOT LIKE 'initial:%' ORDER BY f.slot`,
       )
       .bind(company, supportAccess, Date.now())
       .all<{
@@ -33,7 +33,7 @@ export async function supportInfo(company: string): Promise<SupportInfo> {
   const events = await database()
     .prepare(
       `SELECT o.revision,o.created,o.action,o.module,f.slot
-       FROM operations o LEFT JOIN stage_admin f ON f."user"=o.author AND f.slot IN (1,2)
+       FROM operations o LEFT JOIN stage_admin f ON f."user"=o.author AND f.slot>0
        WHERE o.company=? AND (o.action IN ('support-grant','support-revoke') OR f.slot IS NOT NULL)
        ORDER BY o.revision DESC LIMIT 10`,
     )
