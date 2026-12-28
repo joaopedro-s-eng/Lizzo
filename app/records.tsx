@@ -1,4 +1,5 @@
 "use client";
+import { CheckoutButton } from "./checkout-button";
 import { RegisterPick, registersOf } from "./operators";
 import { useState, type FormEvent } from "react";
 import { CircleCheck } from "lucide-react";
@@ -228,6 +229,7 @@ export function Records({ kind }: { kind: string }) {
           </p>
         </div>
         <div className="toolbar flex wrap">
+          {kind === "sales" && <CheckoutButton />}
           {kind === "sales" &&
             c.enabled.includes("clients") &&
             c.enabled.includes("finance") && (
@@ -1706,6 +1708,8 @@ export function Details({ item: e }: { item: Entry }) {
           </div>
         </>
       )}
+      {(kind === "clients" || (kind === "stock" && !!e.quantity)) &&
+        e.status !== "Arquivado" && <CheckoutButton item={e} />}
       {kind === "stock" && e.status !== "Arquivado" && (
         <div className="flex wrap">
           {hasFeature(c, "labels") && (

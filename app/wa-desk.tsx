@@ -428,11 +428,20 @@ export function ChatPopup({
               created: number;
               author: string;
               text?: string;
+              closure?: { closedAt: number; rating?: number };
               staff: boolean;
             }>;
           };
           const msg = messages?.at(-1);
-          if (msg)
+          if (msg?.closure)
+            check(
+              company,
+              msg.closure.closedAt,
+              "Atendimento finalizado",
+              "Como foi o atendimento? Dê uma nota de 1 a 5.",
+              !msg.closure.rating,
+            );
+          else if (msg)
             check(
               company,
               msg.created,

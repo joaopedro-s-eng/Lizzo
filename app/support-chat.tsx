@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
+  CircleCheck,
+  Star,
   Check,
   Headset,
   LoaderCircle,
@@ -24,11 +26,18 @@ type Message = {
   staff: boolean;
   text: string;
   photo: boolean;
+  closure?: {
+    closedAt: number;
+    closedBy: string;
+    rating?: number;
+    ratedAt?: number;
+  };
   media?: "audio" | "video" | "image";
 };
 type Thread = { messages: Message[]; phone: string; customerPhone?: string };
 type Preview = {
   company: string;
+  closed?: boolean;
   created: number;
   staff: boolean;
   preview: string;
@@ -117,15 +126,17 @@ function InternalDesk({
   const [reading, setReading] = useState(!!initial);
   const finder = useRef<HTMLInputElement>(null);
   const [recent, setRecent] = useState<Preview[]>([]);
+  const listVersion = useRef(0);
   const [error, setError] = useState("");
   useEffect(() => {
     let live = true;
     async function reload() {
+      const version = ++listVersion.current;
       try {
         const rows = await parse<Preview[]>(
           await fetch("/api/atendimento", { cache: "no-store" }),
         );
-        if (live) {
+        if (live && version === listVersion.current) {
           setRecent(rows);
           setToday(day(Date.now()));
           setError("");
@@ -157,7 +168,11 @@ function InternalDesk({
     return (
       normalize(c.name + " " + (c.contact ?? "")).includes(normalize(query)) &&
       (filter === "Todas" ||
-        (filter === "Pendentes" ? last?.staff === false : !last))
+        (filter === "Encerradas"
+          ? last?.closed
+          : filter === "Pendentes"
+            ? last?.staff === false
+            : !last))
     );
   });
   return (
@@ -195,7 +210,7 @@ function InternalDesk({
             )}
           </div>
           <div className="chat-tabs">
-            {["Todas", "Pendentes", "Novas"].map((k) => (
+            {["Todas", "Pendentes", "Novas", "Encerradas"].map((k) => (
               <button
                 key={k}
                 aria-pressed={filter === k}
@@ -251,9 +266,11 @@ function InternalDesk({
                   ? "Nenhuma empresa assinante."
                   : query
                     ? "Nenhuma empresa encontrada."
-                    : filter === "Pendentes"
-                      ? "Nenhuma resposta pendente."
-                      : "Todas as empresas já têm conversa."}
+                    : filter === "Encerradas"
+                      ? "Nenhum atendimento encerrado."
+                      : filter === "Pendentes"
+                        ? "Nenhuma resposta pendente."
+                        : "Todas as empresas já têm conversa."}
               </p>
             )}
           </div>
@@ -267,23 +284,26 @@ function InternalDesk({
             name={active.name}
             contact={active.contact}
             back={() => setReading(false)}
-            sent={(m) =>
+            sent={(m) => {
+              listVersion.current++;
               setRecent((prev) => [
                 {
                   company: active.id,
-                  staff: m.staff,
-                  created: m.created,
-                  preview:
-                    m.text ||
-                    (m.media === "audio"
-                      ? "Áudio"
-                      : m.media === "video"
-                        ? "Gravação da tela"
-                        : "Foto"),
+                  staff: m.closure ? true : m.staff,
+                  closed: !!m.closure,
+                  created: m.closure?.closedAt ?? m.created,
+                  preview: m.closure
+                    ? "Encerrado · Aguardando avaliação"
+                    : m.text ||
+                      (m.media === "audio"
+                        ? "Áudio"
+                        : m.media === "video"
+                          ? "Gravação da tela"
+                          : "Foto"),
                 },
                 ...prev.filter((r) => r.company !== active.id),
-              ])
-            }
+              ]);
+            }}
           />
         ) : (
           <div className="chat-empty">
@@ -324,12 +344,19 @@ export function SupportChat({
   const input = useRef<HTMLInputElement>(null),
     log = useRef<HTMLDivElement>(null);
   const generation = useRef(0);
-  const last = thread?.messages.at(-1)?.id;
+  const lastMessage = thread?.messages.at(-1);
+  const last = lastMessage?.id;
+  const closed = lastMessage?.closure?.closedAt;
+  const [closing, confirmClose] = useState("");
+  const [review, chooseRating] = useState<{ id: string; score: number }>();
   const [recording, record] = useState(false),
     [draft, setDraft] = useState("");
   const destination = admin ? thread?.customerPhone : thread?.phone;
   const needsText =
-    !admin && !last && !!photo && !photo.type.startsWith("image/");
+    !admin &&
+    (!last || !!closed) &&
+    !!photo &&
+    !photo.type.startsWith("image/");
   const [panel, panelSet] = useState("");
   const [term, find] = useState("");
   const [preview, setPreview] = useState("");
@@ -343,7 +370,7 @@ export function SupportChat({
   useEffect(() => {
     if (log.current && follow.current)
       log.current.scrollTop = log.current.scrollHeight;
-  }, [last]);
+  }, [last, closed]);
   useEffect(() => {
     let live = true;
     async function refresh() {
@@ -368,6 +395,13 @@ export function SupportChat({
       clearInterval(timer);
     };
   }, [url]);
+  function resolveChat(action: "close" | "rate", id: string, rating?: number) {
+    const form = new FormData();
+    form.set("action", action);
+    form.set("messageId", id);
+    if (rating) form.set("rating", String(rating));
+    void submit(form);
+  }
   async function submit(body: FormData) {
     if (busy || !thread) return;
     work(true);
@@ -378,7 +412,26 @@ export function SupportChat({
         headers: { "x-nexo": "1" },
         body,
       });
-      if (body.has("phone")) {
+      if (body.has("action")) {
+        const result = await parse<Message>(res);
+        if (body.get("action") === "close") {
+          follow.current = true;
+          sent?.(result);
+          panelSet("");
+          find("");
+        }
+        confirmClose("");
+        chooseRating(undefined);
+        setThread(
+          (t) =>
+            t && {
+              ...t,
+              messages: t.messages.map((m) =>
+                m.id === result.id ? result : m,
+              ),
+            },
+        );
+      } else if (body.has("phone")) {
         const { phone, customerPhone } = await parse<{
           phone: string;
           customerPhone: string;
@@ -479,6 +532,19 @@ export function SupportChat({
               (admin ? "Empresa cliente" : "Atendimento pela plataforma")}
           </small>
         </div>
+        {admin && last && !closed && panel !== "phone" && (
+          <button
+            type="button"
+            className="chat-end"
+            title="Finalizar atendimento"
+            aria-label="Finalizar atendimento"
+            disabled={busy || recording}
+            onClick={() => confirmClose(last)}
+          >
+            <CircleCheck />
+            <span>Finalizar atendimento</span>
+          </button>
+        )}
         <button
           className="icon"
           title="Buscar na conversa"
@@ -515,6 +581,33 @@ export function SupportChat({
           {admin ? "Contatos" : "WhatsApp"}
         </button>
       </div>
+      {closing && closing === last && !closed && panel !== "phone" && (
+        <div
+          className="chat-confirm"
+          role="group"
+          aria-label="Confirmar encerramento"
+        >
+          <span>
+            Finalizar o atendimento de {name}? O cliente poderá avaliar.
+          </span>
+          <button
+            type="button"
+            disabled={busy}
+            className="outline"
+            onClick={() => confirmClose("")}
+          >
+            Voltar
+          </button>
+          <button
+            type="button"
+            className="primary"
+            disabled={busy}
+            onClick={() => resolveChat("close", closing)}
+          >
+            Finalizar
+          </button>
+        </div>
+      )}
       {panel === "search" && (
         <div className="chat-tools">
           <div className="chat-search">
@@ -703,6 +796,69 @@ export function SupportChat({
                   </time>
                 </div>
               </article>
+              {m.closure && (
+                <section
+                  className="chat-survey"
+                  aria-label="Avaliação do atendimento"
+                >
+                  <b>
+                    <CircleCheck />
+                    Atendimento finalizado
+                  </b>
+                  <small>
+                    {m.closure.closedBy} · {timestamp(m.closure.closedAt)}
+                  </small>
+                  {m.closure.rating ? (
+                    <strong role="status">
+                      <Star fill="currentColor" />
+                      {m.closure.rating} de 5
+                      {!admin && " · Obrigado pela avaliação!"}
+                    </strong>
+                  ) : admin ? (
+                    <small>Aguardando avaliação do cliente</small>
+                  ) : (
+                    <>
+                      <p>Como foi o atendimento?</p>
+                      <div role="group" aria-label="Nota de 1 a 5">
+                        <div className="chat-stars">
+                          {[1, 2, 3, 4, 5].map((n) => (
+                            <button
+                              type="button"
+                              key={n}
+                              disabled={busy}
+                              aria-label={n + " de 5"}
+                              aria-pressed={
+                                review?.id === m.id && review.score === n
+                              }
+                              onClick={() =>
+                                chooseRating({ id: m.id, score: n })
+                              }
+                            >
+                              <Star
+                                fill={
+                                  review?.id === m.id && review.score >= n
+                                    ? "currentColor"
+                                    : "none"
+                                }
+                              />
+                            </button>
+                          ))}
+                        </div>
+                        <button
+                          className="primary"
+                          type="button"
+                          disabled={busy || review?.id !== m.id}
+                          onClick={() =>
+                            resolveChat("rate", m.id, review?.score)
+                          }
+                        >
+                          Enviar avaliação
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </section>
+              )}
             </div>
           );
         })}
@@ -725,6 +881,11 @@ export function SupportChat({
             void submit(body);
           }}
         >
+          {closed && (
+            <small className="chat-restart">
+              Enviar uma mensagem inicia um novo atendimento.
+            </small>
+          )}
           {photo && (
             <div className="chat-attachment">
               {preview &&
@@ -790,7 +951,7 @@ export function SupportChat({
               maxLength={2000}
               readOnly={busy}
               value={text}
-              placeholder="Digite uma mensagem"
+              placeholder={closed ? "Novo atendimento" : "Digite uma mensagem"}
               onPaste={(e) => {
                 const file = e.clipboardData.files[0];
                 if (file && !busy) {

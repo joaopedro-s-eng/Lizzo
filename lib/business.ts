@@ -33,6 +33,7 @@ export const modules = {
 } as const;
 export const options = Object.keys(modules);
 export const functions = {
+  checkout: "Frente de caixa · Vendas",
   labels: "Etiquetas · Estoque",
   receive: "Entrada de mercadorias · Estoque",
   variants: "Criação de grades · Estoque",
@@ -269,6 +270,8 @@ export const catalogSources = {
   openproductsfacts: "Open Products Facts",
 } as const;
 export type Entry = {
+  checkoutRequest?: string;
+  cashReceived?: number;
   registerId?: string;
   registerName?: string;
   cashier?: string;

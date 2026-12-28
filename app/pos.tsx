@@ -1,4 +1,5 @@
 "use client";
+import { CheckoutButton } from "./checkout-button";
 import { RegisterPick, registersOf } from "./operators";
 import { useState } from "react";
 import {
@@ -95,6 +96,7 @@ export function StoreHome() {
         </button>
       )}
       <div className="flex wrap pos-links">
+        <CheckoutButton />
         {(s.org.manager || s.platformAdmin) && (
           <button className="outline" onClick={() => go("chat")}>
             <MessagesSquare />
@@ -165,6 +167,7 @@ export function Till() {
           </p>
         </div>
         <div className="toolbar flex wrap">
+          <CheckoutButton registerId={box.id} primary />
           {s.org.manager && (
             <button
               className="outline"

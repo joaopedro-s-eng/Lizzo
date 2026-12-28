@@ -821,6 +821,12 @@ export async function POST(request: Request) {
           (data.registerId ??
             (assigned.length === 1 ? assigned[0].id : undefined)),
       );
+      if (op === "sell" && data.checkout === true)
+        requireThat(
+          hasFeature(config, "checkout"),
+          "Frente de caixa desativada.",
+          403,
+        );
       if (
         op === "till" ||
         (op === "sell" &&
@@ -828,7 +834,10 @@ export async function POST(request: Request) {
           hasFeature(config, "till"))
       ) {
         requireThat(register, "Escolha um caixa atribuído ao seu perfil.", 403);
-        if (team.registers.length > 1 && op === "sell")
+        if (
+          (team.registers.length > 1 || data.checkout === true) &&
+          op === "sell"
+        )
           requireThat(
             currentTill(records, register.id).open,
             "Abra o caixa selecionado antes de vender.",
@@ -883,6 +892,22 @@ export async function POST(request: Request) {
       const primary =
         updated.find((e) => e.kind === (data.entry as { kind: string }).kind) ??
         updated[0];
+      if (op === "sell" && data.checkout === true) {
+        // A venda confirmada identifica o comprovante mesmo após repetir uma solicitação.
+        primary.checkoutRequest = requestId;
+        if (primary.method === "Dinheiro") {
+          const paid = z
+            .number()
+            .int()
+            .max(99999999999)
+            .parse(data.cashReceived);
+          requireThat(
+            paid >= primary.amount,
+            "O valor recebido é insuficiente.",
+          );
+          primary.cashReceived = paid;
+        }
+      }
       auditTarget = cash
         ? [
             cash.category,

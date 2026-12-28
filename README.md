@@ -5,12 +5,14 @@ Lizzo é um sistema de gestão modular e multiempresa. Cada negócio tem seus pr
 O fundador entra em **Empresas e clientes**. A lista mostra a empresa, o responsável da assinatura, o plano e a situação de acesso. O Mercado Aurora fica como ambiente interno e não é atribuído ao fundador. Só o titular do perfil pode editar seu nome e cargo. A senha da conta é redefinida por link de uso único enviado ao e-mail. As senhas dos perfis internos são separadas.
 
 - [Revisão da integração, pendências e roteiro para publicar a main](docs/revisao-integrada.md)
+- [Frente de caixa, leitor, pagamento e comprovante](docs/frente-caixa.md)
+- [Revisão da grade, testes e pendências de estoque](docs/revisao-grade.md)
 - [Etiquetas de preço, modelos, importação e impressão](docs/etiquetas.md)
 - [Guia da versão · cadastro por ramo, PDV, fiado, troco, pagamentos e testes](docs/pdv-configuracoes.md)
 
 - [Guia do PDV, grade de produtos, caixa, relatórios e permissões](docs/pdv-atendimento.md)
 - [Segundo login, perfis de acesso, múltiplos caixas, histórico e layouts](docs/perfis-caixas.md)
-- [Central de atendimento, anexos, WhatsApp e roteiro de testes](docs/central-atendimento.md)
+- [Central de atendimento, encerramento, avaliação e WhatsApp](docs/central-atendimento.md)
 - [Relatório funcional do Essencial, Personalizado e suporte autorizado](docs/relatorio-funcional.md)
 - [Fluxos disponíveis, matriz de permissões e próximos passos](docs/fluxos.md)
 - [Entrada de estoque manual e por XML de NF-e](docs/entrada-estoque.md)

@@ -1162,6 +1162,58 @@ assert(
 console.log(
   "PASS · Atendimento, foto ou texto obrigatório, autor, WhatsApp e privacidade",
 );
+const closeChat = { action: "close", messageId: answer.id };
+const rateChat = { action: "rate", messageId: answer.id, rating: "5" };
+await chat(stranger, closeChat, 403);
+await chat(owner, rateChat, 403);
+await chat(staff, rateChat, 403);
+await chat(stranger, rateChat, 409);
+await chat(owner, { ...closeChat, messageId: attachment.id }, 409);
+assert((await chat(owner, closeChat, 200)).closure.closedAt);
+await chat(owner, closeChat, 409);
+for (const rating of ["0", "6", "3.1"])
+  await chat(stranger, { ...rateChat, rating }, 400);
+const concurrent = await Promise.all(
+  ["5", "4"].map((rating) => {
+    const form = new FormData();
+    for (const [k, v] of Object.entries({ ...rateChat, rating }))
+      form.set(k, v);
+    return fetch(chatUrl, {
+      method: "POST",
+      body: form,
+      headers: { ...headers(stranger), "x-nexo": "1" },
+    });
+  }),
+);
+assert.deepEqual(concurrent.map((r) => r.status).sort(), [200, 409]);
+const rating = (await concurrent.find((r) => r.ok).json()).closure.rating;
+assert([4, 5].includes(rating));
+const settledInbox = await receive(
+  await fetch(api + "/atendimento", { headers: headers(owner) }),
+  200,
+  "encerrados",
+);
+assert(
+  settledInbox.some(
+    (r) =>
+      r.company === plan.company &&
+      r.closed &&
+      r.preview.includes(rating + "/5"),
+  ),
+);
+await chat(stranger, { text: "Uma nova dúvida" });
+await chat(stranger, rateChat, 409);
+const newThread = await receive(
+  await fetch(chatUrl, { headers: headers(stranger) }),
+  200,
+  "novo atendimento",
+);
+assert.equal(newThread.messages.at(-2).closure.rating, rating);
+assert(!newThread.messages.at(-1).closure);
+assert(!newThread.messages.at(-1).staff);
+console.log(
+  "PASS · Encerramento, nota única, concorrência, isolamento e novo atendimento",
+);
 const baseProduct = inventory[0];
 const batch = async (op, entry, status = 200) =>
   storeOp(stranger, op, { entry }, status);
@@ -1203,7 +1255,28 @@ const saleBody = {
     },
   ],
 };
-const sold = await batch("sell", saleBody);
+const order = {
+  checkout: true,
+  registerId: "main",
+  entry: saleBody,
+  request: uid(),
+  cashReceived: child.amount + 100,
+};
+await storeOp(
+  stranger,
+  "sell",
+  { ...order, cashReceived: child.amount - 1 },
+  400,
+);
+const sold = await storeOp(stranger, "sell", order);
+const repeated = await storeOp(stranger, "sell", order);
+assert.equal(repeated.revision, sold.revision);
+const receipts = repeated.entries.filter(
+  (e) => e.checkoutRequest === order.request,
+);
+assert.equal(receipts.length, 1);
+assert.equal(receipts[0].cashReceived, order.cashReceived);
+assert.equal(receipts[0].amount, child.amount);
 assert.equal(sold.entries.find((e) => e.id === child.id).quantity, 4);
 assert.equal(sold.entries.find((e) => e.id === baseProduct.id).quantity, 3);
 const soldId = sold.entries.find((e) => e.kind === "sales").id;
@@ -1216,12 +1289,24 @@ assert.equal(
   1200,
 );
 await batch("sell", saleBody, 409);
+await storeOp(
+  stranger,
+  "sell",
+  { checkout: true, registerId: "main", entry: { ...saleBody, method: "Pix" } },
+  409,
+);
 const locked = {
   ...expanded,
-  disabled: ["receive", "till"],
+  disabled: ["receive", "till", "checkout"],
   supportBlocked: ["configure", "stock"],
 };
 await storeOp(stranger, "configure", { config: locked });
+await storeOp(
+  stranger,
+  "sell",
+  { checkout: true, registerId: "main", entry: { ...saleBody, method: "Pix" } },
+  403,
+);
 await batch("receive", shipment, 403);
 await tillOp("Abertura", 0, 403);
 await storeOp(stranger, "support-grant", { confirm: true });

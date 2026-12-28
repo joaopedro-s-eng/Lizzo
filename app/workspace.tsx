@@ -65,6 +65,8 @@ import {
 } from "./ui";
 import Dashboard from "./dashboard";
 import { lazy, Suspense } from "react";
+import { canCheckout } from "@/lib/checkout";
+const Checkout = lazy(() => import("./checkout"));
 const Labels = lazy(() => import("./labels"));
 import { PlatformHome } from "./platform";
 import { ProfileDialog } from "./profile";
@@ -286,6 +288,12 @@ function GlobalDialog({
         fallback={<Dialog title="Etiquetas">Carregando editor…</Dialog>}
       >
         <Labels item={m.item} />
+      </Suspense>
+    );
+  if (m.type === "checkout" && canCheckout(s))
+    return (
+      <Suspense fallback={<Dialog title="Frente de caixa">Carregando…</Dialog>}>
+        <Checkout initialRegister={m.key} item={m.item} />
       </Suspense>
     );
   if (m.type === "variants") return <Variants item={m.item!} />;

@@ -26,17 +26,22 @@ async function handle(request: Request) {
           const m = JSON.parse(r.data);
           return {
             company: r.company,
-            created: m.created,
-            staff: m.staff,
-            preview:
-              m.text?.slice(0, 100) ||
-              (m.media === "audio"
-                ? "Áudio"
-                : m.media === "video"
-                  ? "Gravação da tela"
-                  : m.photo
-                    ? "Foto"
-                    : ""),
+            created: m.closure?.closedAt ?? m.created,
+            staff: m.closure ? true : m.staff,
+            closed: !!m.closure,
+            preview: m.closure
+              ? "Encerrado" +
+                (m.closure.rating
+                  ? " · " + m.closure.rating + "/5"
+                  : " · Aguardando avaliação")
+              : m.text?.slice(0, 100) ||
+                (m.media === "audio"
+                  ? "Áudio"
+                  : m.media === "video"
+                    ? "Gravação da tela"
+                    : m.photo
+                      ? "Foto"
+                      : ""),
           };
         }),
       );
@@ -66,6 +71,70 @@ async function handle(request: Request) {
       );
       await throttle("chat:" + user.key, 30, 60000);
       const form = await request.formData();
+      if (form.has("action")) {
+        const action = z.enum(["close", "rate"]).parse(form.get("action"));
+        const messageId = z.string().uuid().parse(form.get("messageId"));
+        const closing = action === "close";
+        requireThat(
+          closing ? user.isOwner : !user.isOwner && user.key === sub.account,
+          closing
+            ? "Somente o suporte pode finalizar o atendimento."
+            : "Somente o titular da empresa pode avaliar.",
+          403,
+        );
+        const row = await db
+          .prepare(
+            "SELECT data FROM entries WHERE company=? AND kind='chat' AND id=?",
+          )
+          .bind(id, messageId)
+          .first<{ data: string }>();
+        requireThat(row, "Mensagem não encontrada.", 404);
+        const message = JSON.parse(row.data);
+        if (closing) {
+          requireThat(
+            !message.closure,
+            "Este atendimento já foi finalizado.",
+            409,
+          );
+          message.closure = { closedAt: Date.now(), closedBy: user.name };
+        } else {
+          requireThat(
+            message.closure && !message.closure.rating,
+            "Avaliação indisponível ou já registrada.",
+            409,
+          );
+          const score = form.get("rating");
+          requireThat(
+            typeof score === "string" && /^[1-5]$/.test(score),
+            "Escolha uma nota de 1 a 5.",
+          );
+          message.closure.rating = Number(score);
+          message.closure.ratedAt = Date.now();
+        }
+        // A última mensagem delimita cada atendimento. A comparação evita
+        // substituir uma avaliação concorrente ou fechar uma conversa desatualizada.
+        const write = db.prepare(
+          "UPDATE entries SET data=? WHERE company=? AND kind='chat' AND id=? AND data=?" +
+            (closing
+              ? " AND rowid=(SELECT MAX(rowid) FROM entries WHERE company=? AND kind='chat')"
+              : ""),
+        );
+        const result = await write
+          .bind(
+            JSON.stringify(message),
+            id,
+            messageId,
+            row.data,
+            ...(closing ? [id] : []),
+          )
+          .run();
+        requireThat(
+          result.meta.changes === 1,
+          "A conversa mudou. Confira as mensagens e tente novamente.",
+          409,
+        );
+        return reply(message);
+      }
       if (form.has("phone")) {
         requireThat(
           user.isOwner,
@@ -134,14 +203,14 @@ async function handle(request: Request) {
         requireThat(type, "Use uma foto, gravação WebM ou MP4.");
         media = type.split("/")[0];
         if (!user.isOwner && media !== "image" && !text) {
-          const exists = await db
+          const previous = await db
             .prepare(
-              "SELECT id FROM entries WHERE company=? AND kind='chat' LIMIT 1",
+              "SELECT data FROM entries WHERE company=? AND kind='chat' ORDER BY rowid DESC LIMIT 1",
             )
             .bind(id)
-            .first();
+            .first<{ data: string }>();
           requireThat(
-            exists,
+            previous && !JSON.parse(previous.data).closure,
             "Na primeira mensagem, inclua uma descrição ou uma foto.",
           );
         }

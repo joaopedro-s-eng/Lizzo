@@ -4,8 +4,8 @@
 
 | Perfil | Caminho | O que pode fazer |
 | --- | --- | --- |
-| Titular da empresa | Entrar → Atendimento ou Visão geral → Iniciar atendimento | Conversar com o suporte e acessar os anexos da própria empresa |
-| Administrador da plataforma | Administração → Atendimento | Procurar empresas, iniciar conversas, responder e configurar o WhatsApp por empresa |
+| Titular da empresa | Entrar → Atendimento ou Visão geral → Iniciar atendimento | Conversar com o suporte, acessar os anexos da própria empresa e avaliar um atendimento finalizado |
+| Administrador da plataforma | Administração → Atendimento | Iniciar, responder e finalizar atendimentos, consultar avaliações e configurar o WhatsApp por empresa |
 | Administrador em um modelo interno | Atendimento → selecionar a empresa cliente | Abrir a mesma central da administração. O modelo interno não tem caixa de mensagens própria |
 | Colaborador convidado ou perfil da equipe | Sem acesso à central | A permissão de estoque, por exemplo, não dá acesso aos anexos do atendimento |
 
@@ -13,12 +13,13 @@ O administrador também pode abrir **Empresas e clientes**, selecionar uma empre
 
 ## Conversas
 
-No computador, a lista fica à esquerda e o histórico à direita. Em telas estreitas, toque na empresa e use a seta para voltar à lista. Uma empresa tem uma conversa contínua. Não há protocolos independentes.
+No computador, a lista fica à esquerda e o histórico à direita. Em telas estreitas, toque na empresa e use a seta para voltar à lista. Cada empresa tem um histórico contínuo. Os cartões de encerramento separam os atendimentos.
 
 - Procure pelo nome da empresa ou do contato. O botão de nova conversa limpa os filtros e leva o cursor à busca.
 - **Todas** inclui as empresas assinantes, inclusive as que ainda não conversaram.
-- **Pendentes** mostra empresas cuja última mensagem veio do cliente. O ponto ao lado da conversa sinaliza que falta uma resposta. Abrir o chat não remove essa indicação.
+- **Pendentes** mostra atendimentos abertos cuja última mensagem veio do cliente. O ponto ao lado da conversa sinaliza que falta uma resposta. Abrir o chat não remove essa indicação.
 - **Novas** lista empresas sem mensagens.
+- **Encerradas** mostra empresas cujo último atendimento foi finalizado. A prévia indica se falta avaliar ou exibe a nota recebida.
 - A lupa no cabeçalho da conversa filtra por texto ou autor nas últimas 100 mensagens carregadas. Para consultar todo o histórico disponível na tela, feche a busca.
 
 A lista mostra uma prévia da última mensagem e prioriza a atividade recente. Quando existe apenas um cliente, sua conversa aparece automaticamente no computador.
@@ -33,7 +34,16 @@ Os rascunhos de texto da administração ficam separados por conversa e canal en
 4. Pressione **Enter** ou clique no botão de envio. **Shift + Enter** insere uma nova linha.
 5. Confira o autor, a data e a hora de Brasília. A marca de verificação indica envio confirmado pelo servidor. Não há confirmação de leitura pelo destinatário.
 
-Trocar de empresa descarta o rascunho em edição. As mensagens já enviadas permanecem no histórico.
+## Encerrar e avaliar
+
+1. Na administração, abra **Atendimento → Chat do sistema**, selecione a empresa e confira a última mensagem. Clique em **Finalizar atendimento** e confirme em **Finalizar**. No celular, use o ícone de confirmação no cabeçalho. A opção só aparece com mensagens em um atendimento aberto.
+2. O titular da empresa vê o cartão **Atendimento finalizado**, com responsável e horário. Escolha de uma a cinco estrelas e clique em **Enviar avaliação**. A nota é opcional. É possível alterar a seleção antes de enviar.
+3. Cada atendimento aceita uma única nota, mesmo com duas abas abertas. Apenas o titular da empresa atendida pode avaliar. O administrador vê o resultado no histórico e na prévia enquanto esse for o último atendimento.
+4. Uma nova mensagem inicia outro atendimento no mesmo histórico. A avaliação anterior permanece vinculada ao encerramento original. É possível avaliar depois enquanto o cartão ainda estiver entre as 100 mensagens carregadas. A pesquisa por texto pode ocultar o cartão até que o filtro seja limpo.
+
+Se chegar uma mensagem antes de concluir a confirmação, confira o novo conteúdo e finalize novamente. O servidor recusa encerrar uma versão antiga da conversa. O fechamento afeta somente o **Chat do sistema**. Ele preserva o acesso operacional concedido pelo titular e a conversa externa do WhatsApp.
+
+O sistema grava data, responsável e avaliação nos dados da última mensagem do atendimento. Mensagens anteriores continuam válidas. Esta funcionalidade dispensa migração SQL.
 
 ## Áudio e gravação da tela
 
@@ -101,5 +111,7 @@ Use somente contas fictícias. No ambiente de testes local, abra a área adminis
 4. Confira a pesquisa por empresa, a busca no histórico e a navegação de volta em tela estreita.
 5. Cadastre dois números fictícios distintos e confira os destinos em cada conta sem enviar nada pelo WhatsApp. Apague os números e salve novamente.
 6. Em navegador compatível e ambiente de teste autorizado, confira recusa de permissão, interrupção da captura, descarte e prévia. Use uma janela que contenha somente dados fictícios. Confira o bloqueio de gravação sem descrição na abertura pelo cliente e a reprodução de anexos válidos.
+7. Finalize pelo administrador. Confira o filtro **Encerradas**, avalie como titular e atualize a tela. A mesma nota deve aparecer nos dois perfis, sem opção de votar novamente.
+8. Envie outra mensagem pelo titular. Confira a volta a **Pendentes**, finalize essa nova conversa e verifique se a nota anterior permaneceu no primeiro cartão.
 
 Para a verificação automatizada, execute `npm run typecheck`, `npm run build` e `npm run test:hml` na raiz. A homologação cria uma base temporária. Pare o servidor de testes antes de recompilar se o Windows mantiver a pasta dist em uso.
