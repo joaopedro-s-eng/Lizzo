@@ -1,6 +1,8 @@
 # Lizzo · Revisão da integração na main
 
-27 de dezembro de 2026 · Homologação local com dados fictícios
+28 de dezembro de 2026 · Homologação local com dados fictícios
+
+A atualização inclui [controle de pagamento, Pix e impressão térmica](frente-caixa.md), [som dos avisos do suporte](central-atendimento.md#avisos-no-canto-da-tela) e [dois fundadores](segundo-fundador.md). O Pix real exige uma integração bancária por empresa. A conferência de cartão, boleto e transferência continua manual. Os comprovantes são não fiscais.
 
 ## O que mudou para cada perfil
 
@@ -19,7 +21,7 @@
 | [Frente de caixa](frente-caixa.md) | Compra por etapas, consulta por SKU e GTIN, venda por peso, troco, fiado, valor recebido e comprovante vinculado à venda. | Leitor e impressora físicos precisam de teste na loja. O comprovante não tem valor fiscal. |
 | [Grade](revisao-grade.md) | Saldos independentes, recebimento, venda e estorno da combinação escolhida. | Rever ajustes fracionários de unidades, arquivamento com saldo e combinações equivalentes escritas com espaços diferentes. |
 | [Estoque](entrada-estoque.md) | Entrada manual em lote e por XML de NF-e, revisão antes de gravar, custo, saldo, histórico, GTIN, variações, duplicidade e recusa de lote inválido. | O XML serve para recebimento. Não há transmissão, autorização nem cancelamento de documento na SEFAZ. Exige conferir embalagem e unidade. |
-| [PDV e fiado](pdv-configuracoes.md#venda-fiado-e-troco) | SKU sem distinção de caixa, venda por peso, avulso com Enter, limite de estoque, troco, baixas parciais, filtro de vencidos, quitação mista e estorno. | O meio de pagamento é informado manualmente. Ainda faltam o parcelamento com vários vencimentos, conciliação bancária e reembolso automático. |
+| [PDV e fiado](pdv-configuracoes.md#venda-fiado-e-troco) | SKU sem distinção de caixa, venda por peso, avulso com Enter, limite de estoque, troco, baixas parciais, filtro de vencidos, quitação mista e estorno. | Pix consulta uma conta integrada. Os demais meios exigem conferência manual. Faltam o parcelamento com vários vencimentos, a conciliação de pagamentos abandonados e o reembolso automático. |
 | [Etiquetas](etiquetas.md) | Modelos por loja, edição dos campos, impressão em lote, PDF em A4 e formato individual, importação de arte e de JSON. | Conferir escala, contraste, material e leitura física de cada modelo. Imagens e PDFs são fundos fixos. |
 | [Atendimento](central-atendimento.md) | Encerramento pelo suporte, avaliação única de uma a cinco estrelas pelo titular e novo atendimento com histórico preservado. Rascunhos separados ao alternar conversas na central. O aviso da conversa já visível não cobre a digitação. O compositor ficou acessível em telas pequenas. | Validar microfone, captura de tela, integração Meta e entrega externa em ambiente autorizado. O histórico carregado é limitado. |
 | [Conta e acesso](fluxos.md) | Login, logout, autorização temporária, revogação, isolamento, recuperação e Google com provedores de teste. | Conferir os endereços de retorno, remetente e links de recuperação reais. Testar revogação e restauração com o volume estimado. |
@@ -31,7 +33,9 @@ O chat manteve o desenho existente. O registro da venda conserva o valor origina
 
 ## Evidências da revisão local
 
-- Os 18 testes unitários passaram, assim como a verificação de configuração, a checagem de tipos e os dois builds. O lint registrou nove avisos sobre imagens e navegação, sem erros.
+- Os 27 testes unitários passaram, assim como a verificação de configuração, a checagem de tipos e os dois builds. O lint registrou nove avisos sobre imagens e navegação, sem erros.
+- No navegador, o caixa somou R$ 12,90 de Pix simulado, R$ 5 em espécie e R$ 13,70 no débito. A impressão de quitação do fiado de R$ 18,70 ficou bloqueada até a segunda baixa. O fechamento exibiu R$ 31,60 de entradas e R$ 5 de saldo físico. O aviso do chat soou uma vez e respeitou a preferência de silenciar.
+- A migração 08 foi aplicada mais de uma vez em PostgreSQL temporário. Os testes confirmaram as duas contas, a preservação do primeiro fundador, a recuperação por e-mail de teste, a seleção de suporte por pessoa e a recusa de uma terceira vaga. No navegador, o dono da loja escolheu o segundo fundador e encerrou o acesso.
 - A homologação verificou uma base D1 isolada, sua restauração e a versão Next.js em PostgreSQL 16 temporário. A verificação de migração comparou o conteúdo persistido e os identificadores dos registros antes e depois da atualização.
 - No Chrome, uma entrada por XML elevou o saldo de 1 para 4 unidades. A entrada manual seguinte levou o saldo a 10. O cenário de estorno misto terminou com diferença de R$ 0,00 no fechamento.
 - O PDF de 15 etiquetas ocupou duas folhas A4. A página individual foi renderizada a 300 dpi e a leitura digital do EAN-13 coincidiu com o cadastro. A impressão física permanece pendente.
@@ -59,7 +63,7 @@ npm run test:netlify
 ## Antes de enviar para o GitHub
 
 1. Confirme o backup e a versão do banco. O push na main aciona o projeto conectado da Netlify. O deploy não executa SQL.
-2. Em uma instalação já atualizada até a etapa 05, confira no [guia do servidor](../supabase/servidor/README.md) se faltam [06, mídias do atendimento](../supabase/servidor/06_midias_atendimento.sql) ou [07, caixa do WhatsApp](../supabase/servidor/07_whatsapp.sql). Aplique somente as pendentes, em ordem e em consultas separadas. Não recrie o titular ou a senha do banco. Etiquetas e baixas parciais usam os registros atuais.
+2. Em uma instalação já atualizada até a etapa 05, confira no [guia do servidor](../supabase/servidor/README.md) se faltam [06, mídias do atendimento](../supabase/servidor/06_midias_atendimento.sql), [07, caixa do WhatsApp](../supabase/servidor/07_whatsapp.sql) ou [08, segunda vaga de fundador](../supabase/servidor/08_segundo_fundador.sql). Aplique somente as pendentes, em ordem e em consultas separadas. Não recrie o titular ou a senha do banco. Etiquetas e baixas parciais usam os registros atuais.
 3. Com a conexão segura configurada, `npm run supabase:check` reconhece 13 tabelas antes de 07 e 14 depois. A etapa 06 só altera os tipos de mídia. Na Netlify, revise as variáveis do ambiente de produção e a branch de publicação.
 4. Revise a lista do commit. Mantenha segredos, backups, dados de clientes e variáveis locais fora do Git. Confira os dois builds e só então envie a main.
 5. Após a publicação, verifique o commit exibido na Netlify e teste login, saída, tema, impressão, uma baixa parcial e seu estorno com dados fictícios. Confira também uma segunda conta sem acesso à loja.

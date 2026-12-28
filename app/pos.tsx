@@ -1,4 +1,5 @@
 "use client";
+import { printThermal, shiftTicket } from "@/lib/thermal";
 import { CheckoutButton } from "./checkout-button";
 import { RegisterPick, registersOf } from "./operators";
 import { useState } from "react";
@@ -134,7 +135,7 @@ export function StoreHome() {
 }
 
 export function Till() {
-  const { s, show, go } = useUI();
+  const { s, show, go, message } = useUI();
   const boxes = registersOf(s);
   const [selected, pick] = useState("");
   const box = boxes.find((r) => r.id === selected) ?? boxes[0];
@@ -285,7 +286,28 @@ export function Till() {
                 {list.map((e) => (
                   <tr key={e.id}>
                     <td>{timestamp(e.created)}</td>
-                    <td>{e.category}</td>
+                    <td>
+                      {e.category}
+                      {e.category === "Fechamento" && (
+                        <div>
+                          <button
+                            className="text-link"
+                            onClick={() => {
+                              if (
+                                !printThermal(
+                                  shiftTicket(s.org.config, e, events),
+                                )
+                              )
+                                message(
+                                  "Confira o turno e permita a impressão no navegador.",
+                                );
+                            }}
+                          >
+                            Imprimir fechamento
+                          </button>
+                        </div>
+                      )}
+                    </td>
                     <td>{e.operator}</td>
                     <td>{e.cashier || "—"}</td>
                     <td>{e.notes || (e.name !== e.category ? e.name : "—")}</td>

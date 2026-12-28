@@ -65,7 +65,7 @@ export async function profile(r: Request): Promise<Profile | null> {
   const binding = await boundary(r);
   const row = await db()
     .prepare(
-      `SELECT a.id, a.email, a.name, a.representation, EXISTS(SELECT 1 FROM stage_admin WHERE slot=1 AND "user"=a.id) AS owner FROM sessions s JOIN accounts a ON a.id=s.account WHERE s.digest=? AND s.binding=? AND s.expires>?`,
+      `SELECT a.id, a.email, a.name, a.representation, EXISTS(SELECT 1 FROM stage_admin WHERE slot IN (1,2) AND "user"=a.id) AS owner FROM sessions s JOIN accounts a ON a.id=s.account WHERE s.digest=? AND s.binding=? AND s.expires>?`,
     )
     .bind(key, binding, Date.now())
     .first<{
@@ -189,7 +189,7 @@ async function canSetup(r: Request) {
     : mode() === "owner-private";
   return (
     allowed &&
-    !(await db().prepare("SELECT 1 FROM stage_admin WHERE slot=1").first())
+    !(await db().prepare("SELECT 1 FROM stage_admin LIMIT 1").first())
   );
 }
 export function derive(secret: string, salt: string) {

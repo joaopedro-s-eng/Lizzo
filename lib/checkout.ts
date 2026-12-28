@@ -5,6 +5,7 @@ import {
   type ItemLine,
   type Session,
 } from "./business";
+import { wholeUnit } from "./units";
 import { normalizeGtin, gtinKey } from "./gtin";
 
 export function canCheckout(s: Session) {
@@ -61,7 +62,7 @@ export function cartError(line: ItemLine, product?: Entry) {
     Math.round(line.quantity * 1000) / 1000 !== line.quantity
   )
     return "Informe uma quantidade positiva com até três casas decimais.";
-  if (product?.unit === "un" && !Number.isInteger(line.quantity))
+  if (product && wholeUnit(product.unit) && !Number.isInteger(line.quantity))
     return "Use uma quantidade inteira para " + product.name + ".";
   if (product && line.quantity > (product.quantity ?? 0))
     return "Estoque insuficiente para " + product.name + ".";

@@ -1,6 +1,6 @@
 # Lizzo · Revisão da grade de produtos
 
-**Conclusão.** A baixa e a reposição por variação funcionaram no teste. A regra permite estoque sem variação e há três inconsistências que merecem correção. Esta revisão manteve as regras atuais e acrescentou testes de regressão.
+**Conclusão.** A baixa e a reposição por variação funcionaram no teste. A regra permite estoque sem variação e restam duas inconsistências. A validação de unidades inteiras já abrange o cadastro e as movimentações.
 
 ## 1. Como a grade funciona
 
@@ -25,12 +25,12 @@ Use dados fictícios em uma empresa de teste. Os casos abaixo foram verificados 
 
 | Prioridade | Como reproduzir | Comportamento atual e impacto | Correção sugerida |
 | --- | --- | --- | --- |
-| Alta | Com a unidade `un`, movimentar uma entrada manual de 1,5. | O ajuste aceita a fração. Recebimento e venda exigem inteiros, então pode sobrar uma fração impossível de vender. | Validar a quantidade no cadastro inicial e em todo ajuste. Conferir saldos antigos antes de aplicar a regra. Manter frações para kg e outras unidades divisíveis. |
+| Corrigida | Tentar lançar 1,5 em um produto de unidade inteira. | O servidor rejeita a fração no cadastro, recebimento, ajuste e venda. | Conferir saldos antigos. O sistema não arredonda os registros existentes. |
 | Alta | Receber uma variação, vender parte dela e arquivá-la ainda com saldo. | O saldo sai do total ativo, embora continue gravado. Um estorno que precise consultar o produto arquivado pode exigir sua reativação. | Impedir arquivamento com saldo e definir como estornar vendas de itens arquivados. Preservar o histórico dos movimentos. |
 | Média | Criar “Azul / P” e depois digitar “Azul/P” como uma única opção. | A verificação ignora maiúsculas, mas considera os espaços junto à barra. Duas fichas podem dividir o saldo da mesma combinação. | Usar uma chave normalizada por dimensão no servidor e no formulário. Revisar colisões existentes antes de consolidar qualquer registro. |
 
 ## 3. Verificação
 
-Execute `npm run test:unit` e procure o caso **grade mantém o saldo original separado e movimenta só a combinação vendida**. Ele cobre estoque independente, preço e custo iniciais, identificação própria, variação repetida com caixa diferente, subgrade, unidade, proteção do produto-base, recebimento, venda e estorno. Os três problemas da tabela continuam abertos.
+Execute `npm run test:unit` e procure o caso **grade mantém o saldo original separado e movimenta só a combinação vendida**. Ele cobre estoque independente, preço e custo iniciais, identificação própria, variação repetida com caixa diferente, subgrade, unidade, proteção do produto-base, recebimento, venda e estorno. Ainda estão pendentes o arquivamento com saldo e as opções com espaços junto à barra.
 
 A [tela de grade](../app/pos.tsx) monta as combinações. A [regra transacional](../lib/operations.ts) valida e movimenta os registros. Os [testes unitários](../tests/pdv.mjs) e a [homologação da API](../tests/operations.mjs) exercitam o fluxo.

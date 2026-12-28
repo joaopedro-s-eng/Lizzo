@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
 import { adminSql } from "./admin-sql.mjs";
@@ -30,21 +31,40 @@ rl.on("SIGINT", () => {
   process.exit(130);
 });
 try {
-  const email = await rl.question("E-mail do titular do Lizzo: ");
-  hidden = true;
-  process.stdout.write("Senha exclusiva de 6 a 128 caracteres (oculta): ");
-  const secret = await rl.question("");
-  process.stdout.write("\nConfirme a senha: ");
-  const confirm = await rl.question("");
-  process.stdout.write("\n");
-  if (secret !== confirm) throw new Error("As senhas não coincidem.");
+  const second = process.argv.includes("--segundo");
+  const byEmail = second && process.argv.includes("--por-email");
+  const name = second ? await rl.question("Nome do segundo fundador: ") : "";
+  const email = await rl.question(
+    second
+      ? "E-mail exclusivo do segundo fundador: "
+      : "E-mail do titular do Lizzo: ",
+  );
+  let secret;
+  if (byEmail) {
+    // Ninguém precisa conhecer a senha inicial. O link é solicitado na tela de login.
+    secret = randomBytes(48).toString("base64url");
+    console.log(
+      "Depois de executar o SQL, o novo fundador deve usar Esqueci minha senha no Lizzo. Este comando não envia e-mail.",
+    );
+  } else {
+    hidden = true;
+    process.stdout.write(
+      `Senha exclusiva de ${second ? 12 : 6} a 128 caracteres (oculta): `,
+    );
+    secret = await rl.question("");
+    process.stdout.write("\nConfirme a senha: ");
+    const confirm = await rl.question("");
+    process.stdout.write("\n");
+    if (secret !== confirm) throw new Error("As senhas não coincidem.");
+  }
+  const sql = adminSql(email, secret, second ? { slot: 2, name } : undefined);
   console.log(
     "Copie somente de BEGIN a COMMIT para o SQL Editor. O resultado contém dados privados.",
   );
-  console.log(adminSql(email, secret));
+  console.log(sql);
 } catch {
   console.error(
-    "Confira o e-mail, o tamanho da senha e a confirmação. Nenhum SQL foi gerado.",
+    "Confira o nome, o e-mail, o tamanho da senha e a confirmação. Nenhum SQL foi gerado.",
   );
   process.exitCode = 1;
 } finally {

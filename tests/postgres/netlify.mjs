@@ -1,5 +1,5 @@
 import { startGoogleMock, stopGoogleMock } from "../google.mjs";
-import { enableMailbox, closeMailbox } from "../mailbox.mjs";
+import { enableMailbox, closeMailbox, nextLink } from "../mailbox.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
@@ -19,6 +19,29 @@ const psql = (...options) =>
   });
 const install = () => psql("-f", "supabase/servidor/01_instalar.sql").trim();
 assert.equal(install(), "12|12|12");
+const applyLocal = (sql) =>
+  execFileSync("psql", ["-Xq", "-v", "ON_ERROR_STOP=1"], {
+    input: sql,
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+const second = randomUUID();
+const secondEmail = second + "@example.test";
+const secondPassword = randomUUID();
+const secondProfile = { slot: 2, name: "José D'Ávila" };
+const founderSql = adminSql(secondEmail, secondPassword, secondProfile);
+assert(!founderSql.includes(secondPassword));
+assert.throws(() => adminSql(secondEmail, "curta", secondProfile));
+assert.throws(() =>
+  adminSql(secondEmail, secondPassword, { ...secondProfile, slot: 3 }),
+);
+assert.throws(() => applyLocal(founderSql), /primeiro o titular original/);
+// Recria apenas a restrição histórica neste banco efêmero para ensaiar a atualização.
+psql(
+  "-c",
+  `drop index lizzo_app.stage_admin_user_uq;
+alter table lizzo_app.stage_admin drop constraint stage_admin_slot_check,
+ add constraint stage_admin_slot_check check (slot=1)`,
+);
 const secret = psql("-f", "supabase/servidor/02_senha.sql").trim();
 assert(/^[0-9a-f]{64}$/.test(secret));
 env.LIZZO_DATABASE_URL =
@@ -124,6 +147,31 @@ execFileSync(process.execPath, ["scripts/check-supabase.mjs"], {
   stdio: "inherit",
 });
 console.log("PASS · Atualização repetível de mídias e caixa do WhatsApp");
+const upgradeFounders = () =>
+  psql("-f", "supabase/servidor/08_segundo_fundador.sql");
+assert.throws(() => applyLocal(founderSql), /08_segundo_fundador/);
+for (let i = 0; i < 2; i++) assert.equal(upgradeFounders().trim(), "1|ocupada");
+assert.equal(
+  psql("-c", 'select "user" from lizzo_app.stage_admin where slot=1').trim(),
+  ownerId,
+);
+assert.equal(
+  psql(
+    "-c",
+    "select has_table_privilege('lizzo_server','lizzo_app.stage_admin','INSERT,UPDATE,DELETE')",
+  ).trim(),
+  "f",
+);
+assert.throws(
+  () =>
+    applyLocal(
+      `insert into lizzo_app.stage_admin(slot,"user",created) values (2,'${ownerId}',1)`,
+    ),
+  /stage_admin_user_uq/,
+);
+console.log(
+  "PASS · Atualização 08 preserva o titular, a exclusividade das contas e o papel restrito do servidor",
+);
 const socket = createServer().listen(0, "127.0.0.1");
 await once(socket, "listening");
 const port = String(socket.address().port);
@@ -229,6 +277,107 @@ try {
   assert(!(await f.get(f.owner)).spaces.some((row) => row.id === f.company));
   console.log(
     "PASS · Loja legada recebe o catálogo sem perder registros e autorização expirada perde o acesso",
+  );
+
+  // A segunda conta não pode herdar autorização anterior nem promover uma conta cliente.
+  await f.storeOp(f.stranger, "support-grant", {
+    confirm: true,
+    founderSlot: 1,
+  });
+  const count = () =>
+    Number(psql("-c", "select count(*) from lizzo_app.accounts").trim());
+  const priorCount = count();
+  assert.throws(
+    () =>
+      applyLocal(
+        adminSql(
+          f.stranger.toUpperCase() + "@example.test",
+          secondPassword,
+          secondProfile,
+        ),
+      ),
+    /E-mail já cadastrado/,
+  );
+  assert.equal(count(), priorCount);
+  applyLocal(founderSql);
+  assert.equal(upgradeFounders().trim(), "1|ocupada\n2|ocupada");
+  assert.throws(
+    () =>
+      applyLocal(
+        adminSql(randomUUID() + "@example.test", secondPassword, secondProfile),
+      ),
+    /segunda vaga já está ocupada/,
+  );
+  assert.throws(
+    () =>
+      applyLocal(
+        `insert into lizzo_app.stage_admin(slot,"user",created) select 3,id,1 from lizzo_app.accounts where email='${f.stranger}@example.test'`,
+      ),
+    /stage_admin_slot_check/,
+  );
+  assert.equal(count(), priorCount + 1);
+  await f.auth(second, "login", 200, { password: secondPassword });
+  const portal = await f.get(second);
+  assert(
+    portal.platform &&
+      portal.user === secondProfile.name &&
+      portal.directory.some((c) => c.id === f.company),
+  );
+  assert(!portal.spaces.some((c) => c.id === f.company));
+  await f.get(second, f.company, 403);
+  await f.get(second, f.id, 403);
+  assert((await f.get(f.owner, f.company)).org.supportUntil);
+  const support = (await f.get(f.stranger, f.company)).support;
+  assert.equal(support.activeSlot, 1);
+  assert.deepEqual(support.founders[1], { slot: 2, name: secondProfile.name });
+  assert(!JSON.stringify(support).includes("@example.test"));
+  await f.storeOp(f.stranger, "support-revoke");
+  await f.storeOp(f.stranger, "support-grant", { confirm: true }, 400);
+  await f.storeOp(
+    f.stranger,
+    "support-grant",
+    { confirm: true, founderSlot: 3 },
+    400,
+  );
+  const grant2 = await f.storeOp(f.stranger, "support-grant", {
+    confirm: true,
+    founderSlot: 2,
+  });
+  assert.equal(grant2.support.activeSlot, 2);
+  assert.match(grant2.log[0].target, /Fundador 2/);
+  await f.get(f.owner, f.company, 403);
+  assert((await f.get(second, f.company)).org.supportUntil);
+  await f.storeOp(
+    second,
+    "support-grant",
+    { confirm: true, founderSlot: 1 },
+    403,
+  );
+  await f.storeOp(second, "save", {
+    entry: { kind: "clients", name: "Atendimento de teste" },
+  });
+  assert.equal((await f.get(f.stranger, f.company)).support.events[0].slot, 2);
+  await f.storeOp(f.stranger, "support-revoke");
+  await f.get(second, f.company, 403);
+  await f.credential({ action: "recover", email: secondEmail });
+  const setupLink = await nextLink(second, url);
+  const ownSecret = randomUUID();
+  await f.credential({
+    action: "reset",
+    token: setupLink,
+    password: ownSecret,
+    confirmation: ownSecret,
+  });
+  await f.get(second, "", 401);
+  await f.auth(second, "login", 200, { password: ownSecret });
+  assert((await f.get(second)).platform);
+  assert((await f.get(f.owner)).platform);
+  assert.equal(
+    psql("-c", 'select "user" from lizzo_app.stage_admin where slot=1').trim(),
+    ownerId,
+  );
+  console.log(
+    "PASS · Segundo fundador, login independente, troca por e-mail, escolha pelo cliente, revogação e recusa de terceira vaga",
   );
 
   // Um link sintético expirado nunca pode abrir o formulário.

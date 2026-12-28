@@ -159,7 +159,8 @@ const supportActions: Record<string, string> = {
 function SupportAccess({ now }: { now: number }) {
   const { s, show, busy } = useUI();
   if (!s.org.manager || !s.support) return null;
-  const { expires, events } = s.support;
+  const { expires, events, founders, activeSlot } = s.support;
+  const activeFounder = founders.find((f) => f.slot === activeSlot);
   const active = !!expires && expires > now;
   return (
     <section className="card config-card stack support-card">
@@ -174,10 +175,13 @@ function SupportAccess({ now }: { now: number }) {
       </div>
       <p>
         {active
-          ? "O fundador pode operar e personalizar esta empresa até " +
+          ? (activeFounder
+              ? activeFounder.name + " (fundador " + activeFounder.slot + ")"
+              : "O fundador autorizado") +
+            " pode operar e personalizar esta empresa até " +
             new Date(expires).toLocaleString("pt-BR") +
             "."
-          : "Só você pode autorizar o fundador do Lizzo a personalizar e operar esta empresa por 24 horas."}{" "}
+          : "Só você pode autorizar um fundador do Lizzo a operar e personalizar sua empresa por 24 horas."}{" "}
         Você pode encerrar o suporte a qualquer momento.
       </p>
       <div>
@@ -199,6 +203,7 @@ function SupportAccess({ now }: { now: number }) {
             <div className="member flex between wrap" key={event.revision}>
               <span>
                 {supportActions[event.action] ?? "Alteração"}
+                {event.slot ? " · Fundador " + event.slot : ""}
                 {event.module ? " · " + label(s.org.config, event.module) : ""}
               </span>
               <small>{new Date(event.created).toLocaleString("pt-BR")}</small>
@@ -553,6 +558,57 @@ export function Configuration() {
                 />
               </label>
             ))}
+            {s.org.manager && (
+              <label className="span">
+                Conta para receber Pix
+                <select
+                  value={c.pixAccount ?? ""}
+                  onChange={(e) =>
+                    change({ pixAccount: e.target.value || undefined })
+                  }
+                >
+                  <option value="">Selecione uma conta da empresa</option>
+                  {s.pixOptions?.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+                <small>
+                  {s.pixMode === "test"
+                    ? "Simulador local. Nenhuma transferência real."
+                    : !s.pixOptions?.length
+                      ? "Nenhuma integração cadastrada. Vincule o banco da empresa no servidor."
+                      : "O caixa consulta o crédito na conta selecionada."}
+                </small>
+              </label>
+            )}
+            {(["taxId", "stateId", "address"] as const).map((k, i) => (
+              <label key={k} className={i === 2 ? "span" : ""}>
+                {
+                  [
+                    "CNPJ no comprovante",
+                    "Inscrição estadual",
+                    "Endereço no comprovante",
+                  ][i]
+                }
+                <input
+                  maxLength={[20, 25, 120][i]}
+                  value={c.receiptInfo?.[k] ?? ""}
+                  onChange={(e) =>
+                    change({
+                      receiptInfo: {
+                        taxId: "",
+                        stateId: "",
+                        address: "",
+                        ...c.receiptInfo,
+                        [k]: e.target.value,
+                      },
+                    })
+                  }
+                />
+              </label>
+            ))}
             <label>
               Cor principal
               <div className="flex color-choice">
@@ -736,6 +792,10 @@ export function AdminDialog({ m }: { m: DialogState }) {
   );
   const [link, setLink] = useState(""),
     [copied, setCopied] = useState(false);
+  const founders = s.support?.founders ?? [];
+  const [founderSlot, chooseFounder] = useState<number | undefined>(
+    founders.length === 1 ? founders[0].slot : undefined,
+  );
   if (
     (m.type === "support-grant" || m.type === "support-revoke") &&
     s.org.manager
@@ -754,11 +814,28 @@ export function AdminDialog({ m }: { m: DialogState }) {
         </p>
         {grant ? (
           <>
+            <label>
+              Quem poderá acessar a empresa?
+              <select
+                value={founderSlot ?? ""}
+                disabled={busy}
+                onChange={(event) =>
+                  chooseFounder(Number(event.target.value) || undefined)
+                }
+              >
+                <option value="">Selecione um fundador</option>
+                {founders.map((f) => (
+                  <option key={f.slot} value={f.slot}>
+                    {f.name} · Fundador {f.slot}
+                  </option>
+                ))}
+              </select>
+            </label>
             <p>
-              O fundador do Lizzo poderá visualizar os módulos ativos e fazer as
-              alterações permitidas em Configurações → Limites do suporte. Só
-              você gerencia os acessos da loja. Os dados visíveis podem ser
-              copiados.
+              Somente o fundador escolhido poderá visualizar os módulos ativos e
+              fazer as alterações permitidas em Configurações → Limites do
+              suporte. Só você gerencia os acessos da loja. Os dados visíveis
+              podem ser copiados.
             </p>
             <p>
               Esta autorização substitui os convites e o acesso anterior do
@@ -781,11 +858,13 @@ export function AdminDialog({ m }: { m: DialogState }) {
           </button>
           <button
             className="primary"
-            disabled={busy}
+            disabled={
+              busy || (grant && !founders.some((f) => f.slot === founderSlot))
+            }
             onClick={() =>
               save(
                 m.type,
-                { confirm: true },
+                { confirm: true, founderSlot: grant ? founderSlot : undefined },
                 grant
                   ? "Suporte autorizado por 24 horas."
                   : "Suporte encerrado.",
@@ -811,6 +890,8 @@ export function AdminDialog({ m }: { m: DialogState }) {
             config.sector = sector;
             config.brand = String(f.get("brand"));
             config.logo = "";
+            delete config.pixAccount;
+            delete config.receiptInfo;
             save("create", { config }, "Modelo criado sem registros.").catch(
               () => {},
             );

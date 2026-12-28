@@ -22,9 +22,10 @@ begin
       salt text not null, hash text not null, created bigint not null
     );
     create table lizzo_app.stage_admin (
-      slot integer primary key check (slot = 1),
+      slot integer primary key check (slot in (1, 2)),
       "user" text not null references lizzo_app.accounts(id), created bigint not null
     );
+    create unique index stage_admin_user_uq on lizzo_app.stage_admin ("user");
     create table lizzo_app.sessions (
       digest text primary key, account text not null references lizzo_app.accounts(id),
       binding text not null, expires bigint not null

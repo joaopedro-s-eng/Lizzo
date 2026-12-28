@@ -42,7 +42,6 @@ import {
   methods,
   numeric,
   today,
-  timestamp,
   uid,
   type Entry,
   type ItemLine,
@@ -56,7 +55,10 @@ import {
   productLine,
   validCpf,
 } from "@/lib/checkout";
-import { useUI } from "./ui";
+import { wholeUnit } from "@/lib/units";
+import { useUI, type Result } from "./ui";
+import { useCharge } from "./payment-gate";
+import { saleTicket, printThermal } from "@/lib/thermal";
 import { RegisterPick, registersOf } from "./operators";
 import BarcodeCamera from "./barcode-camera";
 import "./checkout.css";
@@ -79,62 +81,6 @@ const icons = [
   NotebookPen,
 ];
 type Props = { initialRegister?: string; item?: Entry };
-type Receipt = {
-  title: string;
-  timestamp: string;
-  store: string;
-  register: string;
-  total: number;
-  change: number;
-  paid: number | null;
-  lines: ItemLine[];
-  method: string;
-  cpf: string;
-  due: string;
-};
-
-function printReceipt(receipt: Receipt) {
-  const page = window.open("", "_blank", "width=500,height=700");
-  if (!page) return false;
-  page.opener = null;
-  page.document.title = "Comprovante de venda";
-  const content = page.document.createElement("pre");
-  content.style.cssText =
-    "font:13px/1.55 monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-width:72mm;margin:0 auto";
-  content.textContent = [
-    receipt.store,
-    receipt.register,
-    receipt.timestamp,
-    receipt.title,
-    "COMPROVANTE NÃO FISCAL",
-    receipt.cpf && "CPF " + receipt.cpf,
-    "–".repeat(30),
-    ...receipt.lines.map(
-      (l) =>
-        l.name +
-        "\n" +
-        numeric(l.quantity) +
-        " × " +
-        formatMoney(l.price) +
-        "   " +
-        formatMoney(lineTotal(l.quantity, l.price)),
-    ),
-    "–".repeat(30),
-    "TOTAL   " + formatMoney(receipt.total),
-    receipt.method,
-    receipt.paid !== null && "Recebido   " + formatMoney(receipt.paid),
-    receipt.paid !== null && "Troco   " + formatMoney(receipt.change),
-    receipt.due &&
-      "A receber até " + receipt.due.split("-").reverse().join("/"),
-  ]
-    .filter(Boolean)
-    .join("\n");
-  page.document.body.appendChild(content);
-  page.onafterprint = () => page.close();
-  page.print();
-  return true;
-}
-
 export default function Checkout(props: Props) {
   const [purchase, setPurchase] = useState({ index: 0, ...props });
   return (
@@ -191,7 +137,8 @@ function Purchase({
   const [method, setMethod] = useState("");
   const [due, setDue] = useState("");
   const [received, setReceived] = useState("");
-  const [receipt, setReceipt] = useState<Receipt>();
+  const [receipt, setReceipt] = useState<Entry>();
+  const { charge, prompt } = useCharge();
   const [request] = useState(uid);
   const modal = useRef<HTMLDialogElement>(null);
   const reader = useRef<HTMLInputElement>(null);
@@ -316,55 +263,47 @@ function Purchase({
     }
     go(2);
   }
+  function finish(next: Result, key: string) {
+    const sale = next.entries.find(
+      (e) => e.kind === "sales" && e.checkoutRequest === key,
+    );
+    if (!sale?.lines) {
+      warn("Confira a venda no histórico antes de continuar.");
+      return;
+    }
+    setReceipt(sale);
+    setStep(5);
+  }
   async function complete() {
     if (cannotPay || busy || receipt) return;
     warn("");
+    const body = {
+      checkout: true,
+      registerId,
+      entry: {
+        kind: "sales",
+        lines: cart,
+        customer,
+        employee,
+        method,
+        status: credit ? "Pendente" : "Pago",
+        due: credit ? due : undefined,
+      },
+    };
+    if (!credit && method !== "Dinheiro")
+      return charge({ op: "sell", body, amount: total, method, done: finish });
     try {
-      const next = await save(
-        "sell",
-        {
-          request,
-          checkout: true,
-          cashReceived: paid ?? undefined,
-          registerId,
-          entry: {
-            kind: "sales",
-            lines: cart,
-            customer,
-            employee,
-            method,
-            status: credit ? "Pendente" : "Pago",
-            due: credit ? due : undefined,
-          },
-        },
-        "",
-        false,
+      finish(
+        await save(
+          "sell",
+          { ...body, request, cashReceived: paid ?? undefined },
+          "",
+          false,
+        ),
+        request,
       );
-      const sale = next.entries.find(
-        (e) => e.kind === "sales" && e.checkoutRequest === request,
-      );
-      if (!sale?.lines) {
-        warn(
-          "Confira a venda no histórico antes de continuar. Não foi possível recuperar o comprovante.",
-        );
-        return;
-      }
-      setReceipt({
-        title: sale.name,
-        store: c.name,
-        register: sale.registerName ?? "",
-        timestamp: timestamp(sale.created),
-        method: sale.method ?? method,
-        lines: sale.lines,
-        cpf: mask,
-        paid: sale.cashReceived ?? null,
-        change: (sale.cashReceived ?? sale.amount) - sale.amount,
-        total: sale.amount,
-        due: sale.credit ? (sale.due ?? "") : "",
-      });
-      setStep(5);
     } catch {
-      /* O erro da API aparece no cabeçalho do diálogo. */
+      /* O servidor mostra o erro no cabeçalho. */
     }
   }
   const atSale = step === 2;
@@ -530,22 +469,25 @@ function Purchase({
             <div className="fd-intro">
               <CircleCheck />
               <h2>
-                {receipt.due ? "Venda a prazo registrada" : "Venda finalizada"}
+                {receipt.status === "Pago"
+                  ? "Venda finalizada"
+                  : "Fiado em aberto"}
               </h2>
               <p>
-                {receipt.title} · {receipt.method}
+                {receipt.name} · {receipt.method}
               </p>
             </div>
-            <strong>{formatMoney(receipt.total)}</strong>
-            {receipt.paid !== null && (
+            <strong>{formatMoney(receipt.amount)}</strong>
+            {receipt.cashReceived !== undefined && (
               <p>
-                Troco <b>{formatMoney(receipt.change)}</b>
+                Troco{" "}
+                <b>{formatMoney(receipt.cashReceived - receipt.amount)}</b>
               </p>
             )}
-            {receipt.due && (
+            {receipt.status !== "Pago" && receipt.due && (
               <p>Vencimento em {receipt.due.split("-").reverse().join("/")}</p>
             )}
-            {receipt.cpf && <small>CPF {receipt.cpf}</small>}
+            {mask && <small>CPF {mask}</small>}
             <button
               className="primary"
               data-initial
@@ -553,17 +495,27 @@ function Purchase({
             >
               Nova compra <ArrowRight />
             </button>
-            <button
-              className="outline"
-              onClick={() => {
-                if (!printReceipt(receipt))
-                  warn("Permita a abertura da janela para imprimir.");
-              }}
-            >
-              <Printer />
-              Imprimir comprovante
-            </button>
-            <small>Documento não fiscal</small>
+            {receipt.status === "Pago" ? (
+              <>
+                {" "}
+                <button
+                  className="outline"
+                  onClick={() => {
+                    if (!printThermal(saleTicket(c, receipt, mask)))
+                      warn("Permita a abertura da janela para imprimir.");
+                  }}
+                >
+                  <Printer />
+                  Imprimir comprovante
+                </button>
+                <small>Documento não fiscal</small>
+              </>
+            ) : (
+              <small>
+                O comprovante ficará disponível em Vendas após a quitação
+                integral.
+              </small>
+            )}
           </section>
         ) : (
           <div className="fd-grid">
@@ -617,10 +569,7 @@ function Purchase({
                     );
                   })}
                 </div>
-                <p>
-                  Registre o pagamento após conferir o recebimento. O Lizzo não
-                  efetua a cobrança bancária.
-                </p>
+                <p>O comprovante só fica disponível depois da quitação.</p>
               </section>
             ) : (
               <section className="fd-pane fd-pay">
@@ -681,9 +630,7 @@ function Purchase({
                       onChange={(e) => setCustomer(e.target.value)}
                     >
                       <option value="">
-                        {credit
-                          ? "Selecione um cliente"
-                          : "Consumidor não identificado"}
+                        {credit ? "Selecione um cliente" : "Consumidor final"}
                       </option>
                       {active
                         .filter((e) => e.kind === "clients")
@@ -715,7 +662,7 @@ function Purchase({
                       disabled={busy}
                       onChange={(e) => setEmployee(e.target.value)}
                     >
-                      <option value="">Sem vendedor</option>
+                      <option value="">Operador da venda</option>
                       {active
                         .filter((e) => e.kind === "staff")
                         .map((e) => (
@@ -738,7 +685,11 @@ function Purchase({
                 <p>
                   {credit
                     ? "O valor ficará em aberto no Financeiro."
-                    : "Confirme somente após receber o pagamento. Esta ação registra a venda e não realiza uma cobrança."}
+                    : method === "Pix"
+                      ? "Gere o QR Code e aguarde a confirmação do banco."
+                      : method === "Dinheiro"
+                        ? "Conte o dinheiro antes de confirmar a venda."
+                        : "Informe a referência após conferir o pagamento no terminal ou extrato."}
                 </p>
               </section>
             )}
@@ -806,12 +757,17 @@ function Purchase({
             {busy
               ? "Registrando…"
               : credit
-                ? "Confirmar fiado"
-                : "Confirmar venda"}{" "}
+                ? "Registrar fiado"
+                : method === "Pix"
+                  ? "Gerar QR Code"
+                  : method === "Dinheiro"
+                    ? "Confirmar venda"
+                    : "Verificar pagamento"}{" "}
             · {formatMoney(total)}
           </button>
         )}
       </footer>
+      {prompt}
     </dialog>
   );
 }
@@ -867,8 +823,8 @@ function Basket({
                       <input
                         type="number"
                         aria-label={"Quantidade de " + line.name}
-                        min={unit === "un" ? 1 : 0.001}
-                        step={unit === "un" ? 1 : 0.001}
+                        min={wholeUnit(unit) ? 1 : 0.001}
+                        step={wholeUnit(unit) ? 1 : 0.001}
                         value={line.quantity || ""}
                         onChange={(e) =>
                           update(

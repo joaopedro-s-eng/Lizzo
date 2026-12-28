@@ -1,0 +1,59 @@
+.payment-gate .dialog {
+  gap: 14px;
+  text-align: center;
+}
+.payment-gate h2 {
+  font-size: 1.14rem;
+}
+.payment-gate .pay-value {
+  font-size: 1.9rem;
+  letter-spacing: -0.04em;
+}
+.payment-gate canvas {
+  width: min(245px, 100%);
+  height: auto;
+  margin: 0 auto;
+  border-radius: 10px;
+  image-rendering: pixelated;
+}
+.payment-gate small {
+  font-size: 0.8rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.payment-gate .pay-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px;
+  background: var(--notice-surface, #fff2d8);
+  color: var(--notice-text, #8d520d);
+  border-radius: 10px;
+  font-weight: 600;
+}
+.payment-gate .is-paid {
+  background: var(--tint);
+  color: var(--brand);
+}
+.payment-gate .pay-demo {
+  font-size: 0.83rem;
+}
+.payment-gate label {
+  text-align: left;
+}
+.payment-gate .pay-confirm {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+.payment-gate .pay-confirm input {
+  width: 18px;
+  flex-shrink: 0;
+}
+.payment-gate .primary {
+  min-height: 45px;
+}
+.payment-gate .error {
+  font-size: 0.88rem;
+}

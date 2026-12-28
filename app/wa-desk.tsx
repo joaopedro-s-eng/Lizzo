@@ -1,4 +1,5 @@
 "use client";
+import { useChatSound, playNotice } from "./chat-sound";
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, MessageCircle, Search, Send } from "lucide-react";
 import { timestamp } from "@/lib/business";
@@ -384,6 +385,7 @@ export function ChatPopup({
   company?: string;
   open: (id: string) => void;
 }) {
+  useChatSound();
   const [notice, set] = useState<{
     id: string;
     title: string;
@@ -411,7 +413,10 @@ export function ChatPopup({
           (el) =>
             el.dataset.chatActive === id && el.getClientRects().length > 0,
         );
-      if (notify && live && !reading) set({ id, title, body, stamp });
+      if (notify && live && !reading) {
+        set({ id, title, body, stamp });
+        playNotice();
+      }
     };
     const started = Date.now() - 500;
     const run = async () => {

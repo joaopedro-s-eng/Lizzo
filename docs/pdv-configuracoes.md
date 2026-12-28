@@ -28,15 +28,15 @@ Consulte [perfis, caixas e histórico](perfis-caixas.md) para os modelos de perm
 1. Para vender fiado, libere Vendas, Clientes e Financeiro. Cadastre o cliente e inclua os itens na venda.
 2. Selecione o cliente, marque **Fiado**, informe um vencimento de hoje em diante e confirme. A venda baixa o estoque e cria uma conta a receber pendente, sem somar dinheiro ao caixa.
 3. Entre em **Vendas → Fiados** para consultar os saldos por cliente e filtrar vencidos. A busca em Vendas também aceita “fiado”. No Financeiro, abra o título e escolha **Abrir venda vinculada**. O operador precisa de acesso ao Financeiro e permissão de receber vendas pendentes.
-4. Abra a venda, escolha o meio de pagamento e informe o valor recebido. Deixe em branco somente para quitar todo o saldo. Confira o saldo previsto antes de escolher **Confirmar recebimento**. Zero, frações de centavo, excesso e nova baixa de uma venda quitada são recusados.
-5. Em dinheiro, confira o caixa atribuído e o turno aberto. Cada recebimento em espécie entra uma vez. Pix e cartão não alteram a contagem física. Uma venda quitada com meios distintos mostra **Misto** e preserva o histórico das baixas.
+4. Abra a venda, escolha o meio de pagamento e informe o valor recebido. Deixe em branco somente para quitar todo o saldo. Confira o saldo previsto, selecione **Verificar recebimento** ou **Gerar QR Code** e finalize em **Registrar recebimento** após a conferência. Zero, frações de centavo, excesso e nova baixa de uma venda quitada são recusados.
+5. Em dinheiro, confira o caixa atribuído e o turno aberto. Cada recebimento em espécie entra uma vez. Pix e cartão não alteram a contagem física. O [fluxo de recebimento](frente-caixa.md) exige confirmação do banco para Pix e conferência manual com referência para cartão. A impressão fica bloqueada até quitar a última parcela. Uma venda quitada com meios distintos mostra **Misto** e preserva o histórico das baixas.
 6. Para desfazer a venda inteira, escolha **Estornar venda** e confirme. A operação cancela os lançamentos vinculados, repõe o estoque uma vez e registra apenas a saída já recebida em dinheiro. A devolução bancária é feita separadamente. O sistema impede desativar Vendas, Clientes ou Financeiro enquanto houver fiado aberto.
 
 **Teste de conferência.** Com R$ 50 no caixa, venda R$ 20 no fiado. Receba R$ 5 em dinheiro. O saldo da dívida fica em R$ 15 e o caixa em R$ 55. Receba o restante em Pix. A dívida fica zerada e o caixa continua em R$ 55. Estorne a venda e confira R$ 50 e o estoque inicial.
 
 **Precisão e teclado.** O sistema calcula em milésimos de quantidade e centavos por item. Para 350 g a R$ 12,90/kg, use 0,350 kg e confira R$ 4,52. Unidades inteiras não aceitam fração. Enter em um item avulso inclui o item no carrinho. O operador confirma a venda em um passo separado.
 
-Em uma nova venda paga em dinheiro, **Dinheiro recebido** calcula o troco. O campo vazio indica valor exato. Se o recebido for insuficiente, o sistema mostra quanto falta e impede a confirmação. Somente o valor da venda entra no saldo. Exemplo de teste com uma venda de R$ 18,70 e recebimento de R$ 20,00 resulta em R$ 1,30 de troco.
+Em uma nova venda paga em dinheiro, **Dinheiro recebido** calcula o troco. Informe o valor recebido. A frente de caixa também oferece **Valor exato**. Se o recebido for insuficiente, o sistema mostra quanto falta e impede a confirmação. Somente o valor da venda entra no saldo. Exemplo de teste com uma venda de R$ 18,70 e recebimento de R$ 20,00 resulta em R$ 1,30 de troco.
 
 ## Assinatura e pagamentos
 
@@ -65,7 +65,7 @@ Consulte [Central de atendimento](central-atendimento.md) para a conversa intern
 
 | Verificação | Resultado |
 | --- | --- |
-| Testes unitários e catálogo | 18 aprovados. Cobrem seleção de módulos, modelos de layout, caixa, fiado, conciliação, assinatura do webhook, janela de resposta e GTIN. |
+| Testes unitários e catálogo | Cobrem seleção de módulos, modelos de layout, caixa, fiado, conciliação, assinatura do webhook, janela de resposta e GTIN. |
 | Verificação de tipos e compilação | Concluídas sem erro. A compilação Vinext avisa sobre a configuração webpack ignorada e o tamanho de arquivos JavaScript. |
 | ESLint | Sem erros. Restam avisos sobre imagens e navegação. |
 | Homologação em banco isolado | Aprovada. Inclui o primeiro operador com ativação conjunta, vínculo único, restrições por perfil, redefinição da conta por e-mail e troca de senha dos perfis internos, encerramento de sessões, dois caixas abertos, webhook assinado com mensagem duplicada, bloqueio de cobrança duplicada na simulação e restauração local. |

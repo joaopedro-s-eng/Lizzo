@@ -1,5 +1,6 @@
 "use client";
 
+import { wholeUnit } from "@/lib/units";
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { type Entry, formatMoney, lineTotal } from "@/lib/business";
@@ -227,8 +228,8 @@ export function ReceiveDialog({ item }: { item?: Entry }) {
                       <input
                         required
                         type="number"
-                        min={product?.unit === "un" ? 1 : 0.001}
-                        step={product?.unit === "un" ? 1 : 0.001}
+                        min={wholeUnit(product?.unit) ? 1 : 0.001}
+                        step={wholeUnit(product?.unit) ? 1 : 0.001}
                         value={l.quantity}
                         onChange={(e) =>
                           change(i, { quantity: e.target.value })

@@ -1,4 +1,5 @@
 "use client";
+import { ChatSoundToggle } from "./chat-sound";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -532,6 +533,7 @@ export function SupportChat({
               (admin ? "Empresa cliente" : "Atendimento pela plataforma")}
           </small>
         </div>
+        <ChatSoundToggle />
         {admin && last && !closed && panel !== "phone" && (
           <button
             type="button"

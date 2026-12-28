@@ -1,4 +1,7 @@
 "use client";
+import { wholeUnit, units } from "@/lib/units";
+import { useCharge } from "./payment-gate";
+import { printThermal, saleTicket } from "@/lib/thermal";
 import { CheckoutButton } from "./checkout-button";
 import { RegisterPick, registersOf } from "./operators";
 import { useState, type FormEvent } from "react";
@@ -110,6 +113,9 @@ export function Records({ kind }: { kind: string }) {
         e.category,
         e.method,
         e.credit ? "Fiado" : "",
+        e.seller,
+        e.buyer,
+        e.operator,
         e.documentNo,
         e.sku,
         e.gtin,
@@ -759,6 +765,7 @@ export function CreditDesk() {
   );
 }
 export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
+  const { charge, prompt } = useCharge();
   const { s, save } = useUI(),
     c = s.org.config;
   const [photo, setPhoto] = useState(item?.photo || ""),
@@ -863,7 +870,7 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
   const cartWarning = cart
     .map((line) => {
       const p = productMap.get(line.product);
-      if (p?.unit === "un" && !Number.isInteger(line.quantity))
+      if (p && wholeUnit(p.unit) && !Number.isInteger(line.quantity))
         return "Use quantidades inteiras para " + p.name + ".";
       if (p && line.quantity > (p.quantity ?? 0))
         return (
@@ -927,7 +934,7 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
       product: i.id,
       name: i.name,
       category: i.category,
-      quantity: i.unit === "un" ? 1 : Math.min(1, i.quantity ?? 0),
+      quantity: wholeUnit(i.unit) ? 1 : Math.min(1, i.quantity ?? 0),
       price: i.amount,
     });
   }
@@ -970,9 +977,21 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
       );
     if (sell) entry.lines = cart;
     if (stock) entry.photo = photo;
+    if (sell && payment !== "Fiado" && payState === "Pago" && !cashSale)
+      return charge({
+        op: "sell",
+        body: { entry, registerId },
+        method: payment,
+        amount,
+      });
+    if (cashSale && (!cashGiven || change < 0)) return;
     await save(
       sell ? "sell" : moves ? "move" : "save",
-      { entry, registerId: sell ? registerId : undefined },
+      {
+        entry,
+        registerId: sell ? registerId : undefined,
+        cashReceived: cashSale ? cents(cashGiven) : undefined,
+      },
       sell
         ? "Venda registrada."
         : moves
@@ -1066,12 +1085,41 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
                 step=".001"
                 initial={item?.min || 0}
               />
-              <Select
-                name="unit"
-                label="Unidade"
-                options={["un", "kg", "g", "L", "m", "cx", "pct"]}
-                initial={item?.unit}
-              />
+              <label>
+                Unidade de medida
+                <input
+                  name="unit"
+                  required
+                  maxLength={32}
+                  list="stock-units"
+                  defaultValue={item?.unit || "un"}
+                  placeholder="Ex. fardo, bandeja ou kg"
+                  readOnly={
+                    !!(
+                      item?.quantity ||
+                      item?.parentId ||
+                      (item &&
+                        items("stock").some((p) => p.parentId === item.id))
+                    )
+                  }
+                />
+                <datalist id="stock-units">
+                  {Array.from(
+                    new Set([
+                      ...units,
+                      ...items("stock")
+                        .map((p) => p.unit)
+                        .filter(Boolean),
+                    ]),
+                  ).map((u) => (
+                    <option key={u} value={u} />
+                  ))}
+                </datalist>
+                <small>
+                  Escolha ou digite uma unidade. Compra e venda usam a mesma
+                  medida.
+                </small>
+              </label>
               {can("suppliers") && (
                 <Select
                   name="supplier"
@@ -1302,10 +1350,14 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
                       aria-label={"Quantidade de " + line.name}
                       type="number"
                       min={
-                        productMap.get(line.product)?.unit === "un" ? 1 : 0.001
+                        wholeUnit(productMap.get(line.product)?.unit)
+                          ? 1
+                          : 0.001
                       }
                       step={
-                        productMap.get(line.product)?.unit === "un" ? 1 : 0.001
+                        wholeUnit(productMap.get(line.product)?.unit)
+                          ? 1
+                          : 0.001
                       }
                       max={productMap.get(line.product)?.quantity}
                       required
@@ -1400,7 +1452,8 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
                           type="number"
                           min={amount / 100}
                           step="0.01"
-                          placeholder="Valor exato"
+                          placeholder="Informe o valor"
+                          required
                           value={cashGiven}
                           onChange={(ev) => setCashGiven(ev.target.value)}
                         />
@@ -1534,25 +1587,33 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
         <Footer
           disabled={
             lookingUp ||
-            (cashSale && !!cashGiven && change < 0) ||
+            (cashSale && (!cashGiven || change < 0)) ||
             (sell && (!amount || !!cartWarning || hasDraft)) ||
             (moves && !items("stock").length)
           }
           action={
             sell
-              ? "Confirmar venda"
+              ? payment === "Fiado" || payState === "Pendente"
+                ? "Registrar em aberto"
+                : payment === "Pix"
+                  ? "Gerar QR Code"
+                  : cashSale
+                    ? "Confirmar venda"
+                    : "Verificar pagamento"
               : moves
                 ? "Confirmar movimentação"
                 : "Salvar"
           }
         />
       </form>
+      {prompt}
     </Dialog>
   );
 }
 
 export function Details({ item: e }: { item: Entry }) {
-  const { s, save, show, busy } = useUI(),
+  const { charge, prompt } = useCharge();
+  const { s, save, show, busy, message } = useUI(),
     c = s.org.config;
   const [confirm, set] = useState(false);
   const get = (id?: string) => s.entries.find((v) => v.id === id)?.name;
@@ -1604,9 +1665,19 @@ export function Details({ item: e }: { item: Entry }) {
     ["Custo", e.cost != null ? formatMoney(e.cost) : ""],
     ["Validade", e.expiry && dateLabel(e.expiry)],
     ["Lote", e.lot],
-    ["Cliente", get(e.customer)],
+    [
+      "Cliente",
+      kind === "sales"
+        ? e.buyer || get(e.customer) || "Consumidor final"
+        : get(e.customer),
+    ],
     ["Fornecedor", get(e.supplier)],
-    ["Profissional", get(e.employee)],
+    [
+      kind === "sales" ? "Vendedor" : "Profissional",
+      kind === "sales"
+        ? e.seller || get(e.employee) || e.operator
+        : get(e.employee),
+    ],
     ["Horário", e.time],
     ["Duração", e.duration ? e.duration + " min" : ""],
     [
@@ -1643,7 +1714,7 @@ export function Details({ item: e }: { item: Entry }) {
     c.enabled.includes("finance") &&
     (!s.operator || s.operator.rights.includes("settle"));
   function run(op: string, next?: string) {
-    save(op, {
+    const body = {
       registerId,
       entry: {
         kind,
@@ -1652,10 +1723,30 @@ export function Details({ item: e }: { item: Entry }) {
         method: op === "settle" && e.credit ? received : undefined,
         amount: op === "settle" && e.credit ? portion : undefined,
       },
-    }).catch(() => {});
+    };
+    if (op === "settle")
+      return charge({
+        op,
+        body,
+        method: e.credit ? received : e.method || "Pix",
+        amount: e.credit ? portion : e.amount,
+      });
+    save(op, body).catch(() => {});
   }
   return (
     <Dialog title={e.name}>
+      {prompt}
+      {kind === "sales" && e.status === "Pago" && !!saleTicket(c, e) && (
+        <button
+          className="outline"
+          onClick={() => {
+            if (!printThermal(saleTicket(c, e)))
+              message("Permita abrir a janela de impressão.");
+          }}
+        >
+          Imprimir comprovante
+        </button>
+      )}
       <div className="details">
         {values
           .filter(([, v]) => v !== undefined && v !== null && v !== "")
@@ -1671,7 +1762,7 @@ export function Details({ item: e }: { item: Entry }) {
       )}
       {e.lines?.map((l, i) => (
         <p className="flex between" key={i}>
-          {l.quantity} × {l.name}
+          {numeric(l.quantity)} {l.unit} × {l.name}
           <b>{formatMoney(lineTotal(l.quantity, l.price))}</b>
         </p>
       ))}
@@ -1762,7 +1853,7 @@ export function Details({ item: e }: { item: Entry }) {
           ))}
         </div>
       )}
-      {e.credit && linkedSale && (
+      {kind === "finance" && linkedSale && (
         <button
           className="outline"
           onClick={() => show({ type: "detail", item: linkedSale })}
@@ -1770,7 +1861,7 @@ export function Details({ item: e }: { item: Entry }) {
           Abrir venda vinculada
         </button>
       )}
-      {e.credit && e.status === "Pendente" && kind === "finance" && (
+      {e.sale && e.status === "Pendente" && kind === "finance" && (
         <p>
           Para dar baixa, abra a venda correspondente em Vendas e informe o meio
           de recebimento.
@@ -1826,6 +1917,7 @@ export function Details({ item: e }: { item: Entry }) {
           kind === "finance" ? "financeEdit" : "records",
         )) &&
         statuses[kind] &&
+        !(kind === "finance" && e.sale) &&
         !e.credit &&
         (!s.operator ||
           kind !== "finance" ||
@@ -1871,7 +1963,9 @@ export function Details({ item: e }: { item: Entry }) {
                 onClick={() => run("settle")}
               >
                 <CircleCheck />
-                {e.credit ? "Confirmar recebimento" : "Marcar como paga"}
+                {(e.credit ? received : e.method) === "Pix"
+                  ? "Gerar QR Code"
+                  : "Verificar recebimento"}
               </button>
             )}
           {hasFeature(c, "void") && confirm && (

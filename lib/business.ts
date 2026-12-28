@@ -178,6 +178,17 @@ export const configSchema = z
   .object({
     name: title,
     sector: title,
+    pixAccount: z
+      .string()
+      .regex(/^[a-zA-Z0-9_-]{1,48}$/)
+      .optional(),
+    receiptInfo: z
+      .object({
+        taxId: z.string().trim().max(20),
+        stateId: z.string().trim().max(25),
+        address: z.string().trim().max(120),
+      })
+      .optional(),
     brand: title,
     accent: z.string().regex(/^#[0-9a-f]{6}$/i),
     logo: z.string().regex(/^(?:|[a-f0-9-]{36})$/),
@@ -257,6 +268,7 @@ export function label(c: Config, key: string) {
   );
 }
 export type ItemLine = {
+  unit?: string;
   product: string;
   name: string;
   quantity: number;
@@ -269,7 +281,22 @@ export const catalogSources = {
   openpetfoodfacts: "Open Pet Food Facts",
   openproductsfacts: "Open Products Facts",
 } as const;
+export type Collection = {
+  at: number;
+  amount: number;
+  method: string;
+  actor: string;
+  reference?: string;
+  cashReceived?: number;
+  simulated?: boolean;
+  registerId?: string;
+  shiftId?: string;
+};
 export type Entry = {
+  seller?: string;
+  buyer?: string;
+  collections?: Collection[];
+  shiftTotals?: Record<string, number>;
   checkoutRequest?: string;
   cashReceived?: number;
   registerId?: string;
@@ -343,8 +370,11 @@ export const canConfigure = (org: Company) =>
   org.manager ||
   (!!org.supportUntil && supportCan(org, "configure"));
 export type SupportInfo = {
+  founders: { slot: number; name: string }[];
+  activeSlot?: number;
   expires: number | null;
   events: {
+    slot: number | null;
     revision: number;
     created: number;
     action: string;
@@ -462,6 +492,8 @@ export type StaffLog = {
   register?: string;
 };
 export type Session = {
+  pixOptions?: { id: string; name: string }[];
+  pixMode?: "test" | "bank" | "off";
   seats?: Seat[];
   operator?: Seat;
   registers?: Register[];

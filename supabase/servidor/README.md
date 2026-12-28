@@ -45,9 +45,13 @@ Use essa URI sem parâmetros no fim. A aplicação valida o certificado TLS das 
 
 Uma consulta que procura apenas `accounts` fora do esquema correto pode falhar mesmo com a tabela `lizzo_app.accounts` já criada. Descarte o texto antigo do editor e abra uma nova consulta com o primeiro arquivo atualizado. Ele identifica todas as tabelas pelo nome completo e ativa a RLS explicitamente. Se retornar **12 | 12 | 12**, prossiga para o segundo arquivo apenas se ainda não gerou a senha. Se indicar instalação incompleta, pare e verifique a mensagem. Não apague as tabelas.
 
-## 3. Crie o titular e confira a conexão
+### Segunda vaga de fundador
 
-Na raiz do repositório com Node.js 24 e npm, execute estes dois comandos uma vez.
+Para habilitar o segundo fundador em uma instalação existente, execute [08_segundo_fundador.sql](08_segundo_fundador.sql). O arquivo altera as restrições da tabela já existente e preserva os acessos. O instalador atual já inclui essas restrições. Em seguida, publique o código atualizado e siga o [passo a passo da segunda conta](../../docs/segundo-fundador.md). O comando `npm run supabase:fundador` aceita uma senha escolhida no terminal. Com `-- --por-email`, a pessoa define a senha pelo fluxo de recuperação depois de o SQL ser aplicado.
+
+## 3. Crie o primeiro titular e confira a conexão
+
+Somente se ainda não houver titular, na raiz do repositório com Node.js 24 e npm, execute estes dois comandos uma vez.
 
 ```bash
 npm run install:ci

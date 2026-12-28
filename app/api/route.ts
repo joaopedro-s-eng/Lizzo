@@ -1,8 +1,10 @@
 import type { Statement } from "@/lib/storage";
-import { database, bucket, mode } from "@/lib/runtime";
+import { paymentGate, bankAccounts } from "@/lib/pos-payments";
+import { database, bucket, mode, integrationSettings } from "@/lib/runtime";
 import { z, ZodError } from "zod";
 import {
   requireLogin,
+  throttle,
   inviteDigest,
   emailField,
   sessionDigest,
@@ -88,7 +90,7 @@ function fail(error: unknown) {
     500,
   );
 }
-// Diretório comercial somente para o titular. Não consulta entradas, fotos, equipe ou e-mails.
+// Diretório comercial restrito aos fundadores. Não consulta entradas, fotos, equipe ou e-mails.
 async function platform(user: Context): Promise<Platform> {
   requireThat(user.isOwner, "Acesso restrito.", 403);
   const authorized = await orgs(user);
@@ -223,7 +225,10 @@ function visible(entries: Entry[], c: Config) {
         delete e.lot;
       }
       if (!c.enabled.includes("staff")) delete e.employee;
-      if (!c.enabled.includes("clients")) delete e.customer;
+      if (!c.enabled.includes("clients")) {
+        delete e.customer;
+        delete e.buyer;
+      }
       if (!c.enabled.includes("suppliers")) delete e.supplier;
       return e;
     });
@@ -303,7 +308,17 @@ async function session(
         ).results,
       }
     : undefined;
+  const banks = bankAccounts(integrationSettings(), row.id);
   return {
+    pixOptions: active.manager
+      ? [...banks].map(([id, b]) => ({ id, name: b.name }))
+      : undefined,
+    pixMode:
+      mode() === "local-only"
+        ? "test"
+        : row.subscriber && banks.has(active.config.pixAccount ?? "")
+          ? "bank"
+          : "off",
     evidence,
     operator: user.operator,
     seats:
@@ -520,6 +535,10 @@ export async function POST(request: Request) {
     const row = await getOrg(user, id),
       org = company(row, user),
       config = companyConfig(row.config, !!row.subscriber);
+    if (data.pixAction) {
+      requireThat(op === "sell" || op === "settle", "Ação Pix inválida.");
+      await throttle("pix:" + user.key, 48, 60000);
+    }
     if (op === "ask")
       throw new BusinessError(
         "Consultas externas estão desativadas na homologação.",
@@ -567,11 +586,30 @@ export async function POST(request: Request) {
       )
       .bind(id, requestId, user.key)
       .first();
-    if (repeat) return response(await session(user, id));
+    if (repeat) {
+      requireThat(
+        !data.pixAction,
+        "Operação já registrada. Confira o histórico da venda.",
+        409,
+      );
+      return response(await session(user, id));
+    }
+    // Só uma cobrança já iniciada pode sobreviver à revisão de outro caixa.
+    // paymentGate ainda confere a empresa, operador, itens, valor, forma e conta vinculados.
+    const hasPixOrder =
+      (op === "sell" || op === "settle") &&
+      !!(await database()
+        .prepare(
+          "SELECT id FROM entries WHERE company=? AND id=? AND kind='pix-order'",
+        )
+        .bind(id, "pix:" + requestId)
+        .first());
     // Enquanto o suporte trabalha, a tela do dono pode estar em uma revisão
     // anterior. Encerrar o vínculo não substitui dados nem configurações da loja.
     requireThat(
-      op === "support-revoke" || row.revision === data.revision,
+      op === "support-revoke" ||
+        row.revision === data.revision ||
+        (hasPixOrder && data.pixAction !== "generate"),
       conflict,
       409,
     );
@@ -638,7 +676,15 @@ export async function POST(request: Request) {
         op === "support-revoke" || data.confirm === true,
         "Confirme a autorização temporária.",
       );
-      statements.push(...(await supportStatements(id, op === "support-grant")));
+      const authorization = await supportStatements(
+        id,
+        op === "support-grant",
+        op === "support-grant"
+          ? z.number().int().min(1).max(2).optional().parse(data.founderSlot)
+          : undefined,
+      );
+      auditTarget = authorization.target;
+      statements.push(...authorization.statements);
     } else if (op === "review") {
       const check = z
         .object({
@@ -664,6 +710,18 @@ export async function POST(request: Request) {
       );
     } else if (op === "configure") {
       const next = configSchema.parse(data.config);
+      if (next.pixAccount !== config.pixAccount) {
+        requireThat(
+          org.manager,
+          "Somente o titular pode alterar o banco de recebimento.",
+          403,
+        );
+        requireThat(
+          !next.pixAccount ||
+            bankAccounts(integrationSettings(), id).has(next.pixAccount),
+          "Conta Pix não configurada para esta empresa.",
+        );
+      }
       if (!org.manager)
         requireThat(
           JSON.stringify(next.supportBlocked ?? []) ===
@@ -892,22 +950,7 @@ export async function POST(request: Request) {
       const primary =
         updated.find((e) => e.kind === (data.entry as { kind: string }).kind) ??
         updated[0];
-      if (op === "sell" && data.checkout === true) {
-        // A venda confirmada identifica o comprovante mesmo após repetir uma solicitação.
-        primary.checkoutRequest = requestId;
-        if (primary.method === "Dinheiro") {
-          const paid = z
-            .number()
-            .int()
-            .max(99999999999)
-            .parse(data.cashReceived);
-          requireThat(
-            paid >= primary.amount,
-            "O valor recebido é insuficiente.",
-          );
-          primary.cashReceived = paid;
-        }
-      }
+      if (op === "sell") primary.checkoutRequest = requestId;
       auditTarget = cash
         ? [
             cash.category,
@@ -938,6 +981,25 @@ export async function POST(request: Request) {
           403,
         );
       }
+      if (!row.subscriber && mode() !== "local-only") delete config.pixAccount;
+      const payment = await paymentGate({
+        hasPixOrder,
+        db: database(),
+        env: integrationSettings(),
+        local: mode() === "local-only",
+        company: id,
+        config,
+        op,
+        data,
+        request: requestId,
+        user: user.operator?.id ?? user.key,
+        actor: user.name,
+        register: register?.id,
+        rows: records,
+        updated,
+        statements,
+      });
+      if (payment) return response(payment);
       statements.push(...writeRows(id, updated));
     }
     const affectedModule = [

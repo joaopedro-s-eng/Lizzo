@@ -274,6 +274,7 @@ const entry = {
   delivery: true,
   address: "Rua Teste 1",
   kitchen: true,
+  method: "Dinheiro",
   status: "Pendente",
 };
 const requests = [uid(), uid()];
@@ -296,8 +297,22 @@ assert.equal(rows("sales").length, 1);
 console.log(
   "PASS · Stock race, receipt replay, sale, commission, cash, kitchen and delivery",
 );
+await send(
+  "status",
+  { entry: { kind: "finance", id: rows("finance")[0].id, status: "Pago" } },
+  409,
+);
+await send(
+  "settle",
+  { entry: { kind: "sales", id: rows("sales")[0].id } },
+  400,
+);
+await write("settle", {
+  cashReceived: 3500,
+  entry: { kind: "sales", id: rows("sales")[0].id },
+});
+assert.equal(rows("finance")[0].status, "Pago");
 for (const [kind, status] of [
-  ["finance", "Pago"],
   ["delivery", "Em trânsito"],
   ["kitchen", "Pronto"],
 ]) {
@@ -383,6 +398,7 @@ const standalone = await post({
   id: isolated.org.id,
   revision: isolated.revision,
   entry: {
+    method: "Dinheiro",
     kind: "sales",
     status: "Pendente",
     lines: [
@@ -401,6 +417,7 @@ const paid = await post({
   op: "settle",
   id: isolated.org.id,
   revision: standalone.revision,
+  cashReceived: 4000,
   entry: { kind: "sales", id: standalone.entries[0].id },
 });
 assert.equal(paid.entries[0].status, "Pago");
@@ -621,7 +638,9 @@ console.log(
   });
   const saleId = store.entries.find((e) => e.kind === "sales").id;
   const collect = (amount) => ({
-    entry: { kind: "sales", id: saleId, amount, method: "Pix" },
+    entry: { kind: "sales", id: saleId, amount, method: "Transferência" },
+    paymentReference: "teste-" + amount,
+    paymentConfirmed: true,
   });
   await run("settle", collect(170));
   assert.equal(store.entries.find((e) => e.id === saleId).remaining, 250);
@@ -1281,7 +1300,103 @@ assert.equal(sold.entries.find((e) => e.id === child.id).quantity, 4);
 assert.equal(sold.entries.find((e) => e.id === baseProduct.id).quantity, 3);
 const soldId = sold.entries.find((e) => e.kind === "sales").id;
 await batch("void", { kind: "sales", id: soldId });
-await batch("sell", { ...saleBody, method: "Pix" });
+const pixRequest = {
+  request: uid(),
+  registerId: "main",
+  checkout: true,
+  entry: { ...saleBody, method: "Pix" },
+};
+await storeOp(
+  stranger,
+  "sell",
+  { ...pixRequest, paymentConfirmed: true, paymentReference: "fake" },
+  409,
+);
+if (!preset) {
+  const generated = await storeOp(stranger, "sell", {
+    ...pixRequest,
+    pixAction: "generate",
+  });
+  assert(
+    generated.demo &&
+      !generated.confirmed &&
+      generated.code.includes("SEM-VALOR"),
+  );
+  assert.equal(
+    (await storeOp(stranger, "sell", { ...pixRequest, pixAction: "check" }))
+      .txid,
+    generated.txid,
+  );
+  await storeOp(stranger, "sell", pixRequest, 409);
+  assert.equal(
+    (await get(stranger, plan.company)).entries.find((e) => e.id === child.id)
+      .quantity,
+    5,
+  );
+  const approved = await storeOp(stranger, "sell", {
+    ...pixRequest,
+    pixAction: "simulate",
+  });
+  assert(approved.confirmed);
+  await storeOp(
+    stranger,
+    "sell",
+    { ...pixRequest, entry: { ...pixRequest.entry, status: "Pendente" } },
+    409,
+  );
+  await storeOp(
+    stranger,
+    "sell",
+    {
+      ...pixRequest,
+      cashReceived: 5000,
+      entry: { ...pixRequest.entry, method: "Dinheiro" },
+    },
+    409,
+  );
+  await storeOp(
+    stranger,
+    "sell",
+    {
+      ...pixRequest,
+      entry: {
+        ...pixRequest.entry,
+        lines: [{ ...saleBody.lines[0], quantity: 2 }],
+      },
+    },
+    409,
+  );
+  const success = await storeOp(stranger, "sell", pixRequest);
+  const pixSale = success.entries.find(
+    (e) => e.checkoutRequest === pixRequest.request,
+  );
+  assert.equal(pixSale.status, "Pago");
+  assert(pixSale.collections[0].simulated);
+  assert.equal(
+    (await storeOp(stranger, "sell", pixRequest)).revision,
+    success.revision,
+  );
+} else {
+  await storeOp(
+    stranger,
+    "sell",
+    { ...pixRequest, pixAction: "simulate" },
+    409,
+  );
+  const card = {
+    registerId: "main",
+    entry: { ...saleBody, method: "Cartão de débito" },
+  };
+  await storeOp(stranger, "sell", card, 400);
+  await storeOp(stranger, "sell", {
+    ...card,
+    paymentConfirmed: true,
+    paymentReference: "nsu-001",
+  });
+}
+console.log(
+  "PASS · Pagamento obrigatório, QR isolado em homologação, baixa única e trava do Financeiro",
+);
 const closed = await tillOp("Fechamento", 1150);
 assert.equal(
   closed.entries.find((e) => e.kind === "till" && e.category === "Fechamento")
@@ -1653,6 +1768,7 @@ if (!preset) {
   await act("Sangria", 1400, 409);
   await act("Sangria", 200);
   const paid = await manage("sell", {
+    cashReceived: child.amount,
     operatorId,
     registerId,
     entry: saleBody,
@@ -1703,7 +1819,7 @@ if (!preset) {
       e.status === "Pendente",
   );
   const target = { registerId, entry: { kind: "sales", id: unpaid.id } };
-  await manage("settle", target);
+  await manage("settle", { ...target, cashReceived: child.amount });
   const reversed = await manage("void", target);
   assert(
     reversed.entries.some(
@@ -1818,6 +1934,7 @@ export const fixtures = {
   stranger,
   get,
   storeOp,
+  credential,
   headers,
   auth,
 };

@@ -60,6 +60,8 @@ Na base D1 local os arquivos usam o armazenamento de objetos configurado. Em Pos
 
 Com o sistema aberto, o titular e a administração recebem um aviso no canto inferior direito para novas mensagens recebidas. Quando a conversa está visível, a mensagem entra no histórico sem sobrepor a digitação. O aviso pode ser dispensado ou usado para abrir a conversa. O sistema consulta o servidor a cada seis segundos e usa a última mensagem recebida. Mensagens próximas podem aparecer agrupadas em um só aviso. O aviso desaparece após nove segundos. Não há envio de notificações com o navegador fechado.
 
+O aviso de mensagem recebida vem com um som breve. Clique ou pressione uma tecla na página para que o navegador possa liberar o áudio. O botão de alto-falante no chat permite **Silenciar avisos do chat** ou **Ativar som do chat**. A preferência fica neste navegador. Histórico carregado, mensagens próprias e uma conversa já visível não devem disparar novo som. Se o áudio for bloqueado, o pop-up continua funcionando.
+
 ## WhatsApp Business dentro do painel
 
 No painel administrativo, entre em **Atendimento → WhatsApp Business**. A aba é separada do **Chat do sistema**. A integração atende um número da plataforma. A lista é formada por remetentes que escrevem para esse número, inclusive pessoas sem cadastro na Lizzo. A API não importa a agenda do telefone. A lista mostra até 250 contatos recentes e a conversa mostra as últimas 100 mensagens. A pesquisa aceita nome ou número.

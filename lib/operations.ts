@@ -1,3 +1,4 @@
+import { wholeUnit } from "./units";
 import { z } from "zod";
 import { findProductByGtin, normalizeGtin } from "./gtin";
 import {
@@ -88,7 +89,13 @@ const inputSchema = z.object({
   email: text.optional(),
   address: text.optional(),
   rate: z.number().min(0).max(100).optional(),
-  unit: text.optional(),
+  unit: z
+    .string()
+    .trim()
+    .min(1)
+    .max(32)
+    .regex(/^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._/%×-]*$/u)
+    .optional(),
   expiry: date.or(z.literal("")).optional(),
   photo: text.optional(),
   lot: text.optional(),
@@ -227,6 +234,10 @@ export function transact(
     cost?: number,
   ) {
     const product = lookup(key, "stock");
+    requireThat(
+      !wholeUnit(product.unit) || Number.isInteger(delta),
+      "Use quantidades inteiras para esta unidade.",
+    );
     const remaining = calcQty(product.quantity! + delta);
     requireThat(
       remaining >= 0,
@@ -333,8 +344,23 @@ export function transact(
         409,
       );
     const event = emptyRecord("till", action);
+    const shiftTotals: Record<string, number> = {};
+    if (action === "Fechamento") {
+      for (const sale of rows) {
+        if (sale.kind !== "sales") continue;
+        for (const paid of sale.collections ?? []) {
+          if (paid.shiftId === till.open?.id && paid.method !== "Dinheiro")
+            shiftTotals[paid.method] =
+              (shiftTotals[paid.method] ?? 0) + paid.amount;
+        }
+      }
+      shiftTotals.Dinheiro = till.items
+        .filter((e) => e.category === "Recebimento")
+        .reduce((v, e) => v + e.amount, 0);
+    }
     put({
       ...event,
+      shiftTotals: action === "Fechamento" ? shiftTotals : undefined,
       shiftId: till.open?.id ?? event.id,
       category: action,
       amount,
@@ -365,7 +391,7 @@ export function transact(
     for (const line of input.receipt) {
       const product = lookup(line.product, "stock");
       requireThat(
-        product.unit !== "un" || Number.isInteger(line.quantity),
+        !wholeUnit(product.unit) || Number.isInteger(line.quantity),
         "Use quantidades inteiras para unidades.",
       );
       adjust(
@@ -577,13 +603,19 @@ export function transact(
         "O preço mudou. Atualize o carrinho.",
         409,
       );
-      if (p.unit === "un")
+      if (wholeUnit(p.unit))
         requireThat(
           Number.isInteger(l.quantity),
           "Use quantidades inteiras para unidades.",
         );
       adjust(p.id, -l.quantity, sale.name, sale.id);
-      return { ...l, name: p.name, category: p.category, price: p.amount };
+      return {
+        ...l,
+        name: p.name,
+        category: p.category,
+        price: p.amount,
+        unit: p.unit,
+      };
     });
     const amount = money
       .positive()
@@ -617,6 +649,8 @@ export function transact(
         : "Pix";
     put({
       ...sale,
+      buyer: customer ? lookup(customer, "clients").name : "Consumidor final",
+      seller: employee ? lookup(employee, "staff").name : operator,
       credit,
       ...(credit ? { remaining: amount } : {}),
       amount,
@@ -728,6 +762,17 @@ export function transact(
           /^\/catalog\/[a-z]+\.webp$/.test(photo),
         "Imagem inválida.",
       );
+      if (!prior || prior.unit !== (input.unit || "un"))
+        requireThat(
+          !wholeUnit(input.unit) ||
+            Number.isInteger(prior?.quantity ?? input.quantity ?? 0),
+          "Informe um saldo inteiro para esta unidade.",
+        );
+      if (prior && prior.unit !== (input.unit || "un"))
+        requireThat(
+          !prior.quantity,
+          "Zere o saldo antes de trocar a unidade de medida.",
+        );
       Object.assign(entry, {
         sku: input.sku || "",
         photo,
@@ -816,6 +861,23 @@ export function transact(
     }
     put(entry);
   } else throw new BusinessError("Ação inválida.");
+  if (op === "void" && prior?.collections) {
+    const sale = changes.get(prior.id);
+    if (sale)
+      sale.collections = [
+        ...prior.collections,
+        ...prior.collections
+          .filter((p) => p.amount > 0)
+          .map((p) => ({
+            ...p,
+            amount: -p.amount,
+            at: Date.now(),
+            actor: operator || "",
+            registerId: register.id,
+            shiftId: till.open?.id,
+          })),
+      ];
+  }
   // Lançamentos de caixa são imutáveis. Estornos geram o movimento inverso.
   if (
     (rows.some((e) => e.kind === "till") ||

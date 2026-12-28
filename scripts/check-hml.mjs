@@ -175,7 +175,9 @@ try {
   });
   assert.equal(response.status, 200);
   const snapshot = await response.json();
-  assert.deepEqual(snapshot, f.latest);
+  // A restauração fechada deve preservar os dados e desabilitar o simulador de cobrança.
+  assert.equal(f.latest.pixMode, "test");
+  assert.deepEqual(snapshot, { ...f.latest, pixMode: "off" });
   const picture = await fetch(url + "?id=" + f.id + "&image=" + f.photo, {
     headers: f.headers(f.owner),
   });

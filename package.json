@@ -25,6 +25,7 @@
     "google:check": "node scripts/check-google.mjs",
     "supabase:check": "node --env-file-if-exists=.env.lizzo.local scripts/check-supabase.mjs",
     "supabase:admin": "node scripts/create-admin.mjs",
+    "supabase:fundador": "node scripts/create-admin.mjs --segundo",
     "test:netlify": "bash tests/postgres/netlify.sh"
   },
   "dependencies": {
