@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 117 34" width="234" height="68" role="img" aria-labelledby="title">
+  <title id="title">Lizzo</title>
+  <style>
+    .symbol { fill: #004625 }
+    .name { fill: #008561 }
+    @media (prefers-color-scheme: dark) {
+      .symbol { fill: #d6fff0 }
+      .name { fill: #55dfb2 }
+    }
+  </style>
+  <!-- Símbolo do componente Mark em app/ui.tsx. -->
+  <g transform="translate(0 1)">
+    <path class="symbol" d="M1 20V8a7 7 0 0114 0v12h11a5 5 0 015 5v1a5 5 0 01-5 5H15V20Z"/>
+    <path fill="#00b958" d="M1 20h14v11H8a7 7 0 01-7-7z"/>
+    <path fill="#26de74" d="M20 6a5 5 0 015-5h4a2 2 0 012 2v4a5 5 0 01-5 5h-4a2 2 0 01-2-2z"/>
+  </g>
+  <g class="name">
+    <path d="M41 5h5.6v18.2h9.6V28H41zM58.2 10.5h5.2V28h-5.2z"/>
+    <circle cx="60.8" cy="5.3" r="2.85"/>
+    <path id="z" d="M65.8 10.5h14.7v3.6l-8.1 9.6h8.3V28H65.4v-3.6l8.3-9.7h-7.9z"/>
+    <path d="M82.8 10.5h14.7v3.6l-8.1 9.6h8.3V28H82.4v-3.6l8.3-9.7h-7.9z"/>
+    <path fill-rule="evenodd" d="M107.4 10c5.5 0 8.8 3.6 8.8 9.2s-3.3 9.2-8.8 9.2-8.8-3.6-8.8-9.2 3.3-9.2 8.8-9.2zm0 4.2c-2.2 0-3.5 1.8-3.5 5s1.3 5 3.5 5 3.5-1.8 3.5-5-1.3-5-3.5-5z"/>
+  </g>
+</svg>

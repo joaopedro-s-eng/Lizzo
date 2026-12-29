@@ -1,116 +1,179 @@
-# Lizzo | Homologação
+<h1 align="center">
+  <img src="docs/imagens/lizzo.svg" width="210" alt="Lizzo">
+</h1>
 
-Lizzo é um sistema de gestão modular e multiempresa. Cada negócio tem seus próprios usuários, módulos e dados de vendas, estoque, financeiro, agenda e logística.
+<p align="center">
+  <strong>SaaS multiempresa para gestão de comércio e serviços</strong><br>
+  Vendas, estoque e financeiro em um só lugar. Cada negócio configura seu próprio painel.
+</p>
 
-O fundador entra em **Empresas e clientes**. A lista mostra a empresa, o responsável da assinatura, o plano e a situação de acesso. O Mercado Aurora fica como ambiente interno e não é atribuído ao fundador. Só o titular do perfil pode editar seu nome e cargo. A senha da conta é redefinida por link de uso único enviado ao e-mail. As senhas dos perfis internos são separadas.
+<p align="center">
+  <a href="#demonstração-local"><img alt="Ambiente em homologação" src="https://img.shields.io/badge/status-homologa%C3%A7%C3%A3o-008561?style=flat"></a>
+  <a href="package.json"><img alt="Versão do pacote na main" src="https://img.shields.io/github/package-json/v/joaopedro-s-eng/Sistema-gerenciamento-financeiro/main?label=vers%C3%A3o&amp;color=008561"></a>
+  <a href="https://github.com/joaopedro-s-eng/Sistema-gerenciamento-financeiro/issues"><img alt="Issues abertas" src="https://img.shields.io/github/issues-raw/joaopedro-s-eng/Sistema-gerenciamento-financeiro?label=issues&amp;color=008561"></a>
+</p>
 
-- [Revisão da integração, pendências e roteiro para publicar a main](docs/revisao-integrada.md)
-- [Criar contas e fundadores pelo painel e conferir o primeiro acesso](docs/segundo-fundador.md)
-- [Frente de caixa, leitor, pagamento e comprovante](docs/frente-caixa.md)
-- [Revisão da grade, testes e pendências de estoque](docs/revisao-grade.md)
-- [Etiquetas de preço, modelos, importação e impressão](docs/etiquetas.md)
-- [Guia da versão · cadastro por ramo, PDV, fiado, troco, pagamentos e testes](docs/pdv-configuracoes.md)
+<p align="center">
+  <a href="#recursos">Recursos</a> ·
+  <a href="#telas-do-sistema">Telas</a> ·
+  <a href="#demonstração-local">Testar o Lizzo</a> ·
+  <a href="#implantação">Implantação</a> ·
+  <a href="#desenvolvimento">Desenvolvimento</a> ·
+  <a href="#próximos-passos">Próximos passos</a>
+</p>
 
-- [Guia do PDV, grade de produtos, caixa, relatórios e permissões](docs/pdv-atendimento.md)
-- [Segundo login, perfis de acesso, múltiplos caixas, histórico e layouts](docs/perfis-caixas.md)
-- [Central de atendimento, encerramento, avaliação e WhatsApp](docs/central-atendimento.md)
-- [Relatório funcional do Essencial, Personalizado e suporte autorizado](docs/relatorio-funcional.md)
-- [Fluxos disponíveis, matriz de permissões e próximos passos](docs/fluxos.md)
-- [Entrada de estoque manual e por XML de NF-e](docs/entrada-estoque.md)
-- [Como testar, atualizar uma instalação anterior e planejar a reversão](docs/homologacao.md)
-- [Privacidade, responsabilidades e pendências para uso real](docs/privacidade.md)
-- [Configuração da recuperação por e-mail e testes sem envio externo](docs/recuperacao.md)
-- [Ativar o login Google via Supabase Auth](docs/google.md)
-- [Banco sob demanda, inatividade e teste opcional do Neon](docs/banco-sob-demanda.md)
-- [Análise das próximas etapas para equipe, PDV, arquivos e integrações](docs/arquitetura.md)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/imagens/painel-escuro.png">
+  <img src="docs/imagens/painel.png" alt="Visão geral do Mercado Aurora com entradas, saídas, saldo, fluxo de caixa e vendas por categoria">
+</picture>
 
-**Antes de publicar**, faça backup. Em uma instalação com titular cadastrado, aplique no banco de homologação somente as etapas pendentes, nesta ordem — [03_perfis.sql](supabase/servidor/03_perfis.sql), [04_recuperacao.sql](supabase/servidor/04_recuperacao.sql), [05_google.sql](supabase/servidor/05_google.sql), [06_midias_atendimento.sql](supabase/servidor/06_midias_atendimento.sql), [07_whatsapp.sql](supabase/servidor/07_whatsapp.sql), [08_segundo_fundador.sql](supabase/servidor/08_segundo_fundador.sql) e [09_contas_painel.sql](supabase/servidor/09_contas_painel.sql). A etapa 06 habilita gravações em instalações PostgreSQL anteriores. A etapa 07 cria a caixa de mensagens do WhatsApp. A etapa 08 prepara a segunda vaga. A etapa 09 habilita **Administração → Contas → Nova conta**, com múltiplos fundadores e troca obrigatória da senha inicial. Ambas preservam as contas existentes. Só o dono da loja pode autorizar o acesso de suporte. Valide a recuperação por e-mail e o login com senha antes de ativar o Google. O modo local atualiza o D1 ao iniciar, sem SQL remoto.
+## Sobre o Lizzo
 
-**Para testar em dupla pela internet**, siga o [guia de homologação com Netlify, GitHub e Supabase](supabase/servidor/README.md). A versão online usa Next.js, PostgreSQL e login próprio. A versão local abaixo usa Cloudflare D1 e R2. As duas instalações mantêm dados independentes.
+Uma barbearia organiza horários e comissões. Um supermercado acompanha a validade dos produtos e imprime etiquetas. Uma pizzaria controla a fila da cozinha e as entregas. Com o **Lizzo**, cada negócio escolhe quais dessas ferramentas aparecem no painel.
 
-Para clonar pelo GitHub com SSH e abrir o projeto no VS Code, execute os comandos abaixo.
+O ramo de atividade define os módulos iniciais. Depois, o dono pode ajustar a identidade visual, criar cadastros com campos próprios e ativar ou desativar módulos sem perder os registros.
+
+> [!IMPORTANT]
+> **Versão em homologação.** Use dados fictícios. A demonstração local simula a assinatura e os pagamentos. Os comprovantes de venda não têm valor fiscal.
+
+## Recursos
+
+| Área | O que a equipe pode fazer |
+| --- | --- |
+| [Vendas e caixa](docs/frente-caixa.md) | Ler códigos de barras, vender por peso, calcular troco e conferir o fechamento de cada caixa. |
+| [Financeiro e fiado](docs/pdv-configuracoes.md) | Acompanhar contas a pagar e a receber, consultar dívidas por cliente e registrar pagamentos parciais. |
+| [Estoque](docs/entrada-estoque.md) | Dar entrada manualmente ou por XML de NF-e, controlar validades e consultar o saldo de cada [variação de produto](docs/revisao-grade.md). |
+| [Etiquetas](docs/etiquetas.md) | Criar ou importar modelos, montar lotes e imprimir em folha A4 ou bobina. |
+| [Agenda, cozinha e logística](docs/pdv-configuracoes.md) | Agendar serviços, acompanhar o preparo de pedidos e organizar entregas. |
+| [Equipe e relatórios](docs/perfis-caixas.md) | Definir ações por perfil, identificar operador e vendedor, consultar o histórico e exportar dados do período. |
+| [Atendimento](docs/central-atendimento.md) | Trocar mensagens e anexos com o suporte, receber alertas e avaliar um atendimento encerrado. |
+
+O plano **Essencial** inclui os 12 recursos de gestão e o editor da empresa por **R$ 140/mês**. Para o **Personalizado**, a equipe analisa as solicitações enviadas pelo formulário. As consultas de IA ainda estão desativadas.
+
+## Telas do sistema
+
+As capturas mostram uma instalação local com empresas fictícias. Selecione uma imagem para ampliá-la.
+
+| Administração da plataforma | Módulos da empresa |
+| :---: | :---: |
+| [![Diretório de empresas, proprietários e permissões de acesso](docs/imagens/plataforma.png)](docs/imagens/plataforma.png) | [![Seleção dos módulos ativos no Mercado Aurora](docs/imagens/modulos.png)](docs/imagens/modulos.png) |
+| **Estoque e validades** | **Frente de caixa** |
+| [![Lista de produtos com quantidade, preço e alerta de estoque baixo](docs/imagens/estoque.png)](docs/imagens/estoque.png) | [![Itens e total de uma compra no ponto de venda](docs/imagens/caixa.png)](docs/imagens/caixa.png) |
+
+## Demonstração local
+
+Use **Git, Node.js 24 e npm**. O modo local funciona sem credenciais da Netlify ou do Supabase.
 
 ```bash
-git clone git@github.com:joaopedro-s-eng/Sistema-gerenciamento-financeiro.git
+git clone https://github.com/joaopedro-s-eng/Sistema-gerenciamento-financeiro.git
 cd Sistema-gerenciamento-financeiro
-code Lizzo.code-workspace
+npm run homologar
 ```
 
-A página inicial apresenta o plano Essencial por **R$ 140 por mês** com os 12 recursos de gestão e o editor da empresa incluídos. O Personalizado mantém o mesmo catálogo e prevê ganho de eficiência e mais tokens de IA. A consulta comercial ainda não altera o plano. A contratação e os pagamentos locais são simulados. O checkout mensal externo requer configuração explícita. Não há renovação ou emissão fiscal. Só a recuperação de senha envia e-mail, se configurada. Use dados fictícios e uma senha exclusiva para a homologação.
+Se já tiver o repositório, execute apenas `npm run homologar` na raiz. Na primeira execução, o comando instala as dependências, compila a aplicação e prepara o banco local. Aguarde o servidor ficar pronto e abra [o Lizzo no navegador](http://127.0.0.1:5194/).
 
-## Rodar localmente sem serviços externos
+### Faça uma venda de teste
 
-1. Abra a pasta clonada ou extraia o ZIP. Use Node.js 24 e npm. Abra um terminal na pasta onde está `package.json`.
-2. Execute `npm run homologar`. Na primeira execução o comando instala as dependências, compila e prepara um banco local novo. Aguarde a mensagem de servidor pronto.
-3. Acesse [a página inicial local](http://127.0.0.1:5194/). Os dados locais e os da prévia privada são separados.
-4. Abra [o cadastro inicial do administrador](http://127.0.0.1:5194/administracao) em uma janela sem sessão. Use um e-mail de teste e uma senha exclusiva de 6 a 128 caracteres. Só há um titular nesta versão. O cadastro fecha após o primeiro uso. Guarde a senha. A recuperação só envia mensagens com o remetente configurado.
-5. Encerre com Ctrl+C. Para voltar, rode o mesmo comando na mesma pasta. O banco e as imagens locais ficam em `.wrangler/nexo-local`. Não apague a pasta se quiser manter os registros. O comando recompila a aplicação a cada início. Antes da primeira atualização de uma base antiga, ele cria uma cópia de segurança local.
+1. Abra [Administração](http://127.0.0.1:5194/administracao) e cadastre o primeiro fundador com um e-mail de teste e uma senha exclusiva. Se a base já tiver um fundador, entre com a conta existente.
+2. Em **Empresas e clientes**, selecione **Mercado Aurora → Abrir ambiente interno**. Essa loja contém produtos e movimentações de exemplo.
+3. Abra **Frente de caixa** e, se necessário, clique em **Abrir caixa**. Digite `PRD-001`, `PRD-003`, `PRD-003`, `PRD-005` e `PRD-002`, pressionando **Enter** após cada código. O leite entra duas vezes.
+4. Com os preços da amostra original, o total é **R$ 89,38**. Selecione **Finalizar compra → Dinheiro** e informe **R$ 100,00**. Confira o troco de **R$ 10,62** e confirme a venda.
+5. Confira o comprovante e a baixa no estoque. Em uma venda fiada, o saldo fica em aberto e a impressão do comprovante de quitação só é liberada após o último recebimento.
 
-O servidor local escuta somente em 127.0.0.1. Não o exponha pela internet. O projeto exige login próprio e uma sessão válida para os dados de gestão. O acesso privado do Sites também tem a verificação externa da hospedagem. O login externo sozinho não abre o painel.
+### Teste uma empresa do zero
 
-## Homologar os fluxos principais
+Em outro perfil do navegador, abra [Assinar](http://127.0.0.1:5194/assinar), crie uma conta de cliente, escolha o ramo e confirme a simulação. A empresa começa sem produtos ou vendas de exemplo. Em **Configurações → Módulos**, ajuste a seleção inicial. Volte à sessão do fundador e atualize **Empresas e clientes** para conferir o acesso restrito.
 
-| Caminho | Resultado esperado |
+Para encerrar, pressione `Ctrl+C`. Os dados e as imagens ficam em `.wrangler/nexo-local`. Execute o mesmo comando na mesma pasta para retomá-los. Mantenha o servidor local acessível somente neste computador.
+
+## Perfis e personalização
+
+As empresas compartilham o banco de dados. A API verifica a sessão, o vínculo com a empresa e as permissões a cada operação. Cada pessoa pode alternar entre os temas claro e escuro no navegador.
+
+- **Proprietário** — configura marca, cores e módulos da própria empresa. Controla os acessos da equipe e pode autorizar um fundador específico a prestar suporte por até 24 horas. A autorização pode ser encerrada a qualquer momento.
+- **Colaborador** — trabalha nos módulos e caixas liberados para seu perfil. O operador do caixa e o vendedor que recebe a comissão podem ser pessoas diferentes.
+- **Fundador** — consulta empresas, responsáveis e planos. Para operar uma loja, precisa de um convite com permissões específicas ou de suporte autorizado pelo dono. A gestão dos acessos continua com o proprietário.
+
+Em **Administração → Contas → Nova conta**, um fundador pode criar contas comuns e outros fundadores após confirmar a própria senha. A pessoa cadastrada troca a senha inicial no primeiro acesso. Consulte os [fluxos de acesso](docs/fluxos.md) e o [guia de contas e fundadores](docs/segundo-fundador.md).
+
+## Implantação
+
+O Lizzo usa React e TypeScript nos dois ambientes. Cada instalação mantém suas próprias contas e seus dados.
+
+- **No computador**, o Vinext compila a aplicação e o Wrangler executa o servidor com D1 e R2 locais.
+- **Na homologação compartilhada**, a Netlify executa o Next.js. Somente o servidor se conecta ao PostgreSQL no Supabase, no esquema privado `lizzo_app`.
+
+1. Siga o [guia de instalação na Netlify com Supabase](supabase/servidor/README.md). Em uma base existente, faça backup e aplique apenas as [migrações pendentes, em ordem](docs/homologacao.md#4-dados-antigos-e-plano-de-atualização-do-postgresql).
+2. Em uma base nova, provisione o primeiro fundador com `npm run supabase:admin` conforme o guia. Guarde as credenciais e o SQL gerado fora do Git.
+3. Configure a conexão de homologação em `.env.lizzo.local` e execute `npm run supabase:check`. Na Netlify, configure as variáveis no ambiente correto e confira o [arquivo de build](netlify.toml).
+4. Após o deploy, valide o login, a separação entre duas empresas e a revogação de suporte com o [roteiro de homologação](docs/homologacao.md).
+
+> [!WARNING]
+> O push para a `main` dispara o deploy do código na Netlify. **As migrações SQL são aplicadas separadamente.** Reexecutar o script `02_senha.sql` troca a senha de conexão do servidor.
+
+<details>
+<summary>Cuidados ao atualizar uma instalação existente</summary>
+
+- Confira as etapas [08](supabase/servidor/08_segundo_fundador.sql) e [09](supabase/servidor/09_contas_painel.sql) para habilitar o cadastro de fundadores pelo painel. Preserve o titular existente. O esquema alternativo em `supabase/migrations` não é usado por este servidor.
+- Mantenha os segredos do banco fora das prévias de código. Nunca habilite o cadastro inicial de fundador com `NEXO_HML_INIT` em um endereço público. A configuração em `.openai/hosting.json` pertence à prévia privada original.
+- Antes de abrir o acesso a clientes, revise o [tratamento de dados](docs/privacidade.md), os registros de auditoria e o plano de restauração do banco e das imagens.
+
+</details>
+
+### Integrações
+
+| Recurso | O que é necessário |
 | --- | --- |
-| Página inicial → Consultar Personalizado | O formulário coleta nome, contato, segmento, empresa e necessidades. O envio cria uma solicitação de teste. |
-| Painel da plataforma → Comercial | A lista mostra os 100 pedidos mais recentes. Marque “Em contato” ou “Concluída”. Nenhuma mensagem é enviada. |
-| Página inicial → Assinar por R$ 140/mês | Em outra janela privada, crie uma conta de cliente ou faça login. Preencha nome e segmento da empresa e confirme a simulação. O valor cobrado é zero. |
-| Acessar minha empresa | A empresa começa vazia, com todos os 12 recursos de gestão ativos. IA segue sem consultas externas. Repetir a simulação mantém a mesma empresa para essa conta. |
-| Entrar | Clientes acessam os espaços autorizados. O fundador vê o diretório, pesquisa empresas e responsáveis e abre os detalhes cadastrais. O acesso à operação do cliente exige autorização. |
-| Personalização | O dono configura a própria loja, incluindo marca, cores, módulos e campos. Desativar preserva os dados e retira as permissões correspondentes da equipe. A duplicação de modelos é interna. |
-| Acessos | Em um modelo interno ou como gestor da empresa, cadastre o nome e o e-mail de teste do colaborador. O link vale 24 horas e precisa ser aberto em uma janela com o e-mail correto. Aceite o convite após criar a conta ou entrar. O link é de uso único. |
-| Continuar com Google | Para contas existentes, entre com senha e escolha Meu perfil → Vincular Google. O botão depende da [configuração do ambiente](docs/google.md). |
-| Meu perfil | Altere seu nome e cargo. O e-mail de login é somente leitura. Nenhuma conta pode alterar o perfil pessoal de outra. |
-| Esqueci minha senha ou Meu perfil → Enviar link de redefinição | Siga o link de uso único em até 15 minutos. Redefinir encerra todas as sessões da conta. |
-| Tema | Escolha Claro ou Escuro no seletor do topo. A preferência fica no navegador. |
-| Estoque → Dar entrada | Revise mercadorias manualmente ou importe o XML de uma NF-e. Confira saldo, custo e histórico. |
-| Estoque → Etiquetas | Monte o lote, edite ou importe um modelo e imprima em A4 ou bobina. |
-| Vendas → Fiados | Confira o saldo por cliente, filtre vencidos e registre um recebimento parcial ou integral. |
-| Equipe → Perfis de acesso | O titular ativa o segundo login, cria operadores, limita ações e consulta o histórico. Guarde a senha de gestão separadamente. |
-| Caixa | Cadastre e atribua caixas. Selecione o destino do suprimento ou a origem da sangria. Confira os saldos e fechamentos por caixa. |
-| Configurações → Personalização | Escolha o modelo da empresa ou uma preferência por perfil. |
-| Atendimento | Envie texto, foto, áudio ou gravação de tela no chat. A aba WhatsApp abre o contato salvo para confirmação externa. |
-| Acessos → Suporte do fundador | Só o dono pode autorizar por 24 horas e encerrar antes. O fundador atualiza a lista em Empresas e clientes e abre a empresa com suporte. O acesso permite personalização e operação. O dono mantém o controle da equipe. |
-| Painel da plataforma → Homologação | Execute os oito cenários em um modelo interno, registre cada resultado e exporte o JSON. A atividade recente registra as 15 últimas operações do fluxo principal. Não é um registro completo de auditoria. |
+| [Login com Google](docs/google.md) | Configurar o provedor no Supabase Auth e as URLs de retorno. Contas existentes vinculam o Google em **Meu perfil**. |
+| [Recuperação de senha](docs/recuperacao.md) | Configurar o remetente e testar a entrega do link de uso único. |
+| [Pix da loja](docs/frente-caixa.md#6-pix-por-empresa) | Integrar uma conta da empresa e conferir o recebimento no banco. Gerar o QR Code, por si só, não confirma a venda. |
+| [WhatsApp](docs/central-atendimento.md) | Conectar o número da plataforma à Meta para receber e responder mensagens pela central. O chat interno funciona de forma independente. |
 
-Nunca compartilhe a senha de fundador. O acesso externo à publicação privada continua restrito ao titular. Para testar dois perfis sem compartilhar credenciais, use duas janelas com sessões independentes na instalação local.
+## Desenvolvimento
 
-## Produtos com código de barras
+<a href="package.json"><img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-387842?logo=nodedotjs&amp;logoColor=white"></a>
+<a href="tsconfig.json"><img alt="TypeScript 5.9" src="https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&amp;logoColor=white"></a>
+<a href="netlify.toml"><img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16-171717?logo=nextdotjs&amp;logoColor=white"></a>
+<a href="supabase/servidor/README.md"><img alt="PostgreSQL no Supabase" src="https://img.shields.io/badge/PostgreSQL-Supabase-356488?logo=postgresql&amp;logoColor=white"></a>
 
-O [guia do leitor de código de barras](docs/codigo-de-barras.md) inclui uma demonstração sem gravação, o roteiro de venda, a solução de problemas e a referência da API.
+Abra [Lizzo.code-workspace](Lizzo.code-workspace) no VS Code. Com as dependências instaladas, execute os comandos em sequência. Os builds do Vinext e do Next.js geram tipos na mesma pasta.
 
-Com acesso a **Estoque** e **Vendas**, abra **Estoque → Novo produto**. Use **Ler com câmera**, um leitor USB no modo teclado ou digite o código e pressione **Enter**. Para experimentar, use `3017620422003`. A câmera precisa de permissão do navegador e de HTTPS ou acesso local no próprio dispositivo. O endereço `127.0.0.1` do computador não abre no celular.
-
-O Lizzo valida GTIN-8, UPC-A, EAN-13 e GTIN-14, preserva os zeros iniciais e mantém o SKU separado. Um código já cadastrado na empresa abre a opção **Ver produto**, inclusive para itens arquivados. Ao consultar um código novo, o servidor envia apenas o identificador do produto como dado da loja à [API universal do Open Food Facts](https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/tutorials/scanning-cosmetics-pet-food-and-other-products/). A câmera é processada no dispositivo pelo [ZXing](https://github.com/zxing-js/browser).
-
-Revise nome, marca e categoria, informe o preço, o custo e a quantidade e clique em **Salvar**. O catálogo é colaborativo e pode ter dados incompletos. Se a consulta falhar ou não encontrar o item, complete o formulário manualmente. Em **Vendas → Nova venda**, use **Ler** ou leia o código no campo de busca com Enter para adicionar o produto cadastrado ao carrinho. Essa etapa consulta somente o estoque da empresa.
-
-A integração de leitura é gratuita e dispensa chave. O servidor limita as consultas externas a 15 requisições por minuto compartilhadas, incluindo redirecionamentos. Os dados podem vir de Open Food Facts, Open Beauty Facts, Open Pet Food Facts ou Open Products Facts. O cadastro mantém o crédito e a referência à [licença ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Antes de publicar, consulte os [termos, limites e formulário de uso do provedor](https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/).
-
-## Testes reproduzíveis
-
-Na pasta do projeto com as dependências instaladas, execute uma linha por vez.
-
-```sh
-npm run typecheck
+```bash
 npm run lint
 npm run test:unit
 npm run test:db-config
 npm run build
 npm run test:hml
+npm run typecheck
+npm run test:netlify
 ```
 
-O último comando verifica login, recuperação com uma caixa de teste local, isolamento de empresas, convites, vendas, estoque, agenda, assinatura simulada e restauração de imagens e registros. Para conferir a variante PostgreSQL com Node.js e PostgreSQL 16 locais, veja o [roteiro de testes](docs/homologacao.md). Nenhuma suíte exige os dados da instalação hospedada.
+A suíte `test:hml` usa uma base D1 temporária. A suíte `test:netlify` compila o Next.js e usa um PostgreSQL local descartável. Ela requer Linux, PostgreSQL 16 e `pg_virtualenv`. Nenhuma das duas precisa de credenciais do banco hospedado.
 
-Os testes do catálogo usam respostas simuladas. Para incluir uma consulta pública de exemplo na homologação, defina `LIZZO_TEST_CATALOG_ONLINE=1` antes de executar `npm run test:hml`.
+### Documentação técnica
 
-## Antes de liberar para produção
+- [Revisão da versão e pendências](docs/revisao-integrada.md) · [Testes, atualização e reversão](docs/homologacao.md)
+- [Operação do PDV](docs/pdv-atendimento.md) · [Leitor de código de barras](docs/codigo-de-barras.md) · [Perfis e caixas](docs/perfis-caixas.md)
+- [Privacidade e tratamento de dados](docs/privacidade.md) · [Banco sob demanda](docs/banco-sob-demanda.md)
+- [Especificação de etiquetas](specs/001-etiquetas/spec.md) · [Decisão de arquitetura sobre etiquetas e fiado](docs/decisoes/0001-etiquetas-e-fiado.md)
 
-- Mantenha produção e homologação em ambientes independentes. As empresas de um mesmo ambiente compartilham uma aplicação. O protótipo usa React, Vinext, Workers, D1 e R2. O arquivo `.openai/hosting.json` identifica a instalação de teste e não deve ser reutilizado como identidade de outra publicação.
-- A configuração de inicialização `NEXO_HML_INIT=owner-private` é exclusiva da instalação protegida pelo titular no Sites. Remova-a após o cadastro inicial antes de ampliar o público. O modo `local-only` só é usado pelo servidor de loopback. Não publique esses modos como cadastro de administrador em um serviço aberto.
-- Para login próprio em um domínio comum, configure hospedagem HTTPS e autenticação de produção. Remova a dependência da identidade da prévia privada nessa implantação, preserve as permissões no servidor e provisione os administradores de forma restrita. Verifique a posse do e-mail no cadastro, valide a entrega real da recuperação e implemente segundo fator para fundadores. Nesta versão, a senha usa scrypt com sal individual, o cookie é HttpOnly e as sessões vencem em oito horas. A revogação é conferida nas requisições e a tela revalida o acesso ao recuperar o foco e periodicamente.
-- Torne públicos somente a página comercial e os pontos de cadastro, contato e login necessários. Revise a política de dados, o tratamento de contatos, os limites de uso e os registros de auditoria. Mantenha as páginas internas fora da indexação. A página inicial de homologação usa noindex. Na publicação comercial, configure domínio, indexação, sitemap e Search Console. A inclusão pelo Google não é automática.
-- Para cobrança mensal real, substitua a simulação por um provedor com ambiente de testes. O servidor deve validar o valor, a assinatura dos eventos, a empresa e o identificador do pagamento. Teste aprovação, repetição de notificações, falha, cancelamento, estorno e renovação antes de liberar acesso por cobrança. Trate o pagamento da mensalidade da plataforma separadamente das vendas de cada empresa.
-- Valide emissão fiscal com o responsável contábil e os ambientes de teste adequados. O Pix do caixa depende de uma [conta integrada e selecionada pela empresa](docs/frente-caixa.md#6-pix-por-empresa). Os outros meios exigem conferência do operador. Não há emissão fiscal nem envio a um assistente de IA nesta versão.
-- Teste várias empresas simultâneas com o volume esperado, pagine consultas e agregue relatórios no servidor antes de aumentar a carga. A interface ainda carrega os registros autorizados da empresa em cada atualização. Configure alertas, cópias de banco e imagens, ensaio de recuperação real e reversão de implantação. O teste de restauração local não comprova recuperação da hospedagem.
-- Faça um piloto com uma empresa e libere as seguintes após conferir isolamento, saldos, estoque, acessos e restauração. Uma indisponibilidade na infraestrutura compartilhada pode afetar várias empresas.
+## Próximos passos
+
+- [ ] Verificar a posse do e-mail no cadastro com senha e habilitar autenticação em dois fatores para fundadores.
+- [ ] Testar carga, restauração de backups e reversão antes do piloto com uma empresa.
+- [ ] Validar leitores, impressoras e recebimentos Pix com os equipamentos e o banco da loja.
+- [ ] Homologar renovação, cancelamento e estorno da assinatura do SaaS, separados dos pagamentos no caixa.
+- [ ] Implementar emissão fiscal e validar as [integrações previstas](docs/integracoes.md). O estoque já importa XML de NF-e.
+- [ ] Definir as automações do plano Personalizado e os limites de uso da IA por empresa.
+
+## Suporte e contribuições
+
+Para pedir ajuda dentro do Lizzo, o dono da empresa pode abrir **Atendimento** sem liberar a operação da loja. Para relatar um problema no código, abra uma [issue](https://github.com/joaopedro-s-eng/Sistema-gerenciamento-financeiro/issues) com o ambiente, o perfil, os passos para reproduzir e o resultado esperado. Use exemplos fictícios e remova credenciais e dados pessoais das capturas.
+
+Para contribuir, crie uma branch a partir da `main`, atualize os testes e a documentação do fluxo e abra um pull request. Ao alterar permissões, inclua um teste que comprove o bloqueio de acesso por outra empresa.
+
+## Licença e créditos
+
+O repositório não declara uma licença de código aberto para o Lizzo. Consulte os responsáveis pelo projeto antes de reutilizar ou distribuir o código.
+
+A leitura pela câmera utiliza [ZXing](https://github.com/zxing-js/browser). A consulta de produtos usa os catálogos do [Open Food Facts](https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/), com dados sob [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Os componentes de terceiros mantêm suas licenças, incluindo [shadcn](vendor/shadcn-tailwind-4.13.0.LICENSE.md) e o [plugin do Vite](scripts/vite/sites-vite-plugin.LICENSE).
