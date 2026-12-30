@@ -1,0 +1,79 @@
+.transfer-panel {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.transfer-panel p,
+.transfer-panel small {
+  font-size: 0.875rem;
+}
+.transfer-panel p:not(.error),
+.transfer-panel small {
+  color: var(--copy, #536070);
+}
+.transfer-panel input[hidden] {
+  display: none;
+}
+.transfer-panel .check {
+  align-items: center;
+}
+.transfer-counts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.transfer-counts div,
+.transfer-help {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.transfer-counts b {
+  display: block;
+  font-size: 1.3rem;
+}
+.transfer-help,
+.transfer-sample {
+  display: grid;
+  gap: 8px;
+}
+.transfer-sample {
+  margin-top: 10px;
+  max-height: 185px;
+  overflow: auto;
+}
+.transfer-help a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--tone);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+.transfer-help code {
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .transfer-panel {
+    gap: 13px;
+  }
+  .transfer-counts {
+    grid-template-columns: 1fr;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    gap: 0;
+  }
+  .transfer-counts div {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 0;
+  }
+  .transfer-counts div + div {
+    border-top: 1px solid var(--line);
+  }
+  .transfer-counts b {
+    font-size: 1rem;
+  }
+}

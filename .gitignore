@@ -61,3 +61,9 @@ yarn-error.log*
 
 # Gerado pelo build com a versão instalada de PDF.js
 /public/lizzo-pdf.worker.min.mjs
+
+# Bancos e pacotes locais de migração
+*.[fF][dD][bB]
+*.[fF][bB][kK]
+*.lizzo.json
+__pycache__/

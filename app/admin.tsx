@@ -18,6 +18,7 @@ import {
   UserRoundPlus,
   Pencil,
   ClipboardCopy,
+  Database,
 } from "lucide-react";
 import {
   standard,
@@ -286,7 +287,7 @@ export function Access() {
   );
 }
 export function Configuration() {
-  const { s, save, busy, go } = useUI(),
+  const { s, save, busy, go, show } = useUI(),
     [c, set] = useState(s.org.config);
   const [tab, select] = useState("modules");
   const [custom, newCustom] = useState(false),
@@ -357,6 +358,14 @@ export function Configuration() {
         >
           Personalização
         </button>
+        {s.org.manager && (
+          <button
+            disabled={changed || busy}
+            onClick={() => show({ type: "transfer" })}
+          >
+            <Database /> Importar e exportar
+          </button>
+        )}
         <button
           className={tab === "security" ? "selected" : ""}
           onClick={() => select("security")}

@@ -27,6 +27,8 @@
   <img src="docs/imagens/painel.png" alt="Visão geral do Mercado Aurora com entradas, saídas, saldo, fluxo de caixa e vendas por categoria">
 </picture>
 
+[![Tela de etiquetas de preço do Lizzo](docs/imagens/etiquetas.jpeg)](docs/imagens/etiquetas.jpeg)
+
 ## Sobre o Lizzo
 
 Uma barbearia organiza horários e comissões. Um supermercado acompanha a validade dos produtos e imprime etiquetas. Uma pizzaria controla a fila da cozinha e as entregas. Com o **Lizzo**, cada negócio escolhe quais dessas ferramentas aparecem no painel.
@@ -44,6 +46,7 @@ O ramo de atividade define os módulos iniciais. Depois, o dono pode ajustar a i
 | [Financeiro e fiado](docs/pdv-configuracoes.md) | Acompanhar contas a pagar e a receber, consultar dívidas por cliente e registrar pagamentos parciais. |
 | [Unidades e descontos](docs/unidades-descontos-movimentos.md) | Cadastrar medidas, configurar promoções e ajustar preços no caixa por perfil. |
 | [Estoque](docs/entrada-estoque.md) | Dar entrada manualmente ou por XML de NF-e, controlar validades e consultar o saldo de cada [variação de produto](docs/revisao-grade.md). |
+| [Migração de cadastros](docs/migracao-firebird.md) | Importar e exportar produtos, clientes e fornecedores. O conversor local abre bases Firebird 3 e 4 e gera arquivos `.fdb` do Lizzo. |
 | [Etiquetas](docs/etiquetas.md) | Criar ou importar modelos, montar lotes e imprimir em folha A4 ou bobina. |
 | [Agenda, cozinha e logística](docs/pdv-configuracoes.md) | Agendar serviços, acompanhar o preparo de pedidos e organizar entregas. |
 | [Equipe e relatórios](docs/perfis-caixas.md) | Definir ações por perfil, identificar operador e vendedor e exportar o [extrato da empresa](docs/unidades-descontos-movimentos.md#3-movimentação-da-empresa). |

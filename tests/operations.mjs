@@ -981,6 +981,7 @@ await storeOp(staff, "configure", { config: original }, 403);
 await storeOp(staff, "support-grant", { confirm: true }, 403);
 await storeOp(staff, "support-revoke", {}, 403);
 await storeOp(staff, "review", { check }, 403);
+await storeOp(staff, "import-catalog", { confirm: true }, 403);
 const off = await storeOp(stranger, "configure", {
   config: { ...expanded, enabled: [] },
 });
@@ -1034,6 +1035,7 @@ assert(
   ),
 );
 for (const op of [
+  "import-catalog",
   "support-grant",
   "support-revoke",
   "review",
@@ -1107,6 +1109,77 @@ assert.deepEqual(inventory.map((item) => item.gtin || "").sort(), [
 console.log(
   "PASS · GTIN por empresa, cadastro manual e formatos GTIN-8, 12, 13 e 14",
 );
+{
+  const op = "import-catalog";
+  const packet = {
+    formato: "lizzo.cadastros.v1",
+    fornecedores: [{ nome: "Cooperativa QA" }],
+    clientes: [{ nome: "Cliente de teste", email: "contato@example.test" }],
+    produtos: [
+      {
+        nome: "Farinha",
+        sku: "IMP-01",
+        preco: 12.35,
+        custo: 8.1,
+        unidade: "kg",
+        saldo: 1.25,
+        fornecedor: "Cooperativa QA",
+      },
+    ],
+  };
+  const before = await get(stranger, plan.company);
+  await storeOp(stranger, op, { packet }, 400);
+  await storeOp(
+    stranger,
+    op,
+    { packet: { ...packet, company: another.company }, confirm: true },
+    400,
+  );
+  await storeOp(
+    stranger,
+    op,
+    {
+      packet: {
+        ...packet,
+        produtos: [
+          ...packet.produtos,
+          { nome: "Conflito", preco: 4, sku: "imp-01" },
+        ],
+      },
+      confirm: true,
+    },
+    409,
+  );
+  const unchanged = await get(stranger, plan.company);
+  assert.equal(unchanged.revision, before.revision);
+  assert.equal(unchanged.entries.length, before.entries.length);
+  const imported = await storeOp(stranger, op, { packet, confirm: true });
+  const added = imported.entries.find((e) => e.sku === "IMP-01");
+  assert.equal(added.amount, 1235);
+  assert.equal(
+    added.supplier,
+    imported.entries.find((e) => e.name === "Cooperativa QA").id,
+  );
+  assert.equal(
+    imported.entries.find((e) => e.product === added.id).quantity,
+    1.25,
+  );
+  assert.equal(imported.log[0].action, op);
+  assert(!imported.log[0].target.includes("@"));
+  const replay = await storeOp(stranger, op, { packet, confirm: true });
+  assert.equal(replay.revision, imported.revision);
+  assert.equal(replay.entries.length, before.entries.length + 4);
+  await storeOp(
+    stranger,
+    op,
+    { packet, confirm: true, revision: before.revision },
+    409,
+  );
+  assert(!(await get(owner, id)).entries.some((e) => e.sku === "IMP-01"));
+  console.log(
+    "PASS · Importação por titular, atomicidade, revisão, isolamento e reenvio sem duplicar saldo",
+  );
+}
 if (process.env.LIZZO_TEST_WA === "local" && !preset) {
   const wa = api + "/whatsapp";
   const check = await fetch(

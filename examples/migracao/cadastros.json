@@ -1,0 +1,26 @@
+{
+  "formato": "lizzo.cadastros.v1",
+  "produtos": [
+    {
+      "nome": "Farinha de mandioca",
+      "preco": 9.99,
+      "custo": 4.35,
+      "saldo": 2.125,
+      "unidade": "kg",
+      "sku": "00123",
+      "gtin": "036000291452",
+      "fornecedor": "Fornecedor Exemplo"
+    }
+  ],
+  "clientes": [
+    {
+      "nome": "Cliente Exemplo",
+      "email": "cliente@example.test"
+    }
+  ],
+  "fornecedores": [
+    {
+      "nome": "Fornecedor Exemplo"
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { planTransfer } from "@/lib/transfer";
 import { incompatibleUnitChange } from "@/lib/units";
 import { passwordMaxLength } from "@/lib/password-policy.mjs";
 import type { Statement } from "@/lib/storage";
@@ -555,6 +556,12 @@ export async function POST(request: Request) {
         "Somente o dono da empresa pode autorizar o suporte.",
         403,
       );
+    if (op === "import-catalog")
+      requireThat(
+        org.manager,
+        "Somente o titular pode importar cadastros.",
+        403,
+      );
     if (op === "configure")
       requireThat(
         canConfigure(org),
@@ -844,6 +851,16 @@ export async function POST(request: Request) {
             );
         }
       }
+    } else if (op === "import-catalog") {
+      requireThat(data.confirm === true, "Confirme a empresa de destino.");
+      const records = await getEntries(id, ["stock", "clients", "suppliers"]);
+      const { added, changed } = planTransfer(data.packet, records, config, {
+        name: user.name,
+        id: user.key,
+      });
+      if (!changed.length) return response(await session(user, id));
+      auditTarget = `${added.produtos} produtos · ${added.clientes} clientes · ${added.fornecedores} fornecedores`;
+      statements.push(...writeRows(id, changed));
     } else if (op === "revoke") {
       statements.push(
         database()

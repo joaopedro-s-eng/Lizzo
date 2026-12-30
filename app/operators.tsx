@@ -120,6 +120,7 @@ const verbs: Record<string, string> = {
   archive: "Arquivo",
   status: "Situação",
   configure: "Configuração",
+  "import-catalog": "Importação de cadastros",
   variants: "Grade",
   invite: "Convite",
   revoke: "Revogação",

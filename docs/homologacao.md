@@ -28,6 +28,9 @@ Use perfis de navegador separados para o administrador, o gestor e o colaborador
 | C | Crie um modelo de loja. Configure módulos, duplique e confira os cadastros. | Configuração copiada, sem registros nem convidados. |
 | D | Em outra sessão, simule uma assinatura em [Assinar](http://127.0.0.1:5194/assinar). Crie um produto fictício. No painel do fundador, atualize e busque o nome do gestor. | O diretório mostra empresa, proprietário cadastrado e plano. Os detalhes indicam acesso restrito e não revelam o produto. |
 | D1 | Como gestor, siga o [roteiro de entrada de mercadorias](entrada-estoque.md#5-implementação-e-homologação). | O saldo muda uma vez por entrada confirmada. Uma falha em qualquer item preserva todo o lote anterior. |
+| D2 | Como dono de um supermercado de teste vazio, abra **Configurações → Importar e exportar** e selecione o [exemplo](../examples/migracao/cadastros.json). Confira a prévia, feche sem confirmar e consulte o estoque. Depois, repita o fluxo e confirme. | A prévia não grava dados. Após confirmar, aparecem um produto a R$ 9,99, saldo de 2,125 kg, um fornecedor vinculado, um cliente e uma entrada de estoque. Não há venda nem receita. |
+| D3 | Repita o envio do mesmo exemplo e teste uma cópia com outro preço para o mesmo SKU. Verifique outra empresa, uma conta de funcionário e um fundador com suporte autorizado. | A repetição ignora os três cadastros. O preço diferente gera conflito e o saldo permanece em 2,125 kg. A outra loja continua inalterada. Apenas o dono pode usar o menu de transferência. |
+| D4 | Em uma empresa de teste com Relatórios e exportações ativos, baixe as três categorias. Siga o [guia Firebird](migracao-firebird.md) para converter o pacote em `.fdb` e gerar outro pacote a partir dele. | O arquivo mantém os zeros do SKU e do GTIN, preço, quantidade e vínculo com o fornecedor. A prévia na mesma empresa reconhece os três cadastros. |
 | E | O gestor convida o administrador apenas para Clientes. O administrador aceita pelo link e entra. | Acesso limitado a Clientes, sem Estoque, gestão de equipe ou configuração. Após revogar, o servidor nega novas consultas. |
 | E1 | Como dono, abra Personalização, crie um módulo com campo próprio e desligue Logística. Saia e entre novamente. | A escolha persiste. Os outros colaboradores não recebem os novos módulos automaticamente. |
 | E2 | Como dono, escolha Acessos → Autorizar suporte. Em outra sessão, atualize o painel do fundador e abra a loja autorizada. | O fundador pode personalizar a empresa e operar os módulos. O menu Acessos fica reservado ao dono. Outra loja permanece fechada. |
@@ -49,6 +52,7 @@ Execute na raiz do projeto, com as dependências instaladas. Rode os builds em s
 
 ```bash
 npm run lint
+npm run test:unit
 npm run test:db-config
 npm run build
 npm run test:hml
@@ -56,12 +60,23 @@ npm run typecheck
 npm run test:netlify
 ```
 
+- Para uma versão que inclua o conversor, execute também `npm run test:fdb` com o Docker ativo. A suíte cria bancos temporários com dados fictícios e verifica o modelo vazio, a conversão nos dois sentidos e o filtro por empresa em uma tabela compartilhada.
 - `test:db-config` valida formatos de conexão, TLS e configuração do Google sem sair do computador. As duas suítes de integração simulam os serviços de identidade e e-mail em loopback.
 - `test:hml` monta uma base temporária da revisão anterior, faz backup e atualização, testa o reinício e executa os cenários com um Worker local. Ao final, restaura uma cópia fria para conferir operações, imagem, sessão e revogação.
 - `typecheck` regenera os tipos de rota do Next antes da verificação TypeScript. Isso evita misturar tipos gerados pelos dois compiladores.
 - `test:netlify` exige Linux com PostgreSQL 16 e `pg_virtualenv`. Ele gera um build Next.js e usa um banco temporário local com o papel restrito do servidor. Testa atualização repetida, preservação do titular e arquivamento de uma amostra anterior. Não usa o Supabase remoto.
 - A suíte comum cobre a consulta de responsáveis, edição própria, bloqueio de troca direta, recuperação por caixa simulada, link antigo, uso simultâneo, revogação de sessões, permissões e operações. O PostgreSQL também testa o vencimento. O receptor de teste não envia mensagens a terceiros.
 - A cobertura automatizada não substitui auditoria independente, testes de carga, restauração remota, inspeção de todas as combinações de cores personalizadas ou validação formal de acessibilidade.
+
+### Publicação e conferência da transferência de cadastros
+
+A suíte `test:netlify` roda no computador. Ela não publica o site. O [fluxo de publicação contínua da Netlify](https://docs.netlify.com/build/configure-builds/overview/) depende do envio do código à branch de produção e de um deploy publicado com sucesso.
+
+1. Antes do envio, confira com `git status --short` os arquivos modificados e os novos. Inclua a tela, as regras, a API, o conversor, os testes, a documentação e o exemplo fictício. Deixe bases de clientes, pacotes pessoais e variáveis de ambiente fora do repositório.
+2. Após o envio à `main`, compare `git rev-parse --short HEAD` com o commit do deploy de produção marcado como **Published** no painel da Netlify. Uma página de login acessível, por si só, não confirma a versão publicada.
+3. Abra o site atualizado como dono de uma empresa de teste. Repita D2 a D4 com dados fictícios. Se só quiser verificar a disponibilidade, abra a prévia e saia sem confirmar. O acesso de fundador no Mercado Aurora não serve para essa verificação.
+4. O conversor continua no computador da loja ou da equipe de implantação. O botão **Abrir conversor local** aponta para o computador em que o navegador está aberto. A Netlify não inicia o Docker. Para conferir apenas o pacote JSON, o conversor pode ficar desligado.
+5. O recurso reutiliza os cadastros, movimentos e logs existentes. Uma instalação já atualizada não exige nova migração SQL para esta entrega. Voltar o deploy não desfaz lotes gravados. Antes de usar uma base de cliente, valide a cópia autorizada em ambiente separado e confira a restauração, os vínculos e os saldos com o responsável.
 
 ## 4. Dados antigos e plano de atualização do PostgreSQL
 
@@ -109,4 +124,5 @@ Se uma conta visualizar outra empresa indevidamente, interrompa o acesso ao ambi
 | Perfil e recuperação | [Perfil](../app/profile.tsx), [API do perfil](../app/api/perfil/route.ts), [formulário de recuperação](../app/password-recovery.tsx) e [envio](../lib/recovery-mail.ts) |
 | Aparência | [Seletor](../app/theme.tsx) e [cores, foco e layout](../app/appearance.css) |
 | Banco local e PostgreSQL | [D1 0004](../drizzle/0004_perfis.sql), [D1 0005](../drizzle/0005_recuperacao.sql), [D1 0006](../drizzle/0006_google.sql), [servidor 03](../supabase/servidor/03_perfis.sql), [servidor 04](../supabase/servidor/04_recuperacao.sql) e [servidor 05](../supabase/servidor/05_google.sql) |
+| Migração Firebird | [Guia](migracao-firebird.md), [tela](../app/transfer.tsx), [regras](../lib/transfer.ts), [conversor local](../tools/firebird/server.mjs) e [testes](../tests/firebird.mjs) |
 | Testes | [Cenários comuns](../tests/operations.mjs), [restauração D1](../scripts/check-hml.mjs) e [PostgreSQL](../tests/postgres/netlify.mjs) |

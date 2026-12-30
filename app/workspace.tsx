@@ -76,6 +76,7 @@ import { FlaskConical } from "lucide-react";
 import { ChatPopup } from "./wa-desk";
 import { SupportChat, AdminChat } from "./support-chat";
 import { CreditDesk, Records, FormDialog, Details, AskAI } from "./records";
+import { TransferDialog } from "./transfer";
 import { UnitsDialog, PromotionsDialog } from "./store-catalogs";
 import { ReceiveDialog } from "./receive";
 import { Till, TillDialog, Variants, LogoDialog } from "./pos";
@@ -206,6 +207,8 @@ function GlobalDialog({
 }) {
   const { s, show } = useUI();
   const c = s.org.config;
+  if (m.type === "transfer" && s.org.manager)
+    return <TransferDialog key={s.org.id} />;
   if (m.type === "search") return <SearchBox />;
   if (m.type === "new") {
     const mods = operational(c);

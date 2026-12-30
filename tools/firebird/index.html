@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Lizzo · Conversor Firebird</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/client.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <strong>
+        <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true">
+          <path
+            fill="currentColor"
+            d="M1 20V8a7 7 0 0114 0v12h11a5 5 0 015 5v1a5 5 0 01-5 5H15V20Z"
+          />
+          <path fill="#00b958" d="M1 20h14v11H8a7 7 0 01-7-7z" />
+          <path
+            fill="#26de74"
+            d="M20 6a5 5 0 015-5h4a2 2 0 012 2v4a5 5 0 01-5 5h-4a2 2 0 01-2-2z"
+          />
+        </svg>
+        Lizzo
+      </strong>
+      <span>Conversão local</span>
+    </header>
+    <main>
+      <h1>Conversor Firebird</h1>
+      <p>
+        Transfira produtos, clientes e fornecedores. Os arquivos são processados
+        neste computador.
+      </p>
+      <section>
+        <nav aria-label="Sentido da conversão">
+          <button id="read-tab" aria-pressed="true">Firebird para Lizzo</button>
+          <button id="write-tab" aria-pressed="false">
+            Lizzo para Firebird
+          </button>
+        </nav>
+        <form id="read">
+          <h2>Escolha uma cópia da base</h2>
+          <p>
+            Use uma cópia autorizada e consistente do Firebird 3 ou 4, de até
+            128 MB. Nunca abra aqui a base em uso pela loja.
+          </p>
+          <label
+            >Arquivo .fdb<input id="source" type="file" accept=".fdb" required
+          /></label>
+          <div id="mapping" hidden>
+            <h2>Associe as colunas</h2>
+            <p>
+              Se a base tiver várias lojas, filtre cada tabela pelo código da
+              mesma empresa. Campos com asterisco são obrigatórios. Preços em
+              reais, saldos em unidades e datas no formato AAAA-MM-DD.
+            </p>
+            <div id="groups"></div>
+            <p>
+              O pacote terá até 10 mil cadastros e 10 MB. Confira os vínculos no
+              Lizzo antes de confirmar a importação.
+            </p>
+            <button class="primary">Baixar pacote do Lizzo</button>
+          </div>
+        </form>
+        <form id="write" hidden>
+          <h2>Gere uma base Firebird 3</h2>
+          <p>
+            Baixe os cadastros no Lizzo em Configurações → Importar e exportar →
+            Exportar. Depois, selecione o pacote abaixo.
+          </p>
+          <label
+            >Pacote .lizzo.json<input
+              id="packet"
+              type="file"
+              accept=".json"
+              required
+          /></label>
+          <button class="primary">Gerar arquivo .fdb</button>
+          <button type="button" id="model">Baixar modelo vazio .fdb</button>
+        </form>
+        <div id="status" role="status" hidden></div>
+      </section>
+      <footer>
+        Proteja os arquivos baixados. Para encerrar o conversor, use
+        <kbd>Ctrl</kbd> + <kbd>C</kbd> no terminal.
+      </footer>
+    </main>
+  </body>
+</html>
