@@ -1,7 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { MovementReport } from "./movement-report";
+import { downloadCsv, decimal } from "@/lib/csv";
 import { StoreHome } from "./pos";
-import { timestamp, hasFeature } from "@/lib/business";
 import {
   ResponsiveContainer,
   AreaChart,
@@ -29,6 +30,8 @@ import {
 import {
   type Entry,
   type Range,
+  timestamp,
+  hasFeature,
   lineTotal,
   cash,
   shift,
@@ -301,10 +304,7 @@ function Breakdown({ sales }: { sales: boolean }) {
     if (!inRange(e.date, range) || e.status === "Cancelado") continue;
     if (sales && e.kind === "sales")
       for (const row of e.lines || [])
-        increment(
-          row.category || "Outros",
-          lineTotal(row.quantity,row.price),
-        );
+        increment(row.category || "Outros", lineTotal(row.quantity, row.price));
     if (
       !sales &&
       e.kind === "finance" &&
@@ -395,11 +395,6 @@ function Breakdown({ sales }: { sales: boolean }) {
   );
 }
 export function download(records: Entry[], name: string) {
-  const escape = (value: string) =>
-    '"' +
-    (/^\s*[=+@-]/.test(value) && !/^-\d+(,\d+)?$/.test(value) ? "'" : "") +
-    value.replaceAll('"', '""') +
-    '"';
   const rows = [
     [
       "Data",
@@ -427,6 +422,9 @@ export function download(records: Entry[], name: string) {
       "Unidade",
       "Itens",
       "Módulo",
+      "Valor bruto (R$)",
+      "Desconto (R$)",
+      "Motivo do desconto",
     ],
     ...records.map((r) => [
       dateLabel(r.date),
@@ -434,7 +432,7 @@ export function download(records: Entry[], name: string) {
       r.category,
       stateOf(r),
       r.direction || r.kind,
-      (r.amount / 100).toFixed(2).replace(".", ","),
+      decimal(r.amount),
       String(r.quantity ?? ""),
       r.notes || Object.values(r.custom || {}).join(" | "),
       timestamp(r.created),
@@ -446,12 +444,8 @@ export function download(records: Entry[], name: string) {
       r.method || "",
       r.documentNo || "",
       r.shiftId || "",
-      r.expected === undefined
-        ? ""
-        : (r.expected / 100).toFixed(2).replace(".", ","),
-      r.expected === undefined
-        ? ""
-        : ((r.amount - r.expected) / 100).toFixed(2).replace(".", ","),
+      r.expected === undefined ? "" : decimal(r.expected),
+      r.expected === undefined ? "" : decimal(r.amount - r.expected),
       r.sku || "",
       r.gtin || "",
       r.variant || "",
@@ -459,17 +453,12 @@ export function download(records: Entry[], name: string) {
       r.lines?.map((l) => numeric(l.quantity) + " × " + l.name).join(" | ") ||
         "",
       r.kind,
+      r.kind === "sales" ? decimal(r.amount + (r.discount?.amount ?? 0)) : "",
+      r.discount ? decimal(r.discount.amount) : "",
+      r.discount?.label ?? "",
     ]),
   ];
-  const blob = new Blob(
-    ["\uFEFF" + rows.map((row) => row.map(escape).join(";")).join("\r\n")],
-    { type: "text/csv;charset=utf-8" },
-  );
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(blob);
-  link.download = name + ".csv";
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 500);
+  downloadCsv(rows, name);
 }
 function Recent({ items, kind }: { items: Entry[]; kind: string }) {
   const { show, go, s } = useUI();
@@ -488,7 +477,7 @@ function Recent({ items, kind }: { items: Entry[]; kind: string }) {
       </div>
       {items.length ? (
         <div className="table-wrap">
-          <table>
+          <table className="record-table">
             <thead>
               <tr>
                 <th>Descrição</th>
@@ -510,17 +499,17 @@ function Recent({ items, kind }: { items: Entry[]; kind: string }) {
                       {row.name}
                     </button>
                   </td>
-                  <td>{row.category || "—"}</td>
-                  <td>
+                  <td data-field="Categoria">{row.category || "—"}</td>
+                  <td data-field="Data">
                     {monetary ? timestamp(row.created) : dateLabel(row.date)}
                   </td>
-                  <td>
+                  <td className="record-status">
                     <Badge status={stateOf(row)} />
                   </td>
                   {monetary && (
                     <td
                       className={
-                        "right amount " +
+                        "right amount record-value " +
                         (row.direction === "Saída" ? "negative" : "positive")
                       }
                     >
@@ -580,7 +569,66 @@ function Highlights() {
     </section>
   );
 }
+function DashboardHeader({
+  report,
+  children,
+}: {
+  report: boolean;
+  children?: ReactNode;
+}) {
+  const { s } = useUI();
+  const c = s.org.config;
+  return (
+    <div className="page-title">
+      <div>
+        <h1>{label(c, report ? "reports" : "home")}</h1>
+        <p>
+          {report
+            ? "Resultados e registros do período."
+            : c.name + " · " + c.sector}
+        </p>
+      </div>
+      <div className="flex toolbar">
+        <PeriodPicker />
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export default function Dashboard({ report = false }: { report?: boolean }) {
+  const [ledger, showLedger] = useState(false);
+  const { range } = useUI();
+  const tabs = report && (
+    <div className="tab-buttons">
+      <button
+        className={!ledger ? "selected" : ""}
+        aria-pressed={!ledger}
+        onClick={() => showLedger(false)}
+      >
+        Visão geral
+      </button>
+      <button
+        className={ledger ? "selected" : ""}
+        aria-pressed={ledger}
+        onClick={() => showLedger(true)}
+      >
+        Movimentação da empresa
+      </button>
+    </div>
+  );
+  if (report && ledger)
+    return (
+      <>
+        <DashboardHeader report />
+        {tabs}
+        <MovementReport key={range.from + range.to} />
+      </>
+    );
+  return <Overview report={report} tabs={tabs} />;
+}
+
+function Overview({ report, tabs }: { report: boolean; tabs: ReactNode }) {
   const { s, go, show, range } = useUI();
   const c = s.org.config,
     enabled = c.enabled;
@@ -731,48 +779,35 @@ export default function Dashboard({ report = false }: { report?: boolean }) {
 
   return (
     <>
-      <div className="page-title">
-        <div>
-          <h1>{label(c, report ? "reports" : "home")}</h1>
-          <p>
-            {report
-              ? "Resultados e registros do período."
-              : c.name + " · " + c.sector}
-          </p>
-        </div>
-        <div className="flex toolbar">
-          <PeriodPicker />
-          {report
-            ? hasFeature(c, "exports") && (
-                <button
-                  className="primary"
-                  disabled={!output.length}
-                  onClick={() =>
-                    download(
-                      output,
-                      "relatorio-" +
-                        selected +
-                        (selected === "stock"
-                          ? ""
-                          : "-" + range.from + "-" + range.to),
-                    )
-                  }
-                >
-                  <Download />
-                  Exportar CSV
-                </button>
-              )
-            : !!mods.length && (
-                <button
-                  className="primary"
-                  onClick={() => show({ type: "new" })}
-                >
-                  <Plus />
-                  Novo registro
-                </button>
-              )}
-        </div>
-      </div>
+      <DashboardHeader report={report}>
+        {report
+          ? hasFeature(c, "exports") && (
+              <button
+                className="primary"
+                disabled={!output.length}
+                onClick={() =>
+                  download(
+                    output,
+                    "relatorio-" +
+                      selected +
+                      (selected === "stock"
+                        ? ""
+                        : "-" + range.from + "-" + range.to),
+                  )
+                }
+              >
+                <Download />
+                Exportar CSV
+              </button>
+            )
+          : !!mods.length && (
+              <button className="primary" onClick={() => show({ type: "new" })}>
+                <Plus />
+                Novo registro
+              </button>
+            )}
+      </DashboardHeader>
+      {tabs}
       {!report && hasFeature(c, "shortcuts") && <StoreHome />}
       {report && hasFeature(c, "exports") && (
         <section className="card pos-panel pos-stack">

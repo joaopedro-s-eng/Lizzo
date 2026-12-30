@@ -67,6 +67,12 @@ export function company(row: OrgRecord, user: Context): Company {
       config.disabled?.includes("labels")
     )
       delete config.labelTemplates;
+    if (!config.enabled.includes("stock")) delete config.units;
+    if (
+      !config.enabled.includes("sales") ||
+      !user.operator?.rights.includes("discount")
+    )
+      delete config.promotions;
     config.custom = config.custom.filter((m) => config.enabled.includes(m.key));
     config.names = Object.fromEntries(
       Object.entries(config.names).filter(([k]) => config.enabled.includes(k)),

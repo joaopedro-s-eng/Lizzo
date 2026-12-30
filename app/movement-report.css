@@ -1,0 +1,76 @@
+.movement-report :is(input, select, label) {
+  min-width: 0;
+  width: 100%;
+}
+.movement-report h2 {
+  overflow-wrap: anywhere;
+}
+.movement-filters,
+.movement-summaries {
+  display: grid;
+  grid-template-columns: 2fr repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.movement-summaries {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+}
+.movement-summaries section {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  background: var(--light);
+  border-radius: 12px;
+  padding: 16px;
+}
+.movement-summaries section div,
+.movement-list button {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.86rem;
+}
+.movement-summaries section div {
+  flex-wrap: wrap;
+}
+.movement-list button {
+  width: 100%;
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.movement-list small {
+  display: block;
+  margin-top: 4px;
+}
+.movement-list span + span {
+  text-align: right;
+  flex-shrink: 0;
+  max-width: 44%;
+}
+@media (max-width: 970px) {
+  .movement-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 580px) {
+  .movement-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .movement-list button {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .movement-list span + span {
+    display: flex;
+    justify-content: space-between;
+    max-width: none;
+    gap: 8px;
+    text-align: left;
+    flex-wrap: wrap;
+  }
+  .movement-list span + span small {
+    margin-top: 0;
+  }
+}

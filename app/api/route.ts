@@ -1,3 +1,4 @@
+import { incompatibleUnitChange } from "@/lib/units";
 import { passwordMaxLength } from "@/lib/password-policy.mjs";
 import type { Statement } from "@/lib/storage";
 import { paymentGate, bankAccounts } from "@/lib/pos-payments";
@@ -26,6 +27,9 @@ import {
 } from "@/lib/business";
 import {
   configSchema,
+  formatMoney,
+  canDiscount,
+  canManageCatalog,
   hasFeature,
   supportCan,
   currentTill,
@@ -717,6 +721,50 @@ export async function POST(request: Request) {
       );
     } else if (op === "configure") {
       const next = configSchema.parse(data.config);
+      const unitsChanged =
+        JSON.stringify(next.units ?? []) !== JSON.stringify(config.units ?? []);
+      if (unitsChanged)
+        requireThat(
+          canManageCatalog(org, "stock"),
+          "Sem autorização para alterar unidades.",
+          403,
+        );
+      if (
+        JSON.stringify(next.promotions ?? []) !==
+        JSON.stringify(config.promotions ?? [])
+      )
+        requireThat(
+          canManageCatalog(org, "sales"),
+          "Sem autorização para alterar promoções.",
+          403,
+        );
+      const newTargets =
+        next.promotions?.filter(
+          (p) =>
+            p.product &&
+            !config.promotions?.some(
+              (old) => old.id === p.id && old.product === p.product,
+            ),
+        ) ?? [];
+      if (unitsChanged || newTargets.length) {
+        const products = (await getEntries(id, ["stock"])).filter(
+          (e) => e.kind === "stock",
+        );
+        requireThat(
+          !incompatibleUnitChange(config.units, next.units, products),
+          "Unidade em uso. Preserve a sigla e o fracionamento dos produtos cadastrados.",
+          409,
+        );
+        requireThat(
+          newTargets.every((p) =>
+            products.some(
+              (e) => e.id === p.product && e.status !== "Arquivado",
+            ),
+          ),
+          "Escolha um produto ativo desta empresa.",
+          409,
+        );
+      }
       if (next.pixAccount !== config.pixAccount) {
         requireThat(
           org.manager,
@@ -886,6 +934,12 @@ export async function POST(request: Request) {
           (data.registerId ??
             (assigned.length === 1 ? assigned[0].id : undefined)),
       );
+      if ((data.entry as { adjustment?: unknown })?.adjustment !== undefined)
+        requireThat(
+          op === "sell" && canDiscount(org, user.operator),
+          "Seu perfil não pode conceder descontos.",
+          403,
+        );
       if (op === "sell" && data.checkout === true)
         requireThat(
           hasFeature(config, "checkout"),
@@ -972,6 +1026,12 @@ export async function POST(request: Request) {
             .filter(Boolean)
             .join(" · ")
         : primary?.name || "";
+      if (op === "sell" && primary.discount)
+        auditTarget +=
+          " · Desconto " +
+          formatMoney(primary.discount.amount) +
+          " · " +
+          primary.discount.label;
       if (cash || op === "sell") auditRegister = register?.name ?? "";
       if (org.supportUntil) {
         const scopes = updated.map((e) =>

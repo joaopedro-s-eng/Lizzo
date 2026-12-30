@@ -5,7 +5,7 @@ import {
   type ItemLine,
   type Session,
 } from "./business";
-import { wholeUnit } from "./units";
+import { wholeUnit, type Unit } from "./units";
 import { normalizeGtin, gtinKey } from "./gtin";
 
 export function canCheckout(s: Session) {
@@ -50,7 +50,7 @@ export function asCents(value: string) {
   if (!/^\d{1,9}(?:\.\d{1,2})?$/.test(input)) return null;
   return Math.round(Number(input) * 100);
 }
-export function cartError(line: ItemLine, product?: Entry) {
+export function cartError(line: ItemLine, product?: Entry, units?: Unit[]) {
   if (
     line.product &&
     (!product || product.id !== line.product || product.status === "Arquivado")
@@ -62,7 +62,11 @@ export function cartError(line: ItemLine, product?: Entry) {
     Math.round(line.quantity * 1000) / 1000 !== line.quantity
   )
     return "Informe uma quantidade positiva com até três casas decimais.";
-  if (product && wholeUnit(product.unit) && !Number.isInteger(line.quantity))
+  if (
+    product &&
+    wholeUnit(product.unit, units) &&
+    !Number.isInteger(line.quantity)
+  )
     return "Use uma quantidade inteira para " + product.name + ".";
   if (product && line.quantity > (product.quantity ?? 0))
     return "Estoque insuficiente para " + product.name + ".";
@@ -76,8 +80,13 @@ export function cartError(line: ItemLine, product?: Entry) {
     return "Confira o preço e a quantidade de " + line.name + ".";
   return "";
 }
-export function addToCart(cart: ItemLine[], line: ItemLine, product?: Entry) {
-  const invalid = cartError(line, product);
+export function addToCart(
+  cart: ItemLine[],
+  line: ItemLine,
+  product?: Entry,
+  units?: Unit[],
+) {
+  const invalid = cartError(line, product, units);
   if (invalid) return { cart, error: invalid };
   const index = cart.findIndex(
     (row) => row.product && row.product === line.product,
@@ -91,7 +100,7 @@ export function addToCart(cart: ItemLine[], line: ItemLine, product?: Entry) {
         quantity: Math.round((current.quantity + line.quantity) * 1000) / 1000,
       }
     : line;
-  const error = cartError(next, product);
+  const error = cartError(next, product, units);
   if (error) return { cart, error };
   return {
     cart: current

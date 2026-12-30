@@ -33,7 +33,7 @@ Na venda, a leitura considera o estoque da empresa atual. Um segundo escaneament
 | A câmera não abre | Verifique se há câmera disponível, permissão no navegador e outro aplicativo usando a câmera. Em outro dispositivo, use uma instalação HTTPS. O endereço `127.0.0.1` aponta para o próprio dispositivo. |
 | Código inválido | Confira todos os dígitos, inclusive zeros iniciais. Para um código interno, use o campo **Código (SKU)**. |
 | Código já cadastrado | Abra **Ver produto**. Para reposição, use **Movimentar estoque**. Verifique se o item foi arquivado antes de tentar cadastrá-lo de novo. |
-| Produto ausente, catálogo indisponível ou limite atingido | Complete o cadastro manualmente. Se o limite foi atingido, aguarde um minuto antes de tentar outra consulta. |
+| Produto ausente, catálogo indisponível ou limite atingido | Complete o cadastro manualmente. Se o limite foi atingido, tente novamente depois. O provedor também pode aplicar uma cota diária. |
 | A venda não encontra o produto | Confira se o item está salvo na empresa atual, ativo e com quantidade disponível. A venda não pesquisa em catálogos externos. |
 
 O ambiente local usa D1 e R2 em `.wrangler/nexo-local`. Preserve essa pasta ao reiniciar. A instalação online usa PostgreSQL no Supabase e mantém registros independentes. Para instruções sobre a primeira conta e a compilação, consulte o [README](../README.md).
@@ -65,9 +65,15 @@ O [componente de câmera](../app/barcode-camera.tsx) carrega o [ZXing](https://g
 
 A [rota](../app/api/produtos/route.ts) apenas consulta. Ao clicar em **Salvar**, o [formulário de estoque](../app/records.tsx) usa `POST /api` com `op: "save"` e `entry.kind: "stock"`. A [operação de gravação](../lib/operations.ts) verifica duplicidade na empresa e guarda `gtin`, `brand` e `catalogSource` no JSON do registro. O mesmo código pode existir em empresas diferentes.
 
-O [cliente do catálogo](../lib/product-catalog.ts) usa a [consulta universal do Open Food Facts](https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/tutorials/scanning-cosmetics-pet-food-and-other-products/), sem chave paga. A consulta pode retornar dados de Open Food Facts, Open Beauty Facts, Open Pet Food Facts ou Open Products Facts. O servidor envia o código e parâmetros de consulta ao provedor. O identificador da empresa, as credenciais, as imagens da câmera e os preços da loja ficam fora dessa solicitação.
+### Ordem das fontes
 
-O Lizzo aplica um limite compartilhado de 15 requisições externas por minuto, com até um redirecionamento contado separadamente e tempo máximo de oito segundos para a consulta externa. O formulário e os detalhes do produto indicam a fonte dos dados importados e a [licença ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Antes de publicar, consulte as [orientações de uso da API](https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/).
+O [serviço de consulta](../lib/product-catalog.ts) usa a primeira sugestão com nome e código compatível. A loja decide o que salvar. Ele nunca importa valores de venda ou custos externos.
+
+1. **Bluesoft Cosmos, opcional.** Para priorizar essa base brasileira, configure `LIZZO_COSMOS_TOKEN` somente no servidor conforme a [documentação da API](https://cosmos.bluesoft.com.br/api). Na Netlify use uma variável secreta no contexto de produção, disponível para Functions, e refaça o deploy. Este token é enviado exclusivamente ao Cosmos. Sem token, o Lizzo começa pela próxima fonte.
+2. **Open Food Facts.** A [consulta universal](https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/tutorials/scanning-cosmetics-pet-food-and-other-products/) inclui Open Beauty Facts, Open Pet Food Facts e Open Products Facts e prioriza nomes em português. O crédito dos dados dessas bases inclui a [licença ODbL](https://opendatacommons.org/licenses/odbl/1-0/).
+3. **UPCitemdb.** Se as consultas anteriores falharem ou não houver resultado, o servidor consulta a modalidade Explorer sem chave. Confira as [cotas do serviço](https://devs.upcitemdb.com/) e os [termos de uso](https://www.upcitemdb.com/terms) antes de adotar essa modalidade em produção. A cota externa é compartilhada pelas lojas que usam a mesma saída de rede.
+
+Os provedores recebem o GTIN. Empresa, identidade do operador, imagens da câmera, custo e preço da loja ficam no Lizzo. O limite interno é de 15 requisições externas por minuto para a instalação. Cada tentativa e o eventual redirecionamento do Open Food Facts contam separadamente. O tempo máximo é de quatro segundos para a consulta universal e três para cada outra fonte. As fontes podem estar incompletas, inclusive para produtos regionais e embalagens diferentes.
 
 ## Como validar alterações
 

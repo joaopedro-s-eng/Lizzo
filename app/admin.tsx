@@ -1,4 +1,5 @@
 "use client";
+import { CatalogActions } from "./store-catalogs";
 import { Billing } from "./billing";
 import { Layouts, Security } from "./operators";
 import { functions, supportScopes } from "@/lib/business";
@@ -425,6 +426,14 @@ export function Configuration() {
               ? "Cada função depende do módulo correspondente. Os dados existentes são preservados."
               : "Somente o titular define estes limites. O suporte continua precisando de autorização temporária em Acessos. A leitura dos módulos ativos permanece disponível durante a autorização. Operações vinculadas exigem todas as permissões envolvidas."}
           </p>
+          {tab === "features" && (
+            <div className="flex wrap">
+              <CatalogActions disabled={changed} />
+              {changed && (
+                <small>Salve as alterações antes de abrir os cadastros.</small>
+              )}
+            </div>
+          )}
           {Object.entries(tab === "features" ? functions : supportScopes).map(
             ([k, name]) => {
               const key = tab === "features" ? "disabled" : "supportBlocked";

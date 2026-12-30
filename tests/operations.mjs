@@ -617,6 +617,67 @@ console.log(
   });
   await run("receive", batch([a], ""), 403);
   assert.equal((await get(owner, store.org.id)).revision, store.revision);
+  const unit = { name: "Bandeja", symbol: "bdj", fractional: false };
+  const promotion = {
+    id: uid(),
+    name: "Oferta",
+    type: "percent",
+    value: 1000,
+    start: "",
+    end: "",
+    active: true,
+    cpf: true,
+    product: first,
+  };
+  await run(
+    "configure",
+    {
+      config: { ...store.org.config, promotions: [{ ...promotion, product }] },
+    },
+    409,
+  );
+  await run("configure", {
+    config: { ...store.org.config, units: [unit], promotions: [promotion] },
+  });
+  await run("save", stock("Bandeja pequena", unit.symbol));
+  await run("configure", { config: { ...store.org.config, units: [] } }, 409);
+  const discounted = {
+    kind: "sales",
+    method: "Dinheiro",
+    amount: 1710,
+    lines: [
+      {
+        name: "Produto A",
+        product: first,
+        quantity: 1,
+        category: "",
+        price: 1900,
+      },
+    ],
+    adjustment: { type: "promotion", id: promotion.id, cpfConfirmed: true },
+  };
+  const sellWithOffer = (patch, status) =>
+    run(
+      "sell",
+      { cashReceived: 1710, entry: { ...discounted, ...patch } },
+      status,
+    );
+  await sellWithOffer({ amount: 1 }, 409);
+  await sellWithOffer(
+    { adjustment: { ...discounted.adjustment, cpfConfirmed: false } },
+    400,
+  );
+  await sellWithOffer({}, 200);
+  const discountedSale = store.entries.find(
+    (e) => e.kind === "sales" && e.discount,
+  );
+  assert.equal(discountedSale.amount, 1710);
+  assert.equal(discountedSale.discount.amount, 190);
+  assert.equal(discountedSale.collections[0].amount, 1710);
+  assert.equal(store.entries.find((e) => e.id === first).quantity, 2);
+  console.log(
+    "PASS · Custom units, promotion ownership, CPF, discount and net payment",
+  );
   await run("save", { entry: { kind: "clients", name: "Cliente de teste" } });
   const customer = store.entries.find((e) => e.kind === "clients").id;
   const due = "2099-12-31";
@@ -637,7 +698,7 @@ console.log(
       ],
     },
   });
-  const saleId = store.entries.find((e) => e.kind === "sales").id;
+  const saleId = store.entries.find((e) => e.kind === "sales" && e.credit).id;
   const collect = (amount) => ({
     entry: { kind: "sales", id: saleId, amount, method: "Transferência" },
     paymentReference: "teste-" + amount,
@@ -1768,6 +1829,20 @@ if (!preset) {
   await act("Suprimento", 300);
   await act("Sangria", 1400, 409);
   await act("Sangria", 200);
+  await manage(
+    "sell",
+    {
+      cashReceived: child.amount,
+      operatorId,
+      registerId,
+      entry: {
+        ...saleBody,
+        amount: child.amount - 1,
+        adjustment: { type: "fixed", value: 1, reason: "Desconto" },
+      },
+    },
+    403,
+  );
   const paid = await manage("sell", {
     cashReceived: child.amount,
     operatorId,

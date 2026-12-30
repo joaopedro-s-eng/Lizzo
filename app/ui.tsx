@@ -126,7 +126,14 @@ export function initials(name: string) {
     .join("");
 }
 export async function parse<T>(response: Response) {
-  const data = (await response.json()) as T & { error?: string };
+  // O proxy pode responder com texto ou HTML durante uma indisponibilidade.
+  const data = (await response.json().catch(() => null)) as
+    | (T & { error?: string })
+    | null;
+  if (data === null)
+    throw Error(
+      "Não foi possível confirmar a resposta do servidor. Atualize a tela e confira os dados antes de tentar novamente.",
+    );
   if (!response.ok) throw Error(data.error || "Tente novamente.");
   return data;
 }
@@ -143,13 +150,16 @@ export function Dialog({
   title,
   children,
   wide = false,
+  onClose,
 }: {
   title: string;
   children: ReactNode;
   wide?: boolean;
+  onClose?: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const { show, busy } = useUI();
+  const dismiss = onClose ?? (() => show(null));
   useEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
@@ -162,20 +172,21 @@ export function Dialog({
       className={wide ? "wide" : ""}
       onCancel={(e) => {
         e.preventDefault();
-        if (!busy) show(null);
+        if (!busy) dismiss();
       }}
       onClick={(e) => {
-        if (e.target === ref.current && !busy) show(null);
+        if (e.target === ref.current && !busy) dismiss();
       }}
     >
       <div className="dialog">
         <div className="flex between dialog-head">
           <h2>{title}</h2>
           <button
+            type="button"
             disabled={busy}
             className="icon"
             aria-label="Fechar"
-            onClick={() => show(null)}
+            onClick={dismiss}
           >
             <X />
           </button>

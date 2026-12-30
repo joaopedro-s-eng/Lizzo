@@ -1,6 +1,6 @@
 "use client";
 
-import { wholeUnit } from "@/lib/units";
+import { quantityLimits, unitKey } from "@/lib/units";
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { type Entry, formatMoney, lineTotal } from "@/lib/business";
@@ -50,8 +50,7 @@ function parseInvoice(xml: string, products: Entry[]) {
     const unit = read(prod, "uCom");
     const quantity = read(prod, "qCom");
     const cost = read(prod, "vUnCom");
-    const compatible =
-      match && match.unit?.toLowerCase() === unit.toLowerCase();
+    const compatible = match && unitKey(match.unit ?? "un") === unitKey(unit);
     return {
       product: match?.id || "",
       unit,
@@ -216,7 +215,7 @@ export function ReceiveDialog({ item }: { item?: Entry }) {
                   </label>
                   {imported &&
                     product &&
-                    product.unit?.toLowerCase() !== l.unit.toLowerCase() && (
+                    unitKey(product.unit ?? "un") !== unitKey(l.unit) && (
                       <small role="status">
                         Unidade diferente da nota. Converta a quantidade e o
                         custo para {product.unit}.
@@ -228,8 +227,7 @@ export function ReceiveDialog({ item }: { item?: Entry }) {
                       <input
                         required
                         type="number"
-                        min={wholeUnit(product?.unit) ? 1 : 0.001}
-                        step={wholeUnit(product?.unit) ? 1 : 0.001}
+                        {...quantityLimits(product?.unit, s.org.config.units)}
                         value={l.quantity}
                         onChange={(e) =>
                           change(i, { quantity: e.target.value })

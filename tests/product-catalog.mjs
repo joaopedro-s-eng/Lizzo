@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { findProductByGtin, normalizeGtin } from "../lib/gtin.ts";
-import { CatalogRateLimitError, lookupProduct } from "../lib/product-catalog.ts";
+import { CatalogRateLimitError, lookupCatalog, lookupProduct } from "../lib/product-catalog.ts";
 
 const gtin = "3017620422003";
 const reply = (product, code = gtin) =>
@@ -63,4 +63,94 @@ test("não preenche itens ausentes, divergentes ou indisponíveis", async () => 
   await assert.rejects(lookupProduct(gtin, status(503)));
   await assert.rejects(lookupProduct(gtin, async () =>
     reply({ product_name: "Outro" }, "96385074")));
+});
+
+test("preserva o resultado em português e evita consultas extras", async () => {
+  const urls = [];
+  const found = await lookupCatalog(gtin, async (url) => {
+    urls.push(url);
+    return reply({ product_name_pt: "Café da região" });
+  });
+  assert.equal(found.name, "Café da região");
+  assert.equal(urls.length, 1);
+});
+
+test("usa o UPC equivalente quando a primeira fonte não encontra o produto", async () => {
+  const code = "0036000291452";
+  const found = await lookupCatalog(code, async (url, init) => {
+    if (url.includes("openfoodfacts"))
+      return new Response(null, { status: 404 });
+    assert.equal(
+      url,
+      "https://api.upcitemdb.com/prod/trial/lookup?upc=" + code,
+    );
+    assert.equal(init.redirect, "error");
+    return Response.json({
+      code: "OK",
+      items: [
+        { ean: gtin, title: "Outro produto" },
+        {
+          upc: "036000291452",
+          title: "  Papel   toalha  ",
+          category: "Casa > Limpeza",
+          price: 999,
+        },
+      ],
+    });
+  });
+  assert.equal(found.source, "upcitemdb");
+  assert.equal(found.category, "Limpeza");
+  assert.equal(found.name, "Papel toalha");
+  assert(!("price" in found));
+});
+
+test("isola o token do Cosmos e rejeita códigos divergentes", async () => {
+  const called = [];
+  const product = await lookupCatalog(
+    gtin,
+    async (url, init) => {
+      const host = new URL(url).hostname;
+      called.push(host);
+      if (host === "api.cosmos.bluesoft.com.br") {
+        assert.equal(init.headers["X-Cosmos-Token"], "teste");
+        assert.equal(init.redirect, "error");
+        return Response.json({ gtin: 96385074, description: "Outro produto" });
+      }
+      assert(!JSON.stringify(init).includes("teste"));
+      if (host === "world.openfoodfacts.org")
+        return new Response(null, { status: 404 });
+      return Response.json({
+        code: "OK",
+        items: [{ title: "Outro", ean: "96385074" }],
+      });
+    },
+    "teste",
+  );
+  assert.equal(product, null);
+  assert.equal(called.length, 3);
+  const local = await lookupCatalog(
+    gtin,
+    async () =>
+      Response.json({
+        gtin: Number(gtin),
+        description: "Creme",
+        brand: { name: "Marca" },
+      }),
+    "teste",
+  );
+  assert.equal(local.source, "cosmos");
+  assert.equal(local.brand, "Marca");
+});
+
+test("falha de uma fonte não impede a alternativa e o limite não vira produto ausente", async () => {
+  const found = await lookupCatalog(gtin, async (url) =>
+    url.includes("openfoodfacts")
+      ? new Response(null, { status: 503 })
+      : Response.json({ code: "OK", items: [{ title: "Creme", ean: gtin }] }),
+  );
+  assert.equal(found.name, "Creme");
+  await assert.rejects(
+    lookupCatalog(gtin, async () => new Response(null, { status: 429 })),
+    CatalogRateLimitError,
+  );
 });

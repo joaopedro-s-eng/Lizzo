@@ -77,6 +77,13 @@ export function saleTicket(c: Config, sale: Entry, mask = "") {
       ),
     ]),
     rule,
+    ...(sale.discount
+      ? [
+          pair("SUBTOTAL", sale.amount + sale.discount.amount),
+          ...wrap(sale.discount.label),
+          pair("DESCONTO", -sale.discount.amount),
+        ]
+      : []),
     pair("TOTAL DA VENDA", sale.amount),
     rule,
     ...(collections.length

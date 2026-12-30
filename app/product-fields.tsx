@@ -4,24 +4,39 @@ import { useEffect, useRef, useState } from "react";
 import { Barcode, Camera, CircleCheck, LoaderCircle, Search } from "lucide-react";
 import { catalogSources, type Entry } from "@/lib/business";
 import { findProductByGtin, normalizeGtin } from "@/lib/gtin";
-import type { CatalogProduct } from "@/lib/product-catalog";
+import { catalogLink, type CatalogProduct } from "@/lib/product-catalog";
 import { useUI } from "./ui";
 import BarcodeCamera from "./barcode-camera";
 import "./product-fields.css";
 
 const invalidCode = "Confira o código e o dígito verificador. Use 8, 12, 13 ou 14 dígitos.";
 
-export function CatalogCredit({ source, gtin }: {
+export function CatalogCredit({
+  source,
+  gtin,
+}: {
   source: keyof typeof catalogSources;
   gtin: string;
 }) {
+  const open = source !== "cosmos" && source !== "upcitemdb";
   return (
     <small className="catalog-credit">
       Dados de{" "}
-      <a href={`https://world.${source}.org/product/${gtin}`} target="_blank" rel="noreferrer">
+      <a href={catalogLink(source, gtin)} target="_blank" rel="noreferrer">
         {catalogSources[source]}
       </a>{" "}
-      · <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer">ODbL</a>
+      {open && (
+        <>
+          ·{" "}
+          <a
+            href="https://opendatacommons.org/licenses/odbl/1-0/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            ODbL
+          </a>
+        </>
+      )}
     </small>
   );
 }
@@ -90,7 +105,7 @@ export default function ProductFields({ item, onPending }: {
       } else if (data.product) {
         setProduct(data.product);
       } else {
-        setNotice("Produto não encontrado no catálogo. Complete os campos abaixo.");
+        setNotice("Produto não encontrado nos catálogos. Complete os campos abaixo.");
       }
     } catch {
       if (!request.signal.aborted)
@@ -162,7 +177,7 @@ export default function ProductFields({ item, onPending }: {
               </button>
             </div>
           ) : loading ? (
-            <small>Consultando o catálogo…</small>
+            <small>Consultando catálogos…</small>
           ) : product ? (
             <>
               <small className="gtin-success">

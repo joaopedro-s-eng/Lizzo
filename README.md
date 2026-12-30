@@ -42,10 +42,11 @@ O ramo de atividade define os módulos iniciais. Depois, o dono pode ajustar a i
 | --- | --- |
 | [Vendas e caixa](docs/frente-caixa.md) | Ler códigos de barras, vender por peso, calcular troco e conferir o fechamento de cada caixa. |
 | [Financeiro e fiado](docs/pdv-configuracoes.md) | Acompanhar contas a pagar e a receber, consultar dívidas por cliente e registrar pagamentos parciais. |
+| [Unidades e descontos](docs/unidades-descontos-movimentos.md) | Cadastrar medidas, configurar promoções e ajustar preços no caixa por perfil. |
 | [Estoque](docs/entrada-estoque.md) | Dar entrada manualmente ou por XML de NF-e, controlar validades e consultar o saldo de cada [variação de produto](docs/revisao-grade.md). |
 | [Etiquetas](docs/etiquetas.md) | Criar ou importar modelos, montar lotes e imprimir em folha A4 ou bobina. |
 | [Agenda, cozinha e logística](docs/pdv-configuracoes.md) | Agendar serviços, acompanhar o preparo de pedidos e organizar entregas. |
-| [Equipe e relatórios](docs/perfis-caixas.md) | Definir ações por perfil, identificar operador e vendedor, consultar o histórico e exportar dados do período. |
+| [Equipe e relatórios](docs/perfis-caixas.md) | Definir ações por perfil, identificar operador e vendedor e exportar o [extrato da empresa](docs/unidades-descontos-movimentos.md#3-movimentação-da-empresa). |
 | [Atendimento](docs/central-atendimento.md) | Trocar mensagens e anexos com o suporte, receber alertas e avaliar um atendimento encerrado. |
 
 O plano **Essencial** inclui os 12 recursos de gestão e o editor da empresa por **R$ 140/mês**. Para o **Personalizado**, a equipe analisa as solicitações enviadas pelo formulário. As consultas de IA ainda estão desativadas.

@@ -28,14 +28,24 @@ import { Mark, parse } from "./ui";
 import Workspace from "./workspace";
 import { Checkout } from "./commercial";
 type Mode = "signup" | "setup" | "register" | "login";
+function HomeLink() {
+  return (
+    // eslint-disable-next-line @next/next/no-html-link-for-pages -- Mesma navegação nativa no Next e no Vinext.
+    <a className="wordmark" href="/" aria-label="Lizzo · Página inicial">
+      <Mark />
+      Lizzo
+    </a>
+  );
+}
 function Artwork() {
   return (
-    <section className="nexo-art" aria-hidden="true">
-      <div className="wordmark">
-        <Mark />
-        Lizzo
-      </div>
-      <svg viewBox="0 0 680 730" preserveAspectRatio="xMidYMid slice">
+    <section className="nexo-art">
+      <HomeLink />
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 680 730"
+        preserveAspectRatio="xMidYMid slice"
+      >
         <defs>
           <linearGradient id="leaf" x1="0" x2="1" y1="0" y2="1">
             <stop stopColor="#9cffe0" />
@@ -290,10 +300,7 @@ export default function Access({
       <Artwork />
       <div className="login-main">
         <div className="login-top">
-          <div className="wordmark">
-            <Mark />
-            Lizzo
-          </div>
+          <HomeLink />
           <ThemePicker />
           <span>
             <FlaskConical />

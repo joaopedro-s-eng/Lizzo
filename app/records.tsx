@@ -1,12 +1,16 @@
 "use client";
-import { wholeUnit, units } from "@/lib/units";
+import { CatalogActions, StockUnitField } from "./store-catalogs";
+import { useSalePricing } from "./sale-discount";
+import { recordColumns } from "./record-columns";
+import { wholeUnit, quantityLimits } from "@/lib/units";
+import { addToCart, cartError, productLine } from "@/lib/checkout";
 import { useCharge } from "./payment-gate";
 import { printThermal, saleTicket } from "@/lib/thermal";
 import { CheckoutButton } from "./checkout-button";
 import { RegisterPick, registersOf } from "./operators";
 import { useState, type FormEvent } from "react";
-import { CircleCheck } from "lucide-react";
 import {
+  CircleCheck,
   Plus,
   Tags,
   Wallet,
@@ -97,9 +101,7 @@ export function Records({ kind }: { kind: string }) {
   const person = personKinds.includes(kind),
     stock = kind === "stock",
     moves = kind === "moves";
-  const linked =
-    kind === "calendar" || kind === "delivery" || kind === "kitchen";
-  const fields = c.custom.find((x) => x.key === kind)?.fields;
+  const columns = recordColumns(kind, c, get);
   const statusesInData = [...new Set(entries.map(stateOf))];
   const rows = entries.filter(
     (e) =>
@@ -234,8 +236,11 @@ export function Records({ kind }: { kind: string }) {
               : caption(kind)}
           </p>
         </div>
-        <div className="toolbar flex wrap">
+        <div className="toolbar record-actions flex wrap">
           {kind === "sales" && <CheckoutButton />}
+          {(stock || kind === "sales") && (
+            <CatalogActions area={stock ? "stock" : "sales"} />
+          )}
           {kind === "sales" &&
             c.enabled.includes("clients") &&
             c.enabled.includes("finance") && (
@@ -322,7 +327,7 @@ export function Records({ kind }: { kind: string }) {
         </div>
       )}
       {!!indicators.length && (
-        <div className="metrics">
+        <div className="metrics record-metrics">
           {indicators.map(([text, value]) => (
             <div className="card quick-total" key={text}>
               <small>{text}</small>
@@ -331,7 +336,7 @@ export function Records({ kind }: { kind: string }) {
           ))}
         </div>
       )}
-      <div className="card list-card">
+      <div className="card list-card record-list">
         <div className="filters flex wrap">
           <label className="search-field">
             <Search />
@@ -405,57 +410,15 @@ export function Records({ kind }: { kind: string }) {
         </div>
         {rows.length ? (
           <div className="table-wrap">
-            <table>
+            <table className="record-table">
               <thead>
                 <tr>
                   <th>{stock ? "Produto" : person ? "Nome" : "Descrição"}</th>
-                  {stock ? (
-                    <>
-                      <th>Categoria</th>
-                      <th>Em estoque</th>
-                      <th>Preço</th>
-                      {c.enabled.includes("expiry") && <th>Validade</th>}
-                    </>
-                  ) : moves ? (
-                    <>
-                      <th>Tipo</th>
-                      <th>Quantidade</th>
-                      <th>Data e hora</th>
-                      <th>Motivo</th>
-                    </>
-                  ) : person ? (
-                    <>
-                      <th>Telefone</th>
-                      <th>E-mail</th>
-                      <th>{kind === "staff" ? "Função" : "Categoria"}</th>
-                    </>
-                  ) : fields ? (
-                    <>
-                      {fields.slice(0, 3).map((f) => (
-                        <th key={f.key}>{f.label}</th>
-                      ))}
-                      <th>Data</th>
-                    </>
-                  ) : linked ? (
-                    <>
-                      <th>
-                        {kind === "kitchen"
-                          ? "Itens"
-                          : kind === "calendar"
-                            ? "Profissional"
-                            : "Destino"}
-                      </th>
-                      <th>{kind === "delivery" ? "Responsável" : "Cliente"}</th>
-                      <th>Data</th>
-                    </>
-                  ) : (
-                    <>
-                      <th>{finances ? "Categoria" : "Cliente"}</th>
-                      <th>{finances ? "Vencimento" : "Data e hora"}</th>
-                      <th>Pagamento</th>
-                      <th>Valor</th>
-                    </>
-                  )}
+                  {columns.map(({ label }, index) => (
+                    <th key={index} scope="col">
+                      {label}
+                    </th>
+                  ))}
                   {!moves && <th>Status</th>}
                   <th className={stock ? "stock-actions-heading" : undefined}>
                     {stock && "Ações"}
@@ -481,94 +444,23 @@ export function Records({ kind }: { kind: string }) {
                         </span>
                       </button>
                     </td>
-                    {stock ? (
-                      <>
-                        <td>{e.category || "—"}</td>
-                        <td>
-                          {numeric(e.quantity!)} {e.unit}
-                        </td>
-                        <td>{formatMoney(e.amount)}</td>
-                        {c.enabled.includes("expiry") && (
-                          <td>{dateLabel(e.expiry || "")}</td>
-                        )}
-                      </>
-                    ) : moves ? (
-                      <>
-                        <td>{e.direction}</td>
-                        <td>
-                          {e.quantity} {e.unit}
-                        </td>
-                        <td>{timestamp(e.created)}</td>
-                        <td>{e.category}</td>
-                      </>
-                    ) : person ? (
-                      <>
-                        <td>{e.phone || "—"}</td>
-                        <td>{e.email || "—"}</td>
-                        <td>{e.category || "—"}</td>
-                      </>
-                    ) : fields ? (
-                      <>
-                        {fields.slice(0, 3).map((f) => (
-                          <td key={f.key}>{e.custom?.[f.key] || "—"}</td>
-                        ))}
-                        <td>{dateLabel(e.date)}</td>
-                      </>
-                    ) : linked ? (
-                      <>
-                        <td className="clip">
-                          {(kind === "calendar"
-                            ? get(e.employee)
-                            : kind === "delivery"
-                              ? e.address
-                              : e.notes) || "—"}
-                        </td>
-                        <td>
-                          {(kind === "delivery" ? e.driver : get(e.customer)) ||
-                            "—"}
-                        </td>
-                        <td>
-                          {kind === "calendar"
-                            ? dateLabel(e.date) + " " + e.time
-                            : timestamp(e.created)}
-                        </td>
-                      </>
-                    ) : (
-                      <>
-                        <td>
-                          {(finances ? e.category : get(e.customer)) || "—"}
-                        </td>
-                        <td>
-                          {finances
-                            ? dateLabel(e.due || e.date)
-                            : timestamp(e.created)}
-                          {finances && (
-                            <small className="pos-sub">
-                              Registro · {timestamp(e.created)}
-                            </small>
-                          )}
-                        </td>
-                        <td>{e.method || "—"}</td>
-                        <td
-                          className={
-                            finances
-                              ? e.direction === "Saída"
-                                ? "negative"
-                                : "positive"
-                              : ""
-                          }
-                        >
-                          {e.direction === "Saída" ? "− " : ""}
-                          {formatMoney(e.amount)}
-                        </td>
-                      </>
-                    )}
+                    {columns.map(({ label, className, render }, index) => (
+                      <td key={index} className={className} data-field={label}>
+                        {render(e)}
+                      </td>
+                    ))}
                     {!moves && (
-                      <td>
+                      <td className="record-status">
                         <Badge status={stateOf(e)} />
                       </td>
                     )}
-                    <td>
+                    <td
+                      className={
+                        stock || (kind === "staff" && s.org.manager)
+                          ? "record-tools extended"
+                          : "record-tools"
+                      }
+                    >
                       <div
                         className={
                           stock || kind === "staff"
@@ -795,10 +687,8 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
     finance = kind === "finance",
     moves = kind === "moves";
   const retail = stock && can("sales") && hasFeature(c, "barcode");
-  const amount = cart.reduce(
-    (sum, l) => sum + lineTotal(l.quantity, l.price),
-    0,
-  );
+  const pricing = useSalePricing(cart);
+  const amount = pricing.quote.total;
   const custom = c.custom.find((x) => x.key === kind);
   const customer = can("clients") && (
     <Select
@@ -867,24 +757,11 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
     />
   );
   const productMap = new Map(items("stock").map((p) => [p.id, p]));
-  const cartWarning = cart
-    .map((line) => {
-      const p = productMap.get(line.product);
-      if (p && wholeUnit(p.unit) && !Number.isInteger(line.quantity))
-        return "Use quantidades inteiras para " + p.name + ".";
-      if (p && line.quantity > (p.quantity ?? 0))
-        return (
-          "Estoque insuficiente para " +
-          p.name +
-          ". Disponível: " +
-          numeric(p.quantity ?? 0) +
-          " " +
-          p.unit +
-          "."
-        );
-      return "";
-    })
-    .find(Boolean);
+  const cartWarning =
+    pricing.quote.error ||
+    cart
+      .map((line) => cartError(line, productMap.get(line.product), c.units))
+      .find(Boolean);
   const hasDraft =
     (manual || !can("stock")) && !!(customName.trim() || customPrice);
   const validDraft =
@@ -904,39 +781,16 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
     setName("");
   }
   function add(row: ItemLine) {
-    setScanNotice("");
-    const found = cart.find((x) => x.product && x.product === row.product);
-    const product = productMap.get(row.product);
-    if (product && found && found.quantity + 1 > (product.quantity ?? 0)) {
-      setScanNotice(
-        "Estoque insuficiente para " + product.name + ". Confira a quantidade.",
-      );
-      search("");
-      return;
-    }
-    if (!found && cart.length >= 80) {
-      setScanNotice("Limite de 80 itens por venda.");
-      return;
-    }
-    if (found)
-      setCart(
-        cart.map((x) =>
-          x === found
-            ? { ...x, quantity: Math.round((x.quantity + 1) * 1000) / 1000 }
-            : x,
-        ),
-      );
-    else setCart([...cart, row]);
+    const result = addToCart(cart, row, productMap.get(row.product), c.units);
+    setScanNotice(result.error);
+    setCart(result.cart);
     search("");
   }
   function addProduct(i: Entry) {
-    add({
-      product: i.id,
-      name: i.name,
-      category: i.category,
-      quantity: wholeUnit(i.unit) ? 1 : Math.min(1, i.quantity ?? 0),
-      price: i.amount,
-    });
+    const quantity = wholeUnit(i.unit, c.units)
+      ? 1
+      : Math.min(1, i.quantity ?? 0);
+    add(productLine(i, quantity));
   }
   function readSaleCode(value: string) {
     setScanSale(false);
@@ -975,7 +829,7 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
       entry.custom = Object.fromEntries(
         custom.fields.map((f) => [f.key, form["custom-" + f.key] || ""]),
       );
-    if (sell) entry.lines = cart;
+    if (sell) Object.assign(entry, { lines: cart, ...pricing.fields });
     if (stock) entry.photo = photo;
     if (sell && payment !== "Fiado" && payState === "Pago" && !cashSale)
       return charge({
@@ -1085,41 +939,7 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
                 step=".001"
                 initial={item?.min || 0}
               />
-              <label>
-                Unidade de medida
-                <input
-                  name="unit"
-                  required
-                  maxLength={32}
-                  list="stock-units"
-                  defaultValue={item?.unit || "un"}
-                  placeholder="Ex. fardo, bandeja ou kg"
-                  readOnly={
-                    !!(
-                      item?.quantity ||
-                      item?.parentId ||
-                      (item &&
-                        items("stock").some((p) => p.parentId === item.id))
-                    )
-                  }
-                />
-                <datalist id="stock-units">
-                  {Array.from(
-                    new Set([
-                      ...units,
-                      ...items("stock")
-                        .map((p) => p.unit)
-                        .filter(Boolean),
-                    ]),
-                  ).map((u) => (
-                    <option key={u} value={u} />
-                  ))}
-                </datalist>
-                <small>
-                  Escolha ou digite uma unidade. Compra e venda usam a mesma
-                  medida.
-                </small>
-              </label>
+              <StockUnitField item={item} />
               {can("suppliers") && (
                 <Select
                   name="supplier"
@@ -1349,16 +1169,10 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
                     <input
                       aria-label={"Quantidade de " + line.name}
                       type="number"
-                      min={
-                        wholeUnit(productMap.get(line.product)?.unit)
-                          ? 1
-                          : 0.001
-                      }
-                      step={
-                        wholeUnit(productMap.get(line.product)?.unit)
-                          ? 1
-                          : 0.001
-                      }
+                      {...quantityLimits(
+                        productMap.get(line.product)?.unit,
+                        c.units,
+                      )}
                       max={productMap.get(line.product)?.quantity}
                       required
                       value={line.quantity || ""}
@@ -1383,6 +1197,7 @@ export function FormDialog({ kind, item }: { kind: string; item?: Entry }) {
                     </button>
                   </div>
                 ))}
+                {pricing.control}
                 <div className="flex between total">
                   <b>Total</b>
                   <strong>{formatMoney(amount)}</strong>
@@ -1639,6 +1454,11 @@ export function Details({ item: e }: { item: Entry }) {
     ["Categoria", e.category],
     ["Tipo", e.direction],
     ["Vencimento", e.due && dateLabel(e.due)],
+    ["Subtotal", e.discount && formatMoney(e.amount + e.discount.amount)],
+    [
+      "Desconto",
+      e.discount && e.discount.label + " · − " + formatMoney(e.discount.amount),
+    ],
     ["Valor", e.amount ? formatMoney(e.amount) : ""],
     ["Meio de pagamento", e.method],
     ["Venda a prazo", e.credit ? "Fiado" : ""],

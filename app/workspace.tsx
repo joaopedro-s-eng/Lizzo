@@ -38,6 +38,7 @@ import {
 } from "lucide-react";
 import {
   canConfigure,
+  canManageCatalog,
   hasFeature,
   period,
   warnings,
@@ -75,6 +76,7 @@ import { FlaskConical } from "lucide-react";
 import { ChatPopup } from "./wa-desk";
 import { SupportChat, AdminChat } from "./support-chat";
 import { CreditDesk, Records, FormDialog, Details, AskAI } from "./records";
+import { UnitsDialog, PromotionsDialog } from "./store-catalogs";
 import { ReceiveDialog } from "./receive";
 import { Till, TillDialog, Variants, LogoDialog } from "./pos";
 import { Admin, Configuration, Access, AdminDialog } from "./admin";
@@ -297,6 +299,19 @@ function GlobalDialog({
       </Suspense>
     );
   if (m.type === "variants") return <Variants item={m.item!} />;
+  if (
+    m.type === "units" &&
+    c.enabled.includes("stock") &&
+    canManageCatalog(s.org, "stock")
+  )
+    return <UnitsDialog />;
+  if (
+    m.type === "promotions" &&
+    canManageCatalog(s.org, "sales") &&
+    c.enabled.includes("sales") &&
+    hasFeature(c, "discount")
+  )
+    return <PromotionsDialog />;
   if (m.type === "logo") return <LogoDialog />;
   if (["protect", "seat", "register"].includes(m.type))
     return (
@@ -935,6 +950,7 @@ export default function Workspace() {
               <i />
               <button
                 className="search-btn"
+                aria-label="Buscar no sistema"
                 onClick={() => show({ type: "search" })}
               >
                 <Search />

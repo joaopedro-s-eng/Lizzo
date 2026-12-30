@@ -1,10 +1,11 @@
 import { z } from "zod";
+import { integrationSettings } from "@/lib/runtime";
 import { hasFeature } from "@/lib/business";
 import { requireLogin, throttle } from "@/lib/auth";
 import { company, getEntries, getOrg } from "@/lib/companies";
 import { findProductByGtin, normalizeGtin } from "@/lib/gtin";
 import { BusinessError, requireThat } from "@/lib/operations";
-import { CatalogRateLimitError, lookupProduct } from "@/lib/product-catalog";
+import { CatalogRateLimitError, lookupCatalog } from "@/lib/product-catalog";
 
 const input = z.object({ id: z.string().uuid(), gtin: z.string().max(32) });
 const reply = (data: unknown, status = 200) =>
@@ -53,18 +54,25 @@ export async function POST(request: Request) {
       "Código de barras já cadastrado nesta empresa. Atualize o estoque.",
       409,
     );
-    const product = await lookupProduct(gtin, async (url, init) => {
-      // O limite é por IP de saída, compartilhado pelas empresas.
-      await throttle("catalog:off", 15, 60_000);
-      return fetch(url, init);
-    });
+    const product = await lookupCatalog(
+      gtin,
+      async (url, init) => {
+        // O limite é por IP de saída, compartilhado pelas empresas.
+        await throttle("catalog:external", 15, 60_000);
+        return fetch(url, init);
+      },
+      integrationSettings().LIZZO_COSMOS_TOKEN?.trim(),
+    );
     return reply({ product });
   } catch (error) {
     if (error instanceof BusinessError)
       return reply({ error: error.message }, error.status);
     if (error instanceof CatalogRateLimitError)
       return reply(
-        { error: "Limite do catálogo atingido. Tente novamente em um minuto." },
+        {
+          error:
+            "Limite do catálogo atingido. Preencha os campos ou tente mais tarde.",
+        },
         429,
       );
     console.error(

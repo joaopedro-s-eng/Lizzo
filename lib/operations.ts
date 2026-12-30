@@ -1,4 +1,5 @@
-import { wholeUnit } from "./units";
+import { adjustmentSchema, quoteSale } from "./pricing";
+import { wholeUnit, unitSymbol } from "./units";
 import { z } from "zod";
 import { findProductByGtin, normalizeGtin } from "./gtin";
 import {
@@ -55,6 +56,7 @@ const line = z.object({
   category: text,
 });
 const inputSchema = z.object({
+  adjustment: adjustmentSchema.optional(),
   documentNo: z.string().trim().max(100).optional(),
   variants: z.array(z.string().trim().min(1).max(90)).min(1).max(60).optional(),
   receipt: z
@@ -89,13 +91,7 @@ const inputSchema = z.object({
   email: text.optional(),
   address: text.optional(),
   rate: z.number().min(0).max(100).optional(),
-  unit: z
-    .string()
-    .trim()
-    .min(1)
-    .max(32)
-    .regex(/^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._/%×-]*$/u)
-    .optional(),
+  unit: unitSymbol.optional(),
   expiry: date.or(z.literal("")).optional(),
   photo: text.optional(),
   lot: text.optional(),
@@ -171,6 +167,12 @@ export function transact(
   const input = inputSchema.parse(raw);
   const kind = input.kind;
   permit(permissions, kind);
+  if (input.adjustment)
+    requireThat(
+      op === "sell" && hasFeature(config, "discount"),
+      "Descontos indisponíveis para esta operação.",
+      403,
+    );
   if (
     op === "receive" ||
     op === "move" ||
@@ -235,7 +237,7 @@ export function transact(
   ) {
     const product = lookup(key, "stock");
     requireThat(
-      !wholeUnit(product.unit) || Number.isInteger(delta),
+      !wholeUnit(product.unit, config.units) || Number.isInteger(delta),
       "Use quantidades inteiras para esta unidade.",
     );
     const remaining = calcQty(product.quantity! + delta);
@@ -389,11 +391,6 @@ export function transact(
       );
     }
     for (const line of input.receipt) {
-      const product = lookup(line.product, "stock");
-      requireThat(
-        !wholeUnit(product.unit) || Number.isInteger(line.quantity),
-        "Use quantidades inteiras para unidades.",
-      );
       adjust(
         line.product,
         line.quantity,
@@ -603,11 +600,6 @@ export function transact(
         "O preço mudou. Atualize o carrinho.",
         409,
       );
-      if (wholeUnit(p.unit))
-        requireThat(
-          Number.isInteger(l.quantity),
-          "Use quantidades inteiras para unidades.",
-        );
       adjust(p.id, -l.quantity, sale.name, sale.id);
       return {
         ...l,
@@ -617,9 +609,20 @@ export function transact(
         unit: p.unit,
       };
     });
-    const amount = money
-      .positive()
-      .parse(lines.reduce((v, l) => v + lineTotal(l.quantity, l.price), 0));
+    const quote = quoteSale(
+      lines,
+      input.adjustment,
+      config.promotions,
+      today(),
+    );
+    requireThat(!quote.error, quote.error || "Desconto inválido.");
+    const amount = money.positive().parse(quote.total);
+    if (input.adjustment)
+      requireThat(
+        input.amount === amount,
+        "O total mudou. Revise o desconto antes de cobrar.",
+        409,
+      );
     const employee = link(input.employee, "staff"),
       customer = link(input.customer, "clients");
     const rate =
@@ -649,6 +652,7 @@ export function transact(
         : "Pix";
     put({
       ...sale,
+      ...(quote.discount ? { discount: quote.discount } : {}),
       buyer: customer ? lookup(customer, "clients").name : "Consumidor final",
       seller: employee ? lookup(employee, "staff").name : operator,
       credit,
@@ -764,7 +768,7 @@ export function transact(
       );
       if (!prior || prior.unit !== (input.unit || "un"))
         requireThat(
-          !wholeUnit(input.unit) ||
+          !wholeUnit(input.unit, config.units) ||
             Number.isInteger(prior?.quantity ?? input.quantity ?? 0),
           "Informe um saldo inteiro para esta unidade.",
         );
@@ -795,6 +799,7 @@ export function transact(
           quantity: entry.quantity,
           direction: "Entrada",
           category: "Saldo inicial",
+          unit: entry.unit,
           amount: lineTotal(entry.quantity, entry.cost!),
         });
     } else if (kind === "finance") {

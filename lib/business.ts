@@ -1,3 +1,5 @@
+import { promotionCatalog, type Discount } from "./pricing";
+import { unitCatalog } from "./units";
 import { labelSchema } from "./labels";
 import { z } from "zod";
 
@@ -34,6 +36,7 @@ export const modules = {
 export const options = Object.keys(modules);
 export const functions = {
   checkout: "Frente de caixa · Vendas",
+  discount: "Descontos e promoções · Vendas",
   labels: "Etiquetas · Estoque",
   receive: "Entrada de mercadorias · Estoque",
   variants: "Criação de grades · Estoque",
@@ -51,6 +54,7 @@ export const supportScopes: Record<string, string> = {
   uploads: "Enviar imagens",
   till: "Operar caixa e movimentar dinheiro",
   void: "Estornar vendas",
+  discount: "Conceder descontos em vendas",
   custom: "Alterar cadastros personalizados",
   ...Object.fromEntries(
     Object.entries(modules)
@@ -196,6 +200,8 @@ export const configSchema = z
     custom: z.array(customSchema).max(40),
     names: z.record(safeKey, title),
     compact: z.boolean(),
+    units: unitCatalog.optional(),
+    promotions: promotionCatalog.optional(),
     labelTemplates: z.array(labelSchema).max(20).optional(),
     appearance: appearanceSchema.optional(),
     layout: z.enum(["original", "ocean", "violet", "graphite"]).optional(),
@@ -276,6 +282,8 @@ export type ItemLine = {
   category: string;
 };
 export const catalogSources = {
+  cosmos: "Bluesoft Cosmos",
+  upcitemdb: "UPCitemdb",
   openfoodfacts: "Open Food Facts",
   openbeautyfacts: "Open Beauty Facts",
   openpetfoodfacts: "Open Pet Food Facts",
@@ -293,6 +301,7 @@ export type Collection = {
   shiftId?: string;
 };
 export type Entry = {
+  discount?: Discount;
   seller?: string;
   buyer?: string;
   collections?: Collection[];
@@ -369,6 +378,30 @@ export const canConfigure = (org: Company) =>
   org.founder ||
   org.manager ||
   (!!org.supportUntil && supportCan(org, "configure"));
+export function canManageCatalog(org: Company, area: "stock" | "sales") {
+  return (
+    canConfigure(org) &&
+    supportCan(org, area) &&
+    (area === "stock" || supportCan(org, "discount"))
+  );
+}
+export function canDiscount(org: Company, operator?: Seat) {
+  if (
+    !org.config.enabled.includes("sales") ||
+    !hasFeature(org.config, "discount")
+  )
+    return false;
+  if (operator)
+    return (
+      operator.rights.includes("sell") && operator.rights.includes("discount")
+    );
+  if (org.manager || org.founder) return true;
+  return (
+    !!org.supportUntil &&
+    supportCan(org, "sales") &&
+    supportCan(org, "discount")
+  );
+}
 export type SupportInfo = {
   founders: { slot: number; name: string }[];
   activeSlot?: number;
@@ -443,6 +476,7 @@ export const appearanceFor = (key: keyof typeof layouts): Appearance => ({
 });
 export const duties = {
   sell: "Registrar vendas",
+  discount: "Aplicar descontos e ajustar preços",
   settle: "Receber vendas pendentes",
   void: "Estornar vendas",
   stockEdit: "Editar produtos",
@@ -525,12 +559,7 @@ export const emptyRecord = (
   status: "Ativo",
   category: "",
 });
-// Quantidades têm até três casas. Calcular em milésimos antes de arredondar
-// evita perder meio centavo por imprecisão binária (0,350 kg × 1290 centavos).
-export function lineTotal(quantity: number, cents: number) {
-  const thousandths = Math.round(quantity * 1000);
-  return Math.round((thousandths * cents) / 1000);
-}
+export { lineTotal } from "./pricing";
 export const outstanding = (sale: Entry) =>
   sale.status === "Pendente" ? (sale.remaining ?? sale.amount) : 0;
 export const formatMoney = (v: number) =>
@@ -563,14 +592,14 @@ export function currentTill(rows: Entry[], registerId = "main") {
   );
   return { events, open, items, balance };
 }
-export function today() {
-  return new Intl.DateTimeFormat("sv-SE", {
-    timeZone: "America/Sao_Paulo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-}
+const localDay = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "America/Sao_Paulo",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+export const dateInBrazil = (at: number) => localDay.format(at);
+export const today = () => dateInBrazil(Date.now());
 export function shift(day: string, delta: number) {
   const d = new Date(day + "T12:00:00Z");
   d.setUTCDate(d.getUTCDate() + delta);

@@ -55,7 +55,8 @@ import {
   productLine,
   validCpf,
 } from "@/lib/checkout";
-import { wholeUnit } from "@/lib/units";
+import { useSalePricing } from "./sale-discount";
+import { quantityLimits } from "@/lib/units";
 import { useUI, type Result } from "./ui";
 import { useCharge } from "./payment-gate";
 import { saleTicket, printThermal } from "@/lib/thermal";
@@ -129,7 +130,12 @@ function Purchase({
   const [employee, setEmployee] = useState("");
   const [prefill] = useState(() =>
     item?.kind === "stock"
-      ? addToCart([], productLine(item, Math.min(item.quantity ?? 1, 1)), item)
+      ? addToCart(
+          [],
+          productLine(item, Math.min(item.quantity ?? 1, 1)),
+          item,
+          c.units,
+        )
       : undefined,
   );
   const [cart, setCart] = useState<ItemLine[]>(() => prefill?.cart ?? []);
@@ -158,15 +164,14 @@ function Purchase({
     () => new Map(products.map((p) => [p.id, p])),
     [products],
   );
-  const total = cart.reduce(
-    (sum, line) => sum + lineTotal(line.quantity, line.price),
-    0,
-  );
+  const pricing = useSalePricing(cart, !!mask);
+  const { total } = pricing.quote;
   const invalid =
     cart
-      .map((line) => cartError(line, stock.get(line.product)))
+      .map((line) => cartError(line, stock.get(line.product), c.units))
       .find(Boolean) ||
-    (total > 99999999999 ? "O valor excede o limite por venda." : "");
+    pricing.quote.error ||
+    "";
   const credit = method === "Fiado";
   const paid = method === "Dinheiro" ? asCents(received) : null;
   const change = (paid ?? 0) - total;
@@ -236,7 +241,7 @@ function Purchase({
     }
   }
   function add(line: ItemLine) {
-    const result = addToCart(cart, line, stock.get(line.product));
+    const result = addToCart(cart, line, stock.get(line.product), c.units);
     warn(result.error);
     if (result.error) return false;
     setCart(result.cart);
@@ -283,6 +288,7 @@ function Purchase({
       entry: {
         kind: "sales",
         lines: cart,
+        ...pricing.fields,
         customer,
         employee,
         method,
@@ -523,6 +529,16 @@ function Purchase({
               cart={cart}
               stock={stock}
               total={total}
+              discount={
+                atSale
+                  ? pricing.control
+                  : pricing.quote.discount && (
+                      <div className="discount-bar">
+                        Desconto · −{" "}
+                        {formatMoney(pricing.quote.discount.amount)}
+                      </div>
+                    )
+              }
               editable={atSale}
               update={(rows) => {
                 warn("");
@@ -776,15 +792,18 @@ function Basket({
   cart,
   stock,
   total,
+  discount,
   editable,
   update,
 }: {
   cart: ItemLine[];
   stock: Map<string, Entry>;
   total: number;
+  discount: React.ReactNode;
   editable: boolean;
   update: (rows: ItemLine[]) => void;
 }) {
+  const { s } = useUI();
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (list.current) list.current.scrollTop = list.current.scrollHeight;
@@ -823,8 +842,7 @@ function Basket({
                       <input
                         type="number"
                         aria-label={"Quantidade de " + line.name}
-                        min={wholeUnit(unit) ? 1 : 0.001}
-                        step={wholeUnit(unit) ? 1 : 0.001}
+                        {...quantityLimits(unit, s.org.config.units)}
                         value={line.quantity || ""}
                         onChange={(e) =>
                           update(
@@ -871,6 +889,7 @@ function Basket({
           </div>
         )}
       </div>
+      {discount}
       <div className="fd-total" aria-live="polite">
         <span>Total da compra</span>
         <strong>{formatMoney(total)}</strong>

@@ -12,13 +12,13 @@
 
 Desmarcar a opção desativa **Dar entrada** e preserva os registros. O ajuste individual em **Movimentar**, o saldo inicial, as vendas e os estornos continuam seguindo suas próprias regras. Para retirar todo acesso de um colaborador ao estoque, revise a permissão do módulo em **Acessos**.
 
-Cadastre os produtos ativos antes de receber. O código de barras (GTIN) é opcional. Quando informado, deve ter 8, 12, 13 ou 14 dígitos e dígito verificador válido. O sistema preserva zeros à esquerda e rejeita códigos equivalentes repetidos na empresa, inclusive em produtos arquivados.
+Cadastre os produtos ativos antes de receber. Para definir uma nova medida, consulte o [cadastro de unidades](unidades-descontos-movimentos.md#1-unidades-de-medida). O código de barras (GTIN) é opcional. Quando informado, deve ter 8, 12, 13 ou 14 dígitos e dígito verificador válido. O sistema preserva zeros à esquerda e rejeita códigos equivalentes repetidos na empresa, inclusive em produtos arquivados.
 
 ## 2. Entrada manual
 
 1. Abra **Estoque → Dar entrada**. Para começar com um produto selecionado, use **Entrada** na linha dele ou **Dar entrada** nos detalhes.
 2. Em **Documento**, informe uma referência como `Fornecedor A / Pedido 57`. O campo é opcional. Sem ele, duas confirmações independentes podem representar entradas distintas.
-3. Escolha o produto e informe a quantidade recebida. Use números inteiros para `un` e até três casas decimais para as demais unidades. A quantidade deve ser positiva.
+3. Escolha o produto e informe a quantidade recebida. Confira a regra em **Estoque → Unidades**. Medidas inteiras, como `un` e `fardo`, não aceitam frações. As demais aceitam até três casas decimais. A quantidade deve ser positiva.
 4. Informe o custo unitário se quiser substituir o cadastro. Em branco, a linha usa o custo vigente. Zero é um novo custo válido. Use **Adicionar item** ou **Remover item** para ajustar a lista de 1 a 100 linhas.
 5. Revise o total e as observações. Clique em **Confirmar entrada** uma vez. Em **Histórico**, pesquise pelo documento e abra cada movimento para conferir os valores.
 
