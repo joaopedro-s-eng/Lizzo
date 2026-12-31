@@ -1,8 +1,11 @@
-import { googleStatus, startGoogle } from "@/lib/google-login";
+import { GET as get, POST as post } from "@lizzo/api/auth/google";
+
 export const dynamic = "force-dynamic";
+
 export async function GET(request: Request) {
-  return googleStatus(request);
+  return get(request);
 }
+
 export async function POST(request: Request) {
-  return startGoogle(request);
+  return post(request);
 }

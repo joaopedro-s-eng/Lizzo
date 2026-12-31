@@ -40,7 +40,7 @@ Use preferencialmente uma arte limpa. Texto, preço e barras existentes em image
 
 ## 5. Implementação e homologação
 
-O [editor](../app/labels.tsx) usa o [esquema validado](../lib/labels.ts) e o [mesmo desenho](../app/label-art.ts) na prévia e na impressão. O modelo é armazenado em `config.labelTemplates`. Ao salvar, a imagem é convertida em JPEG e armazenada na área privada da empresa. Arquivos importados não podem apontar para URLs externas ou IDs de mídia de outra loja. A impressão usa o navegador e dispensa uma tabela adicional.
+O [editor](../apps/web/src/features/labels/labels.tsx) usa o [esquema validado](../packages/contracts/src/inventory/labels.ts) e o [mesmo desenho](../apps/web/src/features/labels/label-art.ts) na prévia e na impressão. O modelo é armazenado em `config.labelTemplates`. Ao salvar, a imagem é convertida em JPEG e armazenada na área privada da empresa. Arquivos importados não podem apontar para URLs externas ou IDs de mídia de outra loja. A impressão usa o navegador e dispensa uma tabela adicional.
 
 | Caso | Procedimento | Resultado esperado |
 | --- | --- | --- |

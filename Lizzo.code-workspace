@@ -18,6 +18,16 @@
     "version": "2.0.0",
     "tasks": [
       {
+        "label": "Lizzo • Verificar código e documentação",
+        "type": "shell",
+        "command": "npm",
+        "args": ["run", "check"],
+        "options": {
+          "cwd": "${workspaceFolder:Lizzo · Homologação}"
+        },
+        "problemMatcher": []
+      },
+      {
         "label": "Lizzo • Rodar localmente",
         "type": "shell",
         "command": "npm",

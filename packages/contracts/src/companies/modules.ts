@@ -1,0 +1,151 @@
+export const modules = {
+  sales: ["Vendas", "Registre vendas e monte pedidos com vários itens."],
+  finance: [
+    "Financeiro",
+    "Controle contas a pagar e receber, vencimentos e caixa.",
+  ],
+  stock: ["Estoque", "Cadastre mercadorias e acompanhe entradas e saídas."],
+  delivery: [
+    "Logística",
+    "Organize separação, transporte e entrega de pedidos.",
+  ],
+  calendar: ["Agenda", "Marque horários e evite conflitos entre atendimentos."],
+  kitchen: ["Cozinha", "Acompanhe a fila de preparo e a retirada dos pedidos."],
+  clients: ["Clientes", "Organize contatos e consulte o histórico de compras."],
+  suppliers: [
+    "Fornecedores",
+    "Consulte contatos, mercadorias e condições de compra.",
+  ],
+  staff: ["Equipe", "Cadastre profissionais e acompanhe as vendas por pessoa."],
+  reports: ["Relatórios", "Compare resultados e exporte registros do período."],
+  expiry: ["Validades", "Inclua o vencimento nos itens de estoque."],
+  commission: [
+    "Comissões",
+    "Calcule a comissão na venda de cada profissional.",
+  ],
+  ai: [
+    "Assistente IA",
+    "Faça perguntas sobre os indicadores dos módulos permitidos.",
+  ],
+} as const;
+
+export const options = Object.keys(modules);
+
+export const functions = {
+  checkout: "Frente de caixa · Vendas",
+  discount: "Descontos e promoções · Vendas",
+  labels: "Etiquetas · Estoque",
+  receive: "Entrada de mercadorias · Estoque",
+  variants: "Criação de grades · Estoque",
+  move: "Ajustes manuais · Estoque",
+  barcode: "Leitor e catálogo de produtos · Estoque e Vendas",
+  till: "Caixa e fechamento · Financeiro",
+  withdraw: "Sangria · Caixa",
+  deposit: "Suprimento · Caixa",
+  void: "Estorno de vendas",
+  exports: "Exportações CSV · Relatórios",
+  shortcuts: "Painel de atalhos · Início",
+};
+
+export const supportScopes: Record<string, string> = {
+  configure: "Alterar módulos, funções e identidade",
+  uploads: "Enviar imagens",
+  till: "Operar caixa e movimentar dinheiro",
+  void: "Estornar vendas",
+  discount: "Conceder descontos em vendas",
+  custom: "Alterar cadastros personalizados",
+  ...Object.fromEntries(
+    Object.entries(modules)
+      .filter(([k]) => !["reports", "expiry", "commission", "ai"].includes(k))
+      .map(([k, [name]]) => [k, "Alterar registros de " + name]),
+  ),
+};
+
+export const presets: Record<string, string[]> = {
+  Comércio: [
+    "sales",
+    "finance",
+    "stock",
+    "clients",
+    "suppliers",
+    "staff",
+    "reports",
+  ],
+  Restaurante: [
+    "sales",
+    "finance",
+    "stock",
+    "expiry",
+    "clients",
+    "kitchen",
+    "delivery",
+    "suppliers",
+    "staff",
+    "reports",
+  ],
+  "Salão de beleza": [
+    "sales",
+    "finance",
+    "calendar",
+    "clients",
+    "stock",
+    "staff",
+    "commission",
+    "reports",
+  ],
+  Padaria: [
+    "sales",
+    "finance",
+    "stock",
+    "expiry",
+    "clients",
+    "suppliers",
+    "staff",
+    "reports",
+  ],
+  Supermercado: [
+    "sales",
+    "finance",
+    "stock",
+    "expiry",
+    "delivery",
+    "clients",
+    "suppliers",
+    "staff",
+    "reports",
+  ],
+  Barbearia: [
+    "sales",
+    "finance",
+    "calendar",
+    "clients",
+    "stock",
+    "staff",
+    "commission",
+    "reports",
+  ],
+  Pizzaria: [
+    "sales",
+    "finance",
+    "kitchen",
+    "delivery",
+    "stock",
+    "expiry",
+    "clients",
+    "suppliers",
+    "staff",
+    "reports",
+  ],
+  Serviços: ["finance", "calendar", "clients", "staff", "reports"],
+  Loja: [
+    "sales",
+    "finance",
+    "stock",
+    "delivery",
+    "clients",
+    "suppliers",
+    "staff",
+    "reports",
+  ],
+  Personalizado: [],
+};

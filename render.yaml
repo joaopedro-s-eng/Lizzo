@@ -1,0 +1,21 @@
+# Serviço opcional. Importe o Blueprint apenas para ativar o Firebird hospedado.
+# O plano gratuito é para homologação. Antes de usar dados reais, veja docs/firebird-hospedado.md.
+services:
+  - type: web
+    name: lizzo-firebird
+    runtime: docker
+    plan: free
+    branch: main
+    dockerContext: ./tools/firebird
+    dockerfilePath: ./tools/firebird/Dockerfile
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    buildFilter:
+      paths:
+        - tools/firebird/**
+        - render.yaml
+    envVars:
+      - key: LIZZO_APP_URL
+        sync: false
+      - key: LIZZO_FIREBIRD_SECRET
+        generateValue: true

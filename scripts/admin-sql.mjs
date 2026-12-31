@@ -1,4 +1,4 @@
-import { validNewPassword } from "../lib/password-policy.mjs";
+import { validNewPassword } from "@lizzo/contracts/auth/password-policy";
 import { randomBytes, randomUUID, scryptSync } from "node:crypto";
 import { z } from "zod";
 

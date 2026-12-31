@@ -60,7 +60,7 @@ npm run typecheck
 npm run test:netlify
 ```
 
-- Para uma versão que inclua o conversor, execute também `npm run test:fdb` com o Docker ativo. A suíte cria bancos temporários com dados fictícios e verifica o modelo vazio, a conversão nos dois sentidos e o filtro por empresa em uma tabela compartilhada.
+- Para uma versão que inclua o conversor, execute também `npm run test:fdb` e `npm run test:fdb:cloud` com o Docker ativo. A suíte cria bancos temporários com dados fictícios e verifica o modelo vazio, a conversão nos dois sentidos e o filtro por empresa em uma tabela compartilhada.
 - `test:db-config` valida formatos de conexão, TLS e configuração do Google sem sair do computador. As duas suítes de integração simulam os serviços de identidade e e-mail em loopback.
 - `test:hml` monta uma base temporária da revisão anterior, faz backup e atualização, testa o reinício e executa os cenários com um Worker local. Ao final, restaura uma cópia fria para conferir operações, imagem, sessão e revogação.
 - `typecheck` regenera os tipos de rota do Next antes da verificação TypeScript. Isso evita misturar tipos gerados pelos dois compiladores.
@@ -75,7 +75,7 @@ A suíte `test:netlify` roda no computador. Ela não publica o site. O [fluxo de
 1. Antes do envio, confira com `git status --short` os arquivos modificados e os novos. Inclua a tela, as regras, a API, o conversor, os testes, a documentação e o exemplo fictício. Deixe bases de clientes, pacotes pessoais e variáveis de ambiente fora do repositório.
 2. Após o envio à `main`, compare `git rev-parse --short HEAD` com o commit do deploy de produção marcado como **Published** no painel da Netlify. Uma página de login acessível, por si só, não confirma a versão publicada.
 3. Abra o site atualizado como dono de uma empresa de teste. Repita D2 a D4 com dados fictícios. Se só quiser verificar a disponibilidade, abra a prévia e saia sem confirmar. O acesso de fundador no Mercado Aurora não serve para essa verificação.
-4. O conversor continua no computador da loja ou da equipe de implantação. O botão **Abrir conversor local** aponta para o computador em que o navegador está aberto. A Netlify não inicia o Docker. Para conferir apenas o pacote JSON, o conversor pode ficar desligado.
+4. Com o serviço desativado, confira o aviso **Em breve**, a recusa da API e o funcionamento do JSON. Para testar `.fdb` dentro do próprio painel, siga o [roteiro do conversor hospedado](firebird-hospedado.md). O serviço Docker tem implantação própria.
 5. O recurso reutiliza os cadastros, movimentos e logs existentes. Uma instalação já atualizada não exige nova migração SQL para esta entrega. Voltar o deploy não desfaz lotes gravados. Antes de usar uma base de cliente, valide a cópia autorizada em ambiente separado e confira a restauração, os vínculos e os saldos com o responsável.
 
 ## 4. Dados antigos e plano de atualização do PostgreSQL
@@ -116,13 +116,13 @@ Se uma conta visualizar outra empresa indevidamente, interrompa o acesso ao ambi
 
 | Área | Onde revisar |
 | --- | --- |
-| Destino após login, seleção de empresa e retorno | [Workspace](../app/workspace.tsx) e [painel](../app/platform.tsx) |
-| Limites por empresa, demonstração e convites | [API principal](../app/api/route.ts) e [API comercial](../app/api/comercial/route.ts) |
-| Identidade, senha e sessões | [Autenticação](../lib/auth.ts) |
-| Login Google | [Interface](../app/google-access.tsx), [fluxo no servidor](../lib/google-login.ts), [provedor](../lib/google-provider.ts), [teste local](../tests/google.mjs) e [configuração](google.md) |
-| Conexões e inatividade | [PostgreSQL](../scripts/postgres.mjs) e [banco sob demanda](banco-sob-demanda.md) |
-| Perfil e recuperação | [Perfil](../app/profile.tsx), [API do perfil](../app/api/perfil/route.ts), [formulário de recuperação](../app/password-recovery.tsx) e [envio](../lib/recovery-mail.ts) |
-| Aparência | [Seletor](../app/theme.tsx) e [cores, foco e layout](../app/appearance.css) |
+| Destino após login, seleção de empresa e retorno | [Workspace](../apps/web/src/features/workspace/workspace.tsx) e [painel](../apps/web/src/features/platform/platform.tsx) |
+| Limites por empresa, demonstração e convites | [API principal](../apps/api/src/modules/workspace/workspace.controller.ts) e [API comercial](../apps/api/src/modules/commercial/commercial.controller.ts) |
+| Identidade, senha e sessões | [Autenticação](../apps/api/src/modules/auth/login.service.ts) |
+| Login Google | [Interface](../apps/web/src/features/auth/google-access.tsx), [fluxo no servidor](../apps/api/src/modules/auth/google-login.service.ts), [provedor](../apps/api/src/infrastructure/google/google.provider.ts), [teste local](../tests/google.mjs) e [configuração](google.md) |
+| Conexões e inatividade | [PostgreSQL](../apps/api/src/infrastructure/database/pool.mjs) e [banco sob demanda](banco-sob-demanda.md) |
+| Perfil e recuperação | [Perfil](../apps/web/src/features/auth/profile.tsx), [API do perfil](../apps/api/src/modules/auth/profile.controller.ts), [formulário de recuperação](../apps/web/src/features/auth/password-recovery.tsx) e [envio](../apps/api/src/infrastructure/email/recovery-mail.ts) |
+| Aparência | [Seletor](../apps/web/src/shared/theme/theme.tsx) e [cores, foco e layout](../apps/web/src/styles/appearance.css) |
 | Banco local e PostgreSQL | [D1 0004](../drizzle/0004_perfis.sql), [D1 0005](../drizzle/0005_recuperacao.sql), [D1 0006](../drizzle/0006_google.sql), [servidor 03](../supabase/servidor/03_perfis.sql), [servidor 04](../supabase/servidor/04_recuperacao.sql) e [servidor 05](../supabase/servidor/05_google.sql) |
-| Migração Firebird | [Guia](migracao-firebird.md), [tela](../app/transfer.tsx), [regras](../lib/transfer.ts), [conversor local](../tools/firebird/server.mjs) e [testes](../tests/firebird.mjs) |
+| Migração Firebird | [Guia](migracao-firebird.md), [tela](../apps/web/src/features/transfer/transfer.tsx), [regras](../packages/domain/src/transfer/plan.ts), [conversor local](../tools/firebird/server.mjs) e [testes](../tests/firebird.mjs) |
 | Testes | [Cenários comuns](../tests/operations.mjs), [restauração D1](../scripts/check-hml.mjs) e [PostgreSQL](../tests/postgres/netlify.mjs) |

@@ -1,8 +1,11 @@
-import { authenticate } from "@/lib/auth";
+import { GET as get, POST as post } from "@lizzo/api/auth/login";
+
 export const dynamic = "force-dynamic";
+
 export async function GET(request: Request) {
-  return authenticate(request);
+  return get(request);
 }
+
 export async function POST(request: Request) {
-  return authenticate(request);
+  return post(request);
 }

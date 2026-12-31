@@ -42,7 +42,7 @@ Em uma nova venda paga em dinheiro, **Dinheiro recebido** calcula o troco. Infor
 
 Somente o titular da empresa acessa **Configurações → Assinatura e pagamentos**. A tela mostra o plano Essencial, o valor mensal da assinatura em centavos convertido para reais, a data de início e as competências geradas. O valor inicial do plano é R$ 140 por mês. No ambiente local, **Simular pagamento** grava uma simulação por competência. A simulação não gera transferência, renovação, comprovante fiscal ou liberação de serviço pago.
 
-A [rota de assinatura](../app/api/assinatura/route.ts) usa a conta da sessão, o valor de `subscriptions` e a competência do mês em Brasília. Exibe até 24 registros de `entries` do tipo reservado `invoice`. O banco guarda as competências para as quais a operação foi solicitada. A tela também apresenta o mês corrente. Não há geração retroativa de meses, débito recorrente ou suspensão por atraso.
+A [rota de assinatura](../apps/api/src/modules/billing/subscription.controller.ts) usa a conta da sessão, o valor de `subscriptions` e a competência do mês em Brasília. Exibe até 24 registros de `entries` do tipo reservado `invoice`. O banco guarda as competências para as quais a operação foi solicitada. A tela também apresenta o mês corrente. Não há geração retroativa de meses, débito recorrente ou suspensão por atraso.
 
 ### Preparação do checkout
 

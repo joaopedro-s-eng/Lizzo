@@ -37,7 +37,7 @@ Cadastre duas unidades de café a R$ 18,70 e 3 kg de tomate a R$ 12,90/kg. Leia 
 
 Depois, venda 1 kg de tomate fiado. Confira R$ 12,90 pendentes para o cliente, 1,650 kg em estoque e o caixa físico inalterado. Confira o estorno e o [histórico do caixa](perfis-caixas.md) em uma base de teste.
 
-Consulte a [tela de venda](../app/checkout.tsx), as [validações da cesta](../lib/checkout.ts), a [API](../app/api/route.ts) e os [testes de integração](../tests/operations.mjs).
+Consulte a [tela de venda](../apps/web/src/features/checkout/checkout.tsx), as [validações da cesta](../packages/domain/src/sales/cart.ts), a [API](../apps/api/src/modules/workspace/workspace.controller.ts) e os [testes de integração](../tests/operations.mjs).
 
 ## 5. Impressão e fechamento
 

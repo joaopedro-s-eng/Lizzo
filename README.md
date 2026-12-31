@@ -19,6 +19,7 @@
   <a href="#demonstração-local">Testar o Lizzo</a> ·
   <a href="#implantação">Implantação</a> ·
   <a href="#desenvolvimento">Desenvolvimento</a> ·
+  <a href="ARCHITECTURE.md">Arquitetura</a> ·
   <a href="#próximos-passos">Próximos passos</a>
 </p>
 
@@ -46,7 +47,7 @@ O ramo de atividade define os módulos iniciais. Depois, o dono pode ajustar a i
 | [Financeiro e fiado](docs/pdv-configuracoes.md) | Acompanhar contas a pagar e a receber, consultar dívidas por cliente e registrar pagamentos parciais. |
 | [Unidades e descontos](docs/unidades-descontos-movimentos.md) | Cadastrar medidas, configurar promoções e ajustar preços no caixa por perfil. |
 | [Estoque](docs/entrada-estoque.md) | Dar entrada manualmente ou por XML de NF-e, controlar validades e consultar o saldo de cada [variação de produto](docs/revisao-grade.md). |
-| [Migração de cadastros](docs/migracao-firebird.md) | Importar e exportar produtos, clientes e fornecedores. O conversor local abre bases Firebird 3 e 4 e gera arquivos `.fdb` do Lizzo. |
+| [Migração de cadastros](docs/migracao-firebird.md) | Importar e exportar produtos, clientes e fornecedores. O painel aceita JSON. Com o [conversor hospedado](docs/firebird-hospedado.md) ativado, também lê Firebird 3 e 4 e gera `.fdb` no formato do Lizzo. |
 | [Etiquetas](docs/etiquetas.md) | Criar ou importar modelos, montar lotes e imprimir em folha A4 ou bobina. |
 | [Agenda, cozinha e logística](docs/pdv-configuracoes.md) | Agendar serviços, acompanhar o preparo de pedidos e organizar entregas. |
 | [Equipe e relatórios](docs/perfis-caixas.md) | Definir ações por perfil, identificar operador e vendedor e exportar o [extrato da empresa](docs/unidades-descontos-movimentos.md#3-movimentação-da-empresa). |
@@ -128,6 +129,7 @@ O Lizzo usa React e TypeScript nos dois ambientes. Cada instalação mantém sua
 
 | Recurso | O que é necessário |
 | --- | --- |
+| [Firebird no painel](docs/firebird-hospedado.md) | Publicar o conversor em Docker e configurar a Netlify. Até a ativação, a opção `.fdb` aparece como “Em breve”. A transferência em JSON funciona de forma independente. |
 | [Login com Google](docs/google.md) | Configurar o provedor no Supabase Auth e as URLs de retorno. Contas existentes vinculam o Google em **Meu perfil**. |
 | [Recuperação de senha](docs/recuperacao.md) | Configurar o remetente e testar a entrega do link de uso único. |
 | [Pix da loja](docs/frente-caixa.md#6-pix-por-empresa) | Integrar uma conta da empresa e conferir o recebimento no banco. Gerar o QR Code, por si só, não confirma a venda. |
@@ -140,26 +142,35 @@ O Lizzo usa React e TypeScript nos dois ambientes. Cada instalação mantém sua
 <a href="netlify.toml"><img alt="Next.js 16" src="https://img.shields.io/badge/Next.js-16-171717?logo=nextdotjs&amp;logoColor=white"></a>
 <a href="supabase/servidor/README.md"><img alt="PostgreSQL no Supabase" src="https://img.shields.io/badge/PostgreSQL-Supabase-356488?logo=postgresql&amp;logoColor=white"></a>
 
+O Lizzo é um monólito modular com quatro workspaces npm. A interface e a API são publicadas juntas. A conversão de arquivos Firebird é um serviço opcional. Use o [mapa de arquitetura](ARCHITECTURE.md) para localizar a tela, o contrato, a regra e o serviço de cada fluxo. O [catálogo de especificações](specs/README.md) reúne os critérios de aceitação e aponta os testes correspondentes.
+
+Depois de baixar a reorganização, execute `npm run install:ci` na raiz para vincular os quatro pacotes. A mudança de pastas não exige SQL nem alterações nas variáveis da Netlify.
+
 Abra [Lizzo.code-workspace](Lizzo.code-workspace) no VS Code. Com as dependências instaladas, execute os comandos em sequência. Os builds do Vinext e do Next.js geram tipos na mesma pasta.
 
 ```bash
-npm run lint
-npm run test:unit
-npm run test:db-config
+npm run check
 npm run build
 npm run test:hml
-npm run typecheck
 npm run test:netlify
 ```
 
+O comando `check` verifica arquitetura, documentação, tipos, lint, regras e configuração. Com Docker, `npm run test:fdb` valida o conversor avulso e `npm run test:fdb:cloud` exercita localmente a versão para hospedagem. Use `npm run test:sql-guide` para conferir os exemplos do manual de consultas em um PostgreSQL 16 descartável.
+
 A suíte `test:hml` usa uma base D1 temporária. A suíte `test:netlify` compila o Next.js e usa um PostgreSQL local descartável. Ela requer Linux, PostgreSQL 16 e `pg_virtualenv`. Nenhuma das duas precisa de credenciais do banco hospedado.
+
+### Desenvolvimento com apoio de IA
+
+Os colaboradores do Lizzo definem as regras do negócio, desenham os fluxos, desenvolvem e integram o código. A IA auxilia na escrita de especificações e guias, na análise de arquitetura, na criação de scripts e testes e na elaboração de propostas de código e refatoração. A equipe revisa as mudanças e decide o que publicar. O [guia de uso de IA](docs/uso-de-ia.md) explica como registrar essa colaboração e proteger os dados das empresas.
 
 ### Documentação técnica
 
+- [Consultas e manutenção no Supabase](docs/consultas-supabase.md) · [Instalação do banco](supabase/servidor/README.md)
+- [Fluxo de contribuição e Spec Kit](CONTRIBUTING.md) · [Princípios do projeto](.specify/memory/constitution.md)
 - [Revisão da versão e pendências](docs/revisao-integrada.md) · [Testes, atualização e reversão](docs/homologacao.md)
 - [Operação do PDV](docs/pdv-atendimento.md) · [Leitor de código de barras](docs/codigo-de-barras.md) · [Perfis e caixas](docs/perfis-caixas.md)
 - [Privacidade e tratamento de dados](docs/privacidade.md) · [Banco sob demanda](docs/banco-sob-demanda.md)
-- [Especificação de etiquetas](specs/001-etiquetas/spec.md) · [Decisão de arquitetura sobre etiquetas e fiado](docs/decisoes/0001-etiquetas-e-fiado.md)
+- [Critérios de aceitação por fluxo](specs/README.md) · [Decisões de arquitetura](docs/decisoes/README.md) · [Convenções do código](AGENTS.md)
 
 ## Próximos passos
 
@@ -174,7 +185,7 @@ A suíte `test:hml` usa uma base D1 temporária. A suíte `test:netlify` compila
 
 Para pedir ajuda dentro do Lizzo, o dono da empresa pode abrir **Atendimento** sem liberar a operação da loja. Para relatar um problema no código, abra uma [issue](https://github.com/joaopedro-s-eng/Sistema-gerenciamento-financeiro/issues) com o ambiente, o perfil, os passos para reproduzir e o resultado esperado. Use exemplos fictícios e remova credenciais e dados pessoais das capturas.
 
-Para contribuir, crie uma branch a partir da `main`, atualize os testes e a documentação do fluxo e abra um pull request. Ao alterar permissões, inclua um teste que comprove o bloqueio de acesso por outra empresa.
+Siga o [guia de contribuição](CONTRIBUTING.md). Para entregas amplas, prefira uma branch a partir da `main` e um pull request em rascunho. Atualize os testes e a documentação do fluxo. Ao alterar permissões, inclua um teste que comprove o bloqueio de acesso por outra empresa.
 
 ## Licença e créditos
 

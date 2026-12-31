@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { parseEnv } from "node:util";
-import { googleOptions } from "../lib/google-config.mjs";
+import { googleOptions } from "@lizzo/api/google-config";
 
 // Diagnóstico de formato. Não envia credenciais, consulta serviços ou abre o navegador.
 const worker = process.argv.includes("--worker");

@@ -14,8 +14,8 @@ Na mesma instância, uma venda em qualquer empresa, uma verificação automátic
 
 ## O que mudou no código
 
-- A [tela da empresa](../app/workspace.tsx) confere as permissões a cada 30 segundos quando está visível e em uso. Após 90 segundos sem clique, toque, teclado ou rolagem, suspende essas consultas. Ao voltar à aba ou retomar a interação, confere novamente. A sessão continua com o prazo original. O servidor verifica cada operação, inclusive durante a inatividade.
-- O [pool PostgreSQL](../scripts/postgres.mjs) mantém de zero a duas conexões por processo e libera conexões ociosas após dez segundos enquanto o processo está ativo. Há tolerância de até 15 segundos para iniciar a conexão com o Neon. O aplicativo não repete gravações às cegas após um erro de rede.
+- A [tela da empresa](../apps/web/src/features/workspace/use-access-monitor.ts) confere as permissões a cada 30 segundos quando está visível e em uso. Após 90 segundos sem clique, toque, teclado ou rolagem, suspende essas consultas. Ao voltar à aba ou retomar a interação, confere novamente. A sessão continua com o prazo original. O servidor verifica cada operação, inclusive durante a inatividade.
+- O [pool PostgreSQL](../apps/api/src/infrastructure/database/pool.mjs) mantém de zero a duas conexões por processo e libera conexões ociosas após dez segundos enquanto o processo está ativo. Há tolerância de até 15 segundos para iniciar a conexão com o Neon. O aplicativo não repete gravações às cegas após um erro de rede.
 - O login Google usa o projeto indicado por `SUPABASE_URL`. A conexão SQL é independente. Usar Neon para os registros e Supabase Auth para identidade mantém duas dependências externas. Se o projeto de autenticação pausar, a entrada com Google pode ficar indisponível.
 - O [teste de configuração](../tests/postgres/config.mjs) roda com `npm run test:db-config` sem se conectar à nuvem. Ele não mede disponibilidade, custos nem tempo de retomada real.
 

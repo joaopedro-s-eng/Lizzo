@@ -15,7 +15,7 @@
 | Caixa e relatórios | Resumo financeiro por período, indicadores e exportação CSV | Abrir e fechar turno por operador, registrar suprimentos e retiradas com motivo, conferir dinheiro físico, totais por modalidade e divergências. | DRE avançada, centros de custo, consolidação de filiais e conciliação automática. |
 | Segurança e integrações | Sessão, vínculo por módulo, revisão por empresa e identificador de requisição | Ações por perfil, auditoria completa, recuperação testada, armazenamento privado e validação em duas empresas. | IA, conexão com Drive e outros complementos opcionais. Tratar a obrigação fiscal de cada piloto antes de operar de verdade. |
 
-A [tela de registros](../app/records.tsx), as [regras de venda e baixa](../lib/operations.ts) e o [cálculo financeiro](../lib/business.ts) mostram a diferença entre os fluxos existentes e os propostos. Hoje a baixa troca o status da venda e do financeiro quando vinculado. O estorno altera estados e recompõe estoque. Não existem recebimentos parciais independentes nem um diário completo de turnos. Selecionar Pix ou cartão registra a modalidade, sem confirmação bancária.
+A [tela de registros](../apps/web/src/features/records/records.tsx), as [regras de venda e baixa](../packages/domain/src/operations/transact.ts) e o [cálculo financeiro](../packages/contracts/src/companies/config.ts) mostram a diferença entre os fluxos existentes e os propostos. Hoje a baixa troca o status da venda e do financeiro quando vinculado. O estorno altera estados e recompõe estoque. Não existem recebimentos parciais independentes nem um diário completo de turnos. Selecionar Pix ou cartão registra a modalidade, sem confirmação bancária.
 
 ## 2. Relações e movimentos
 
@@ -55,7 +55,7 @@ O estoque baixa uma vez. O fechamento de cada dia usa a data dos recebimentos e 
 
 ## 3. Um serviço de arquivos para todos os módulos
 
-Hoje [Registros](../app/records.tsx) e [Relatórios](../app/dashboard.tsx) reutilizam uma função de CSV no navegador com colunas genéricas. [Homologação](../app/homologacao.tsx) baixa evidências em JSON. O arquivo atual não contém todos os campos específicos de cada módulo. Não há importador geral, XLSX, PDF formatado ou disparo automático de relatórios. A [recuperação de senha](recuperacao.md) é um envio separado.
+Hoje [Registros](../apps/web/src/features/records/records.tsx) e [Relatórios](../apps/web/src/features/reports/dashboard.tsx) reutilizam uma função de CSV no navegador com colunas genéricas. [Homologação](../apps/web/src/features/acceptance/acceptance.tsx) baixa evidências em JSON. O arquivo atual não contém todos os campos específicos de cada módulo. Não há importador geral, XLSX, PDF formatado ou disparo automático de relatórios. A [recuperação de senha](recuperacao.md) é um envio separado.
 
 **Modelo proposto.** Cada módulo registra um esquema de arquivo versionado com nomes de campos, formatos, campos obrigatórios, chave de duplicidade, permissões de coluna e validações. O serviço comum executa autorização, leitura em lotes, criação da prévia, validação, geração, armazenamento, entrega e auditoria. As regras finais de gravação são as mesmas do cadastro manual.
 

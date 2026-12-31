@@ -57,7 +57,7 @@ npm run test:hml
 npm run test:netlify
 ```
 
-- O build local usa Vinext, D1 e armazenamento de arquivos local. O build da Netlify usa Next.js e o adaptador de PostgreSQL. Mantenha os imports do adaptador em `@/lib/runtime` para que a substituição de build funcione.
+- O build local usa Vinext, D1 e armazenamento de arquivos local. O build da Netlify usa Next.js e o adaptador de PostgreSQL. Mantenha os imports do adaptador em `@lizzo/api/runtime` para que a substituição de build funcione.
 - A rotina de preparação copia o worker do PDF.js da dependência instalada durante o build. O arquivo gerado não precisa ser versionado.
 - Para conferência manual, rode `npm run homologar` e siga os roteiros de [estoque](entrada-estoque.md), [etiquetas](etiquetas.md), [caixa](perfis-caixas.md) e [homologação](homologacao.md). Use uma loja fictícia.
 

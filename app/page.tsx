@@ -1,4 +1,4 @@
-import Landing from "./landing";
+import Landing from "@lizzo/web/features/commercial/landing";
 export const metadata = {
   title: "Lizzo | Sistema de gestão para pequenos negócios",
   description:

@@ -2,9 +2,17 @@
 
 O titular pode levar **produtos, clientes e fornecedores** de uma base local para uma empresa do Lizzo ou gerar um arquivo Firebird com os cadastros ativos da própria loja. O Lizzo continua na web e usa o banco já configurado. A conversão funciona sob demanda, sem sincronização contínua e sem novas tabelas no Supabase.
 
-## 1. Preparar a homologação
+## Como usar no painel
 
-Use primeiro o [pacote de exemplo com dados fictícios](../examples/migracao/cadastros.json). O arquivo abre diretamente em **Configurações → Importar e exportar**. Para usar arquivos `.fdb`, tenha o Node.js 22.13 ou posterior e o Docker com suporte a contêineres Linux. Abra outro terminal na raiz do projeto ou na pasta do conversor avulso e execute o comando abaixo.
+1. Entre como titular e abra **Configurações → Importar e exportar**. O fluxo permanece no painel da empresa. Para testar JSON, selecione o [exemplo fictício](../examples/migracao/cadastros.json).
+2. Para importar um `.fdb`, escolha **Firebird**. Se aparecer **Em breve**, a equipe precisa [configurar o serviço hospedado](firebird-hospedado.md). A loja não precisa instalar o Docker para usar o painel.
+3. Escolha uma cópia autorizada, confira o destino exibido e autorize o envio. A inspeção e a extração enviam a cópia inteira ao serviço. O filtro por empresa limita o que será extraído. Para manter o arquivo na rede da loja, use o conversor avulso descrito abaixo.
+4. Confira as tabelas, as colunas e o filtro por empresa da origem. Revise a prévia, a loja de destino, os conflitos e os saldos antes de confirmar a gravação.
+5. Para exportar, selecione as categorias permitidas e baixe o pacote JSON ou a base Firebird 3. O arquivo traz os cadastros selecionados, sem o histórico completo do banco. Teste a leitura em uma loja de homologação.
+
+## 1. Preparar o conversor avulso em homologação
+
+Use primeiro o [pacote de exemplo com dados fictícios](../examples/migracao/cadastros.json). O arquivo abre diretamente em **Configurações → Importar e exportar**. Para converter arquivos `.fdb` no próprio computador, tenha o Node.js 22.13 ou posterior e o Docker com suporte a contêineres Linux. Abra outro terminal na raiz do projeto ou na pasta do conversor avulso e execute o comando abaixo.
 
 ```bash
 npm run fdb

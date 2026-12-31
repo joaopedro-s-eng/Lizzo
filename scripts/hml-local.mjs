@@ -17,7 +17,10 @@ const run = (name) =>
   });
 if (
   !existsSync("node_modules/wrangler/bin/wrangler.js") ||
-  !existsSync("node_modules/@supabase/auth-js/package.json")
+  !existsSync("node_modules/@supabase/auth-js/package.json") ||
+  ["api", "web", "contracts", "domain"].some(
+    (name) => !existsSync("node_modules/@lizzo/" + name + "/package.json"),
+  )
 )
   run("install:ci");
 run("build");

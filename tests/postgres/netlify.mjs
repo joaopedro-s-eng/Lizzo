@@ -182,7 +182,12 @@ const port = String(socket.address().port);
 await new Promise((resolve) => socket.close(resolve));
 env.NEXO_TEST_PORT = port;
 const url = "http://127.0.0.1:" + port;
-Object.assign(env, await enableMailbox(url), await startGoogleMock());
+Object.assign(env, await enableMailbox(url), await startGoogleMock(), {
+  LIZZO_FIREBIRD_ENABLED: "true",
+  LIZZO_FIREBIRD_SECRET: randomUUID(),
+  // A suíte de permissões emite autorizações sem enviar arquivos.
+  LIZZO_FIREBIRD_URL: "http://127.0.0.1:1",
+});
 const server = spawn(
   process.execPath,
   ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", port],

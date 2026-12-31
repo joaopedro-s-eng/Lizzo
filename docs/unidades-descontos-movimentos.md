@@ -38,7 +38,7 @@ A variação é a diferença entre entradas e saídas realizadas no período fil
 
 ## 4. Conferência técnica
 
-- As [unidades](../lib/units.ts) e as [promoções](../lib/pricing.ts) usam a configuração JSON por empresa. Cada venda guarda os preços originais e o desconto efetivamente concedido. Esta alteração dispensa migração SQL.
-- O [servidor](../app/api/route.ts) confere o perfil e o vínculo dos produtos. A [operação de venda](../lib/operations.ts) recalcula a cobrança antes de persistir os movimentos. A mesma regra é usada nas duas telas.
-- O [extrato](../lib/movements.ts) separa as áreas, usa a data de cada recebimento ou estorno e evita repetir títulos liquidados. O CSV usa ponto e vírgula e trata conteúdo que poderia ser interpretado como fórmula.
+- As [unidades](../packages/contracts/src/inventory/units.ts) e as [promoções](../packages/domain/src/sales/pricing.ts) usam a configuração JSON por empresa. Cada venda guarda os preços originais e o desconto efetivamente concedido. Esta alteração dispensa migração SQL.
+- O [servidor](../apps/api/src/modules/workspace/operation.service.ts) confere o perfil e o vínculo dos produtos. A [operação de venda](../packages/domain/src/operations/transact.ts) recalcula a cobrança antes de persistir os movimentos. A mesma regra é usada nas duas telas.
+- O [extrato](../packages/domain/src/reports/movements.ts) separa as áreas, usa a data de cada recebimento ou estorno e evita repetir títulos liquidados. O CSV usa ponto e vírgula e trata conteúdo que poderia ser interpretado como fórmula.
 - Execute `npm run test:unit` para as regras de negócio. Após `npm run build`, use `npm run test:hml` para os fluxos completos com dados temporários. `npm run test:netlify` verifica a aplicação Next.js com PostgreSQL local isolado.

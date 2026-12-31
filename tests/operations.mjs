@@ -15,6 +15,49 @@ const owner = preset || uid(),
 const cookies = new Map();
 const headers = (user) =>
   cookies.has(user) ? { cookie: cookies.get(user) } : {};
+async function authorizeFdb(
+  user,
+  id,
+  status,
+  action = "inspect",
+  origin = new URL(api).origin,
+) {
+  const reply = await fetch(api + "/firebird", {
+    method: "POST",
+    headers: {
+      ...headers(user),
+      origin,
+      "content-type": "application/json",
+      "x-nexo": "1",
+    },
+    body: JSON.stringify({
+      id,
+      action,
+      size: 250,
+      sha256: "a".repeat(64),
+      sections: action === "export" ? ["produtos"] : [],
+    }),
+  });
+  const data = await reply.json();
+  assert.equal(
+    reply.status,
+    status,
+    "Firebird " + action + " · " + (data.error || reply.status),
+  );
+  if (status === 200) {
+    assert.equal(data.endpoint, "http://127.0.0.1:1/v1/" + action);
+    const [body, signature] = data.ticket.split(".");
+    assert.equal(
+      signature,
+      createHmac("sha256", process.env.LIZZO_FIREBIRD_SECRET)
+        .update(body)
+        .digest("base64url"),
+    );
+    assert(!JSON.stringify(data).includes(process.env.LIZZO_FIREBIRD_SECRET));
+    assert(!Buffer.from(body, "base64url").toString().includes(id));
+  } else assert.equal(data.ticket, undefined);
+}
+
 const pass = preset ? process.env.LIZZO_TEST_PASSWORD : uid() + uid();
 assert(pass);
 async function auth(user, action, status = 200, overrides = {}, base = api) {
@@ -796,6 +839,21 @@ assert(
 assert.equal(basic.org.config.sector, "Pizzaria");
 assert.equal(basic.support.expires, null);
 assert.equal(basic.hasAI, false);
+assert.equal(basic.firebirdOrigin, preset ? "http://127.0.0.1:1" : undefined);
+await authorizeFdb(stranger, plan.company, preset ? 200 : 503);
+await authorizeFdb(stranger, id, 403);
+await authorizeFdb(owner, id, 403);
+await authorizeFdb("no-session", plan.company, 401);
+if (preset) {
+  await authorizeFdb(stranger, plan.company, 200, "export");
+  await authorizeFdb(
+    stranger,
+    plan.company,
+    403,
+    "inspect",
+    "https://outra.example",
+  );
+}
 await get(stranger, id, 403);
 await lookupProduct(stranger, upc, 403);
 await post(
@@ -982,10 +1040,12 @@ await storeOp(staff, "support-grant", { confirm: true }, 403);
 await storeOp(staff, "support-revoke", {}, 403);
 await storeOp(staff, "review", { check }, 403);
 await storeOp(staff, "import-catalog", { confirm: true }, 403);
+await authorizeFdb(staff, plan.company, 403);
 const off = await storeOp(stranger, "configure", {
   config: { ...expanded, enabled: [] },
 });
 assert.equal(off.org.config.enabled.length, 0);
+await authorizeFdb(stranger, plan.company, 403, "export");
 assert.deepEqual((await get(staff, plan.company)).org.config.enabled, []);
 await storeOp(stranger, "configure", { config: expanded });
 assert.deepEqual((await get(staff, plan.company)).org.config.enabled, []);
@@ -1000,6 +1060,10 @@ assert(
     granted.support.expires <= Date.now() + 86400000,
 );
 assert.equal(granted.members.length, 1);
+await authorizeFdb(owner, plan.company, 403);
+console.log(
+  "PASS · Firebird restrito à loja e ao titular, com bloqueio do suporte e de módulos desligados",
+);
 const another = await commercial(staff, {
   ...checkout,
   business: "Outra loja",

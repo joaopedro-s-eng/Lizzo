@@ -24,3 +24,12 @@ O dono de um mercado quer reaproveitar a arte da loja e imprimir preços do esto
 - [ ] Validar em impressora de loja e ler a primeira etiqueta em um scanner físico.
 
 A [decisão de persistência](../../docs/decisoes/0001-etiquetas-e-fiado.md) explica o armazenamento. O [roteiro de conferência](../../docs/etiquetas.md) orienta o teste de aceite.
+
+## Implementação e evidência
+
+- **Interface** · [Editor e lote](../../apps/web/src/features/labels/labels.tsx) e [arte](../../apps/web/src/features/labels/label-art.ts).
+- **Servidor** · [Configuração da empresa](../../apps/api/src/modules/companies/configuration.service.ts) e [imagens privadas](../../apps/api/src/modules/workspace/images.service.ts).
+- **Regras e contratos** · [Esquema de importação](../../packages/contracts/src/inventory/labels.ts) e [preço por medida, barras e paginação](../../packages/domain/src/inventory/labels.ts).
+- **Testes relacionados** · [Validação dos modelos](../../tests/unit/labels.test.mjs) e [isolamento](../../tests/operations.mjs). Rode `npm run test:unit` e `npm run test:hml`.
+
+[Voltar ao índice](../README.md)

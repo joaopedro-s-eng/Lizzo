@@ -9,6 +9,8 @@ O objetivo é ter uma **homologação compartilhada** que funcione com os comput
 | Tabelas e colunas | Aplique uma migração revisada no banco de homologação. O deploy não executa SQL automaticamente. |
 | Senha do banco ou variável da Netlify | Atualize o segredo e faça outro deploy. |
 
+Com o banco instalado, use o [manual de consultas e manutenção](../../docs/consultas-supabase.md) para localizar empresas e contas, conferir movimentações e diagnosticar a instalação pelo SQL Editor.
+
 ## 1. Escolha a instalação correta
 
 | Para que serve | Banco e login | Como iniciar |

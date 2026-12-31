@@ -1,3 +1,5 @@
 *
 !Dockerfile
 !converter.py
+!cloud/
+!cloud/*.py

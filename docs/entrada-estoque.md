@@ -45,7 +45,7 @@ O navegador lê o arquivo localmente. O servidor recebe o documento, os itens re
 
 ## 5. Implementação e homologação
 
-A [tela de estoque](../app/records.tsx) abre o [formulário de recebimento](../app/receive.tsx). A [API](../app/api/route.ts) valida sessão, empresa, permissão e revisão. As [regras da operação](../lib/operations.ts) calculam os saldos antes da gravação. A operação `receive` grava os produtos, um movimento `moves` por linha e o evento de auditoria na mesma transação. O cadastro e a configuração usam os campos flexíveis existentes. Esta entrega dispensa migração SQL.
+A [tela de estoque](../apps/web/src/features/records/records.tsx) abre o [formulário de recebimento](../apps/web/src/features/inventory/receive.tsx). A [API](../apps/api/src/modules/workspace/workspace.controller.ts) valida sessão, empresa, permissão e revisão. As [regras da operação](../packages/domain/src/inventory/movements.ts) calculam os saldos antes da gravação. A operação `receive` grava os produtos, um movimento `moves` por linha e o evento de auditoria na mesma transação. O cadastro e a configuração usam os campos flexíveis existentes. Esta entrega dispensa migração SQL.
 
 Execute o [roteiro de homologação](homologacao.md) com dados fictícios. Os [testes de operações](../tests/operations.mjs) rodam nas suítes locais D1 e PostgreSQL.
 

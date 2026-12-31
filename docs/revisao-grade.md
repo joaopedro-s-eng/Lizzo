@@ -33,4 +33,4 @@ Use dados fictícios em uma empresa de teste. Os casos abaixo foram verificados 
 
 Execute `npm run test:unit` e procure o caso **grade mantém o saldo original separado e movimenta só a combinação vendida**. Ele cobre estoque independente, preço e custo iniciais, identificação própria, variação repetida com caixa diferente, subgrade, unidade, proteção do produto-base, recebimento, venda e estorno. Ainda estão pendentes o arquivamento com saldo e as opções com espaços junto à barra.
 
-A [tela de grade](../app/pos.tsx) monta as combinações. A [regra transacional](../lib/operations.ts) valida e movimenta os registros. Os [testes unitários](../tests/pdv.mjs) e a [homologação da API](../tests/operations.mjs) exercitam o fluxo.
+A [tela de grade](../apps/web/src/features/inventory/variants.tsx) monta as combinações. A [regra transacional](../packages/domain/src/inventory/variants.ts) valida e movimenta os registros. Os [testes unitários](../tests/unit/inventory.test.mjs) e a [homologação da API](../tests/operations.mjs) exercitam o fluxo.

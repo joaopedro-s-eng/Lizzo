@@ -1,0 +1,48 @@
+name: Qualidade do Lizzo
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qualidade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Conferir documentação das alterações de produto
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          arquivos=$(git diff --name-only "$BASE_SHA"...HEAD)
+          if grep -Eq '^(app|apps|packages|tools|drizzle|supabase)/.*\.(tsx?|m?js|py|css|sql)$' <<< "$arquivos" &&
+             ! grep -Eq '^((docs|specs|supabase)/.+|README|ARCHITECTURE|CONTRIBUTING)\.md$' <<< "$arquivos"; then
+            echo "::error::Atualize a especificação, o guia ou a decisão afetada pela alteração."
+            exit 1
+          fi
+      - run: npm run install:ci
+      - run: npm run check
+      - name: Conferir o manual SQL em um banco descartável
+        run: npm run test:sql-guide
+      - run: npm run build
+      - run: npm run test:hml
+      - run: npm run test:fdb
+      - run: npm run test:fdb:cloud
+      - run: npm run build:netlify

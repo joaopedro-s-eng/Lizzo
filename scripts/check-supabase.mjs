@@ -1,4 +1,4 @@
-import { getPool } from "./postgres.mjs";
+import { getPool } from "@lizzo/api/database";
 let pool;
 try {
   pool = getPool();

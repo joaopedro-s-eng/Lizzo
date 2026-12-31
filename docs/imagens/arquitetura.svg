@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="820" viewBox="0 0 1320 820" role="img" aria-labelledby="title description" lang="pt-BR">
+  <title id="title">Lizzo · Arquitetura do sistema</title>
+  <desc id="description">A interface envia requisições HTTP à API pela mesma origem. As duas importam regras e contratos. O servidor autoriza cada operação e usa PostgreSQL no ambiente Next.js ou D1 e R2 no Worker de homologação. O exemplo abaixo acompanha uma venda.</desc>
+  <defs>
+    <style>
+      text { font-family: "Segoe UI", Arial, sans-serif; fill: #132f35 }
+      .title { font-size: 31px; font-weight: 700; letter-spacing: -0.8px }
+      .eyebrow { font-size: 14px; font-weight: 700; letter-spacing: 1.7px; fill: #456368 }
+      .head { font-size: 23px; font-weight: 700; letter-spacing: -0.3px }
+      .body { font-size: 18px; fill: #39555b }
+      .small { font-size: 16px; fill: #456368 }
+      .label { font-size: 16px; font-weight: 700; fill: #07654f }
+      .code { font-family: "DejaVu Sans Mono", monospace; font-size: 17px; font-weight: 700; fill: #07654f }
+      .panel { fill: #fff; stroke: #c7dcd7; stroke-width: 1.5 }
+      .edge { fill: none; stroke: #107761; stroke-width: 2.5; marker-end: url(#arrow) }
+      .dep { stroke-dasharray: 5 5 }
+      .mint { fill: #71e6ba }
+      .step { font-size: 18px; font-weight: 700; fill: #fff }
+      .detail { font-size: 16px; fill: #d0e6e3 }
+    </style>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M1 1 9 5 1 9Z" fill="#107761"/>
+    </marker>
+  </defs>
+  <rect width="1320" height="820" rx="20" fill="#f4f8f7"/>
+  <g transform="translate(44 30) scale(1.25)">
+    <path fill="#004625" d="M1 20V8a7 7 0 0114 0v12h11a5 5 0 015 5v1a5 5 0 01-5 5H15V20Z"/>
+    <path fill="#00b958" d="M1 20h14v11H8a7 7 0 01-7-7z"/>
+    <path fill="#26de74" d="M20 6a5 5 0 015-5h4a2 2 0 012 2v4a5 5 0 01-5 5h-4a2 2 0 01-2-2z"/>
+  </g>
+  <text x="99" y="61" class="title">Lizzo</text>
+  <path d="M196 34v32" stroke="#b5cfc8" stroke-width="2"/>
+  <text x="219" y="61" class="title">Arquitetura do sistema</text>
+  <rect x="911" y="28" width="365" height="44" rx="22" fill="#ddf3eb"/>
+  <text x="1093" y="56" text-anchor="middle" class="label">4 workspaces npm · 1 implantação</text>
+  <path d="M44 97H1276" stroke="#c7dcd7"/>
+  <text x="44" y="132" class="eyebrow">APLICAÇÃO  /  MESMA ORIGEM</text>
+  <text x="890" y="132" class="eyebrow">INFRAESTRUTURA DO SERVIDOR</text>
+
+  <rect x="44" y="151" width="319" height="195" rx="15" class="panel"/>
+  <text x="68" y="188" class="code">apps/web</text>
+  <text x="68" y="226" class="head">Interface</text>
+  <text x="68" y="261" class="body">Telas, formulários e navegação</text>
+  <text x="68" y="289" class="body">organizados por funcionalidade.</text>
+  <text x="68" y="323" class="small">Entrada pelas páginas de app/</text>
+
+  <path d="M364 249H485" class="edge"/>
+  <text x="425" y="234" text-anchor="middle" class="label">HTTP</text>
+  <text x="425" y="278" text-anchor="middle" class="code">/api</text>
+
+  <rect x="490" y="151" width="319" height="195" rx="15" class="panel"/>
+  <text x="514" y="188" class="code">apps/api</text>
+  <text x="514" y="226" class="head">Serviços e autorização</text>
+  <text x="514" y="261" class="body">Confere a sessão, a empresa</text>
+  <text x="514" y="289" class="body">e as permissões de cada ação.</text>
+  <text x="514" y="323" class="small">Entrada pelas rotas de app/api/</text>
+  <path d="M810 249H884" class="edge"/>
+
+  <path d="M203 347V406" class="edge dep"/>
+  <path d="M649 347V406" class="edge dep"/>
+  <text x="426" y="383" class="label" text-anchor="middle">Web e API importam os dois pacotes</text>
+  <rect x="44" y="412" width="765" height="182" rx="15" fill="#e2f4ed" stroke="#bdded1" stroke-width="1.5"/>
+  <text x="68" y="452" class="code">packages/domain</text>
+  <text x="68" y="491" class="head">Regras de negócio</text>
+  <text x="68" y="529" class="body">Calcula preços, saldos e efeitos</text>
+  <text x="68" y="557" class="body">da operação antes da gravação.</text>
+  <path d="M369 499H476" class="edge dep"/>
+  <text x="422" y="481" text-anchor="middle" class="label">importa</text>
+  <text x="514" y="452" class="code">packages/contracts</text>
+  <text x="514" y="491" class="head">Contratos de dados</text>
+  <text x="514" y="529" class="body">Tipos TypeScript e esquemas</text>
+  <text x="514" y="557" class="body">Zod para validar os dados.</text>
+
+  <rect x="890" y="151" width="386" height="443" rx="15" class="panel"/>
+  <text x="914" y="188" class="code">@lizzo/api/runtime</text>
+  <text x="914" y="224" class="head">Adaptador por ambiente</text>
+  <text x="914" y="253" class="small">O build seleciona a conexão.</text>
+  <rect x="914" y="275" width="338" height="78" rx="10" fill="#eef5f6"/>
+  <text x="932" y="305" class="label">Next.js · Netlify</text>
+  <text x="932" y="333" class="body">PostgreSQL no Supabase</text>
+  <rect x="914" y="365" width="338" height="78" rx="10" fill="#eef5f6"/>
+  <text x="932" y="395" class="label">Vinext · Worker local</text>
+  <text x="932" y="423" class="body">D1 e R2 locais via Wrangler</text>
+  <path d="M914 465H1252" stroke="#d0dfdd"/>
+  <text x="914" y="500" class="head">Integrações opcionais</text>
+  <text x="914" y="529" class="body">Google, e-mail, Pix, catálogos</text>
+  <text x="914" y="557" class="body">e WhatsApp via API.</text>
+
+  <rect x="44" y="624" width="1232" height="137" rx="15" fill="#123638"/>
+  <text x="69" y="660" class="eyebrow mint">FLUXO DE UMA VENDA</text>
+  <g>
+    <text x="69" y="700" class="step"><tspan class="mint">01</tspan>  Caixa</text>
+    <text x="69" y="730" class="detail">Envia a cesta.</text>
+    <text x="268" y="700" class="step"><tspan class="mint">02</tspan>  API</text>
+    <text x="268" y="730" class="detail">Valida o acesso.</text>
+    <text x="471" y="700" class="step"><tspan class="mint">03</tspan>  Domínio</text>
+    <text x="471" y="730" class="detail">Recalcula a venda.</text>
+    <text x="698" y="700" class="step"><tspan class="mint">04</tspan>  Pagamento</text>
+    <text x="698" y="730" class="detail">Confere a situação.</text>
+    <text x="953" y="700" class="step"><tspan class="mint">05</tspan>  Gravação</text>
+    <text x="953" y="730" class="detail">Registra o lote e a autoria.</text>
+  </g>
+  <path d="M238 680v53M441 680v53M668 680v53M923 680v53" stroke="#406361"/>
+  <text x="44" y="796" class="small">Firebird opcional · A API autoriza o envio ao conversor. A loja confere a prévia e confirma a gravação no banco do ambiente.</text>
+</svg>

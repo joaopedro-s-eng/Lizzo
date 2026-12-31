@@ -78,7 +78,7 @@ Depois da conexão, selecione o contato, digite o texto e confirme o envio. A AP
 4. A rota verifica o desafio de cadastro e a assinatura do corpo do webhook. Os eventos são filtrados pelo identificador de linha. Eventos repetidos usam o mesmo identificador. A visualização e o envio exigem a conta administrativa. As mensagens de texto permanecem na tabela `wa_inbox`. Restrinja acesso, defina retenção e preveja revogação do token pela Meta antes do uso real.
 5. A integração precisa de validação de ponta a ponta com uma conta comercial habilitada antes de entrar em produção. A indicação de configuração no painel depende dos parâmetros disponíveis. Ela não comprova que um token continua válido.
 
-Arquivos principais incluem [rota do WhatsApp](../app/api/whatsapp/route.ts), [validação de eventos](../lib/wa.ts) e [caixa de entrada e avisos](../app/wa-desk.tsx). A migração para PostgreSQL é [07_whatsapp.sql](../supabase/servidor/07_whatsapp.sql).
+Arquivos principais incluem [rota do WhatsApp](../apps/api/src/modules/support/whatsapp.controller.ts), [validação de eventos](../apps/api/src/infrastructure/whatsapp/webhook.ts) e [caixa de entrada e avisos](../apps/web/src/features/support/whatsapp-desk.tsx). A migração para PostgreSQL é [07_whatsapp.sql](../supabase/servidor/07_whatsapp.sql).
 
 ## Atalho externo e contatos por empresa
 
@@ -93,10 +93,10 @@ O usuário pode redigir uma mensagem opcional e selecionar **Abrir WhatsApp**. O
 
 | Componente | Responsabilidade |
 | --- | --- |
-| [support-chat.tsx](../app/support-chat.tsx) | Lista, busca, filtros, anexos, edição do número e envio |
-| [capture.tsx](../app/capture.tsx) | Permissões, captura, temporizador, descarte e encerramento dos dispositivos |
-| [support-chat.css](../app/support-chat.css) | Colunas, balões, controles, temas e adaptação a telas estreitas |
-| [Rota de atendimento](../app/api/atendimento/route.ts) | Autenticação, permissões, prévias, histórico, validação e gravação |
+| [support-chat.tsx](../apps/web/src/features/support/support-chat.tsx) | Lista, busca, filtros, anexos, edição do número e envio |
+| [capture.tsx](../apps/web/src/features/support/capture.tsx) | Permissões, captura, temporizador, descarte e encerramento dos dispositivos |
+| [support-chat.css](../apps/web/src/features/support/support-chat.css) | Colunas, balões, controles, temas e adaptação a telas estreitas |
+| [Rota de atendimento](../apps/api/src/modules/support/chat.controller.ts) | Autenticação, permissões, prévias, histórico, validação e gravação |
 | [Testes de operações](../tests/operations.mjs) | Cenários de acesso, autor das respostas, anexos e isolamento |
 
 A central consulta a lista a cada 10 segundos e a conversa a cada 6 segundos. As mensagens e o contato ficam em registros separados por empresa, com tipos `chat` e `contact-channel`. A consulta operacional exclui ambos. Fotos são recuperadas pela rota do atendimento com autenticação. O servidor obtém o nome de quem enviou a partir da sessão.

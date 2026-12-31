@@ -29,7 +29,7 @@ if (readExecutionProfile() === "managed-linux") {
 // Invoke npm's JavaScript entrypoint, avoiding platform-specific shell shims.
 const installed = await runNpmInstall([
   process.execPath,
-    process.env.npm_execpath, "ci", "--prefix", projectRoot, "--workspaces=false",
+    process.env.npm_execpath, "ci", "--prefix", projectRoot,
     "--include=dev", "--include=optional", "--prefer-offline", "--no-audit", "--no-fund",
 ]);
 if (installed.signal) process.kill(process.pid, installed.signal);

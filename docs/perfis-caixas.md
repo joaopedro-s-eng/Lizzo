@@ -64,7 +64,7 @@ Em **Configurações → Personalização**, escolha um modelo. Use a prévia pa
 
 ## Manutenção e teste
 
-A rota `/api/operador` bloqueia e desbloqueia o perfil vinculado à sessão da empresa. [team.ts](../lib/team.ts) valida credenciais, vínculos e permissões. [A API de gestão](../app/api/route.ts) verifica a revisão da empresa e grava o histórico junto com a operação. [operations.ts](../lib/operations.ts) calcula os movimentos. As chaves `team-private`, `seat-session` e `staff-log` em `entries` são reservadas e excluídas dos registros operacionais. Os dados privados incluem hashes com sal individual. Proteja os backups da base.
+A rota `/api/operador` bloqueia e desbloqueia o perfil vinculado à sessão da empresa. [team.ts](../apps/api/src/modules/team/team.service.ts) valida credenciais, vínculos e permissões. [A API de gestão](../apps/api/src/modules/workspace/workspace.controller.ts) verifica a revisão da empresa e grava o histórico junto com a operação. [operations.ts](../packages/domain/src/operations/transact.ts) calcula os movimentos. As chaves `team-private`, `seat-session` e `staff-log` em `entries` são reservadas e excluídas dos registros operacionais. Os dados privados incluem hashes com sal individual. Proteja os backups da base.
 
 Para reproduzir a verificação local, execute `npm run typecheck`, `npm run build` e `npm run test:hml`. A homologação cria uma base isolada. [Os testes](../tests/operations.mjs) usam credenciais fictícias e conferem o bloqueio após login, nomes e códigos, restrições de perfil, preferência visual, movimentações com dois turnos, saldo, autoria e fechamento.
 

@@ -1,4 +1,4 @@
-import Access from "../login";
+import Access from "@lizzo/web/features/auth/login";
 export const metadata = {
   title: "Entrar · Lizzo",
   robots: { index: false, follow: false },

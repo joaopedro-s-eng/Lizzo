@@ -1,10 +1,10 @@
 import "@fontsource-variable/inter";
-import "./globals.css";
-import "./controls.css";
-import "./homologacao.css";
-import "./appearance.css";
-import "./record-list.css";
-import { Appearance } from "./theme";
+import "@lizzo/web/styles/globals.css";
+import "@lizzo/web/styles/controls.css";
+import "@lizzo/web/features/acceptance/acceptance.css";
+import "@lizzo/web/styles/appearance.css";
+import "@lizzo/web/features/records/record-list.css";
+import { Appearance } from "@lizzo/web/shared/theme/theme";
 export const metadata = {
   title: "Lizzo · Homologação",
   description:

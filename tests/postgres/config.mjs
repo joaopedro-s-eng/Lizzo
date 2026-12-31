@@ -1,6 +1,6 @@
 // Apenas valida parâmetros em memória. Nenhum banco remoto é acessado.
 import assert from "node:assert/strict";
-import { poolOptions } from "../../scripts/postgres.mjs";
+import { poolOptions } from "@lizzo/api/database";
 delete process.env.LIZZO_DATABASE_CA;
 const neon =
   "postgresql://lizzo_server:exemplo@ep-ficticio-pooler.us-east-2.aws.neon.tech/neondb";
@@ -38,7 +38,7 @@ console.log(
   "PASS · Supabase, Neon e PostgreSQL local, sem acesso externo. TLS, papel restrito e limites de conexão conferidos.",
 );
 
-import { googleOptions } from "../../lib/google-config.mjs";
+import { googleOptions } from "@lizzo/api/google-config";
 const web = {
   origin: "https://lizzo.example",
   supabaseURL: "https://teste.supabase.co",

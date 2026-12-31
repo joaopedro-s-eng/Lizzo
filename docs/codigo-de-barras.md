@@ -40,7 +40,7 @@ O ambiente local usa D1 e R2 em `.wrangler/nexo-local`. Preserve essa pasta ao r
 
 ## Integração e armazenamento
 
-O [componente de câmera](../app/barcode-camera.tsx) carrega o [ZXing](https://github.com/zxing-js/browser) ao iniciar a leitura. O [formulário](../app/product-fields.tsx) procura primeiro na empresa atual. O [validador](../lib/gtin.ts) confere o dígito verificador dos códigos de 8, 12, 13 e 14 dígitos. Para comparar códigos equivalentes, completa com zeros à esquerda até 14 posições. O valor salvo conserva a quantidade original de dígitos.
+O [componente de câmera](../apps/web/src/features/inventory/barcode-camera.tsx) carrega o [ZXing](https://github.com/zxing-js/browser) ao iniciar a leitura. O [formulário](../apps/web/src/features/inventory/product-fields.tsx) procura primeiro na empresa atual. O [validador](../packages/domain/src/inventory/gtin.ts) confere o dígito verificador dos códigos de 8, 12, 13 e 14 dígitos. Para comparar códigos equivalentes, completa com zeros à esquerda até 14 posições. O valor salvo conserva a quantidade original de dígitos.
 
 ### Consulta de um produto novo
 
@@ -63,11 +63,11 @@ O [componente de câmera](../app/barcode-camera.tsx) carrega o [ZXing](https://g
 | 429 | Limite de consultas atingido. |
 | 502 | Falha na comunicação com o catálogo ou resposta inesperada. |
 
-A [rota](../app/api/produtos/route.ts) apenas consulta. Ao clicar em **Salvar**, o [formulário de estoque](../app/records.tsx) usa `POST /api` com `op: "save"` e `entry.kind: "stock"`. A [operação de gravação](../lib/operations.ts) verifica duplicidade na empresa e guarda `gtin`, `brand` e `catalogSource` no JSON do registro. O mesmo código pode existir em empresas diferentes.
+A [rota](../apps/api/src/modules/inventory/catalog.controller.ts) apenas consulta. Ao clicar em **Salvar**, o [formulário de estoque](../apps/web/src/features/records/record-form.tsx) usa `POST /api` com `op: "save"` e `entry.kind: "stock"`. A [operação de gravação](../packages/domain/src/operations/transact.ts) verifica duplicidade na empresa e guarda `gtin`, `brand` e `catalogSource` no JSON do registro. O mesmo código pode existir em empresas diferentes.
 
 ### Ordem das fontes
 
-O [serviço de consulta](../lib/product-catalog.ts) usa a primeira sugestão com nome e código compatível. A loja decide o que salvar. Ele nunca importa valores de venda ou custos externos.
+O [serviço de consulta](../apps/api/src/infrastructure/catalog/product-catalog.ts) usa a primeira sugestão com nome e código compatível. A loja decide o que salvar. Ele nunca importa valores de venda ou custos externos.
 
 1. **Bluesoft Cosmos, opcional.** Para priorizar essa base brasileira, configure `LIZZO_COSMOS_TOKEN` somente no servidor conforme a [documentação da API](https://cosmos.bluesoft.com.br/api). Na Netlify use uma variável secreta no contexto de produção, disponível para Functions, e refaça o deploy. Este token é enviado exclusivamente ao Cosmos. Sem token, o Lizzo começa pela próxima fonte.
 2. **Open Food Facts.** A [consulta universal](https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/tutorials/scanning-cosmetics-pet-food-and-other-products/) inclui Open Beauty Facts, Open Pet Food Facts e Open Products Facts e prioriza nomes em português. O crédito dos dados dessas bases inclui a [licença ODbL](https://opendatacommons.org/licenses/odbl/1-0/).

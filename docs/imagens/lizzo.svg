@@ -8,7 +8,7 @@
       .name { fill: #55dfb2 }
     }
   </style>
-  <!-- Símbolo do componente Mark em app/ui.tsx. -->
+  <!-- Símbolo do componente Mark em apps/web/src/shared/ui/icons.tsx. -->
   <g transform="translate(0 1)">
     <path class="symbol" d="M1 20V8a7 7 0 0114 0v12h11a5 5 0 015 5v1a5 5 0 01-5 5H15V20Z"/>
     <path fill="#00b958" d="M1 20h14v11H8a7 7 0 01-7-7z"/>

@@ -1,0 +1,40 @@
+{
+  "name": "@lizzo/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./auth/google-callback": "./src/modules/auth/google-callback.controller.ts",
+    "./auth/google": "./src/modules/auth/google.controller.ts",
+    "./auth/login": "./src/modules/auth/login.controller.ts",
+    "./auth/profile": "./src/modules/auth/profile.controller.ts",
+    "./billing/subscription": "./src/modules/billing/subscription.controller.ts",
+    "./commercial/commercial": "./src/modules/commercial/commercial.controller.ts",
+    "./inventory/catalog": "./src/modules/inventory/catalog.controller.ts",
+    "./platform/accounts": "./src/modules/platform/accounts.controller.ts",
+    "./support/chat": "./src/modules/support/chat.controller.ts",
+    "./support/whatsapp": "./src/modules/support/whatsapp.controller.ts",
+    "./transfer/firebird": "./src/modules/transfer/firebird.controller.ts",
+    "./team/operator": "./src/modules/team/operator.controller.ts",
+    "./team/password": "./src/modules/team/password.controller.ts",
+    "./workspace/workspace": "./src/modules/workspace/workspace.controller.ts",
+    "./runtime": "./src/infrastructure/database/worker.ts",
+    "./catalog": "./src/infrastructure/catalog/product-catalog.ts",
+    "./connectors/connector-context": "./src/infrastructure/connectors/connector-context.ts",
+    "./connectors/connector-contract": "./src/infrastructure/connectors/connector-contract.mts",
+    "./database": "./src/infrastructure/database/pool.mjs",
+    "./google-config": "./src/infrastructure/google/google-config.mjs"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@lizzo/contracts": "*",
+    "@lizzo/domain": "*",
+    "@supabase/auth-js": "2.121.0",
+    "drizzle-orm": "0.45.2",
+    "next": "16.3.4",
+    "pg": "8.23.1",
+    "zod": "^3.25.76"
+  }
+}

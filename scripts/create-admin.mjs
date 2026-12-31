@@ -2,7 +2,7 @@ import {
   passwordRange,
   validNewPassword,
   passwordHint,
-} from "../lib/password-policy.mjs";
+} from "@lizzo/contracts/auth/password-policy";
 import { randomBytes } from "node:crypto";
 import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";

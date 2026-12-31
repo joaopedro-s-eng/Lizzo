@@ -13,7 +13,7 @@ const assets = new Map([
 ]);
 
 export function buildConverter() {
-  execFileSync("docker", ["build", "-t", image, root], { stdio: "inherit" });
+  execFileSync("docker", ["build", "--target", "local", "-t", image, root], { stdio: "inherit" });
 }
 
 // O processo recebe apenas os bytes selecionados. O disco do computador nunca é montado.

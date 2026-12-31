@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { findProductByGtin, normalizeGtin } from "../lib/gtin.ts";
-import { CatalogRateLimitError, lookupCatalog, lookupProduct } from "../lib/product-catalog.ts";
+import { findProductByGtin, normalizeGtin } from "@lizzo/domain/inventory/gtin";
+import {
+  CatalogRateLimitError,
+  lookupCatalog,
+  lookupProduct,
+} from "@lizzo/api/catalog";
 
 const gtin = "3017620422003";
 const reply = (product, code = gtin) =>
@@ -39,11 +43,16 @@ test("prefere os campos em português e filtra o resultado", async () => {
 });
 
 test("consulta produtos não alimentícios apenas nos catálogos parceiros", async () => {
-  for (const source of ["openproductsfacts", "openbeautyfacts", "openpetfoodfacts"]) {
+  for (const source of [
+    "openproductsfacts",
+    "openbeautyfacts",
+    "openpetfoodfacts",
+  ]) {
     let requests = 0;
     const result = await lookupProduct(gtin, async (url, options) => {
       assert.equal(options.redirect, "manual");
-      if (++requests === 1) return Response.redirect("https://world." + source + ".org/", 302);
+      if (++requests === 1)
+        return Response.redirect("https://world." + source + ".org/", 302);
       assert.equal(new URL(url).hostname, "world." + source + ".org");
       return reply({ product_name: "Exemplo", categories: "A, B" });
     });
@@ -51,8 +60,11 @@ test("consulta produtos não alimentícios apenas nos catálogos parceiros", asy
     assert.equal(result.source, source);
     assert.equal(result.category, "B");
   }
-  await assert.rejects(lookupProduct(gtin, async () =>
-    Response.redirect("https://example.invalid/", 302)));
+  await assert.rejects(
+    lookupProduct(gtin, async () =>
+      Response.redirect("https://example.invalid/", 302),
+    ),
+  );
 });
 
 test("não preenche itens ausentes, divergentes ou indisponíveis", async () => {
@@ -61,8 +73,11 @@ test("não preenche itens ausentes, divergentes ou indisponíveis", async () => 
   assert.equal(await lookupProduct(gtin, async () => reply({})), null);
   await assert.rejects(lookupProduct(gtin, status(429)), CatalogRateLimitError);
   await assert.rejects(lookupProduct(gtin, status(503)));
-  await assert.rejects(lookupProduct(gtin, async () =>
-    reply({ product_name: "Outro" }, "96385074")));
+  await assert.rejects(
+    lookupProduct(gtin, async () =>
+      reply({ product_name: "Outro" }, "96385074"),
+    ),
+  );
 });
 
 test("preserva o resultado em português e evita consultas extras", async () => {

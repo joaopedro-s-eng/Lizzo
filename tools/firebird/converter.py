@@ -1,14 +1,19 @@
 """Processa uma cópia efêmera em um contêiner sem rede nem volumes da loja."""
 import json
+import os
 import shutil
 import sys
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from firebird.driver import Isolation, TraAccessMode, connect, create_database, tpb
+from firebird.driver import Isolation, TraAccessMode, connect, create_database, driver_config, tpb
 
-DB = Path("/tmp/cadastros.fdb")
+if os.environ.get("LIZZO_JOB_DIR"):
+    # Evita a execução de ferramentas do sistema para localizar o cliente nativo.
+    driver_config.fb_client_library.value = "/usr/lib/" + os.uname().machine + "-linux-gnu/libfbclient.so.2"
+
+DB = Path(os.environ.get("LIZZO_JOB_DIR", "/tmp")) / "cadastros.fdb"
 OPTIONS = {"user": "SYSDBA", "charset": "UTF8"}
 FORMAT = "lizzo.cadastros.v1"
 MAX_RECORDS = 10_000
@@ -159,6 +164,8 @@ def as_json(value):
 def main():
     source = sys.stdin.buffer
     options = json.loads(source.readline(16384))
+    if options.get("action") not in ("inspect", "import", "export"):
+        raise InvalidData("Ação de conversão inválida.")
     if options["action"] == "export":
         write_database(json.load(source, parse_float=Decimal))
         return

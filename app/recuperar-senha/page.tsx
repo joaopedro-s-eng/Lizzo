@@ -1,4 +1,4 @@
-import { Recovery } from "../password-recovery";
+import { Recovery } from "@lizzo/web/features/auth/password-recovery";
 export const metadata = {
   title: "Recuperar acesso · Lizzo",
   robots: { index: false, follow: false },

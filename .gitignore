@@ -1,5 +1,5 @@
 # Dependencies
-/node_modules/
+node_modules/
 /.pnp
 .pnp.*
 # Keep authored Yarn tooling if the project adopts Yarn.
@@ -28,6 +28,9 @@ yarn-error.log*
 
 # Local environment and keys
 .env*
+# Protege cópias dos dois arquivos de configuração criadas sem o ponto inicial.
+env.lizzo.local*
+env.email.local*
 .dev.vars*
 *.pem
 
@@ -36,7 +39,12 @@ yarn-error.log*
 /.sites-runtime/
 
 # Workspace scaffolding and publication archives
-/.agents/
+/.agents/*
+!/.agents/skills/
+/.agents/skills/*
+!/.agents/skills/speckit-*/
+/.agents/skills/speckit-*/*
+!/.agents/skills/speckit-*/SKILL.md
 /.codex/
 /outputs/
 /work/
@@ -50,6 +58,10 @@ yarn-error.log*
 /supabase/.branches/
 /supabase/.env*
 /supabase/backups/
+# Reservado para ensaios privados e exportações. Migrações continuam versionadas.
+*.local.sql
+*.private.sql
+*.sql.gz
 *.dump
 *.sqlite*
 *.db
