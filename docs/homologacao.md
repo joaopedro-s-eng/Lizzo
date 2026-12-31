@@ -48,6 +48,8 @@ Use perfis de navegador separados para o administrador, o gestor e o colaborador
 
 ## 3. Verificações automatizadas
 
+Use `npm run test:sql-guide` para validar o [manual SQL](consultas-supabase.md). Essa suíte e `npm run test:netlify` verificam a origem local, o marcador do `pg_virtualenv` e o diretório retornado pelo servidor antes da primeira escrita. A porta escolhida pelo PostgreSQL pode ser 5432 quando estiver livre. Um servidor comum nessa porta não passa pela verificação do diretório temporário.
+
 Execute na raiz do projeto, com as dependências instaladas. Rode os builds em sequência, pois Vinext e Next geram tipos na mesma área de trabalho.
 
 ```bash

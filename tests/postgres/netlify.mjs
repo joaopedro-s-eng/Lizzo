@@ -8,16 +8,15 @@ import { randomUUID } from "node:crypto";
 import { createServer } from "node:net";
 import { setTimeout as pause } from "node:timers/promises";
 import { adminSql } from "../../scripts/admin-sql.mjs";
+import { temporaryDataDirectory } from "./temporary-cluster.mjs";
 
 const env = process.env;
-assert.equal(env.PGHOST, "localhost");
-assert.equal(env.PGDATABASE, "postgres");
-assert(/^\d+$/.test(env.PGPORT) && env.PGPORT !== "5432");
-assert(!env.LIZZO_DATABASE_URL && !env.PGHOSTADDR && !env.PGSERVICE);
+const expectedDirectory = temporaryDataDirectory(env);
 const psql = (...options) =>
   execFileSync("psql", ["-XAtq", "-v", "ON_ERROR_STOP=1", ...options], {
     encoding: "utf8",
   });
+assert.equal(psql("-c", "SHOW data_directory").trim(), expectedDirectory);
 const install = () => psql("-f", "supabase/servidor/01_instalar.sql").trim();
 assert.equal(install(), "12|12|12");
 const applyLocal = (sql) =>

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
+import { temporaryDataDirectory } from "./temporary-cluster.mjs";
 import { createRequire } from "node:module";
 
 const { Client } = createRequire(
@@ -8,21 +9,11 @@ const { Client } = createRequire(
 )("pg");
 const read = (path) => readFileSync(path, "utf8");
 const directory = "supabase/servidor";
-const { PGHOST, PGPORT, PGDATABASE, PG_CLUSTER_CONF_ROOT: conf } = process.env;
-assert.equal(PGHOST, "localhost");
-assert.equal(PGDATABASE, "postgres");
-assert.match(PGPORT || "", /^\d+$/);
-assert.notEqual(PGPORT, "5432");
-assert.match(conf || "", /\/pg_virtualenv\.[^/]+\/postgresql$/);
-assert(
-  !process.env.LIZZO_DATABASE_URL &&
-    !process.env.PGHOSTADDR &&
-    !process.env.PGSERVICE,
-);
+const expectedDirectory = temporaryDataDirectory(process.env);
 
 const db = new Client({
   host: "127.0.0.1",
-  port: Number(PGPORT),
+  port: Number(process.env.PGPORT),
   database: "postgres",
   ssl: false,
 });
@@ -31,7 +22,7 @@ async function prepare() {
   const {
     rows: [config],
   } = await db.query("SHOW data_directory");
-  assert.equal(config.data_directory, join(dirname(conf), "data/16/regress"));
+  assert.equal(config.data_directory, expectedDirectory);
   const files = readdirSync(directory)
     .filter((name) => /^0[1-9]_.*\.sql$/.test(name))
     .sort();
