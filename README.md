@@ -9,8 +9,8 @@
 
 <p align="center">
   <a href="#demonstração-local"><img alt="Ambiente em homologação" src="https://img.shields.io/badge/status-homologa%C3%A7%C3%A3o-008561?style=flat"></a>
-  <a href="package.json"><img alt="Versão do pacote na main" src="https://img.shields.io/github/package-json/v/joaopedro-s-eng/Sistema-gerenciamento-financeiro/main?label=vers%C3%A3o&amp;color=008561"></a>
-  <a href="https://github.com/joaopedro-s-eng/Sistema-gerenciamento-financeiro/issues"><img alt="Issues abertas" src="https://img.shields.io/github/issues-raw/joaopedro-s-eng/Sistema-gerenciamento-financeiro?label=issues&amp;color=008561"></a>
+  <a href="package.json"><img alt="Versão do pacote na main" src="https://img.shields.io/github/package-json/v/joaopedro-s-eng/Lizzo/main?label=vers%C3%A3o&amp;color=008561"></a>
+  <a href="https://github.com/joaopedro-s-eng/Lizzo/issues"><img alt="Issues abertas" src="https://img.shields.io/github/issues-raw/joaopedro-s-eng/Lizzo?label=issues&amp;color=008561"></a>
 </p>
 
 <p align="center">
@@ -70,8 +70,8 @@ As capturas mostram uma instalação local com empresas fictícias. Selecione um
 Use **Git, Node.js 24 e npm**. O modo local funciona sem credenciais da Netlify ou do Supabase.
 
 ```bash
-git clone https://github.com/joaopedro-s-eng/Sistema-gerenciamento-financeiro.git
-cd Sistema-gerenciamento-financeiro
+git clone https://github.com/joaopedro-s-eng/Lizzo.git
+cd Lizzo
 npm run homologar
 ```
 
@@ -183,7 +183,7 @@ Os colaboradores do Lizzo definem as regras do negócio, desenham os fluxos, des
 
 ## Suporte e contribuições
 
-Para pedir ajuda dentro do Lizzo, o dono da empresa pode abrir **Atendimento** sem liberar a operação da loja. Para relatar um problema no código, abra uma [issue](https://github.com/joaopedro-s-eng/Sistema-gerenciamento-financeiro/issues) com o ambiente, o perfil, os passos para reproduzir e o resultado esperado. Use exemplos fictícios e remova credenciais e dados pessoais das capturas.
+Para pedir ajuda dentro do Lizzo, o dono da empresa pode abrir **Atendimento** sem liberar a operação da loja. Para relatar um problema no código, abra uma [issue](https://github.com/joaopedro-s-eng/Lizzo/issues) com o ambiente, o perfil, os passos para reproduzir e o resultado esperado. Use exemplos fictícios e remova credenciais e dados pessoais das capturas.
 
 Siga o [guia de contribuição](CONTRIBUTING.md). Para entregas amplas, prefira uma branch a partir da `main` e um pull request em rascunho. Atualize os testes e a documentação do fluxo. Ao alterar permissões, inclua um teste que comprove o bloqueio de acesso por outra empresa.
 

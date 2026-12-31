@@ -76,7 +76,7 @@ O diagnóstico reconhece 13 tabelas após a etapa 05 e avisa se a etapa 07 estiv
 
 ## 4. Conecte a Netlify ao GitHub
 
-1. Na [Netlify](https://app.netlify.com/), use **Add new project → Import an existing project → GitHub**. Autorize somente o repositório [Sistema-gerenciamento-financeiro](https://github.com/joaopedro-s-eng/Sistema-gerenciamento-financeiro). Se já estiver conectado, abra a configuração existente.
+1. Na [Netlify](https://app.netlify.com/), use **Add new project → Import an existing project → GitHub**. Autorize somente o repositório [Lizzo](https://github.com/joaopedro-s-eng/Lizzo). Se já estiver conectado, abra a configuração existente.
 2. Use um site exclusivo para homologação. Escolha `main` para atualizar a cada alteração aprovada nessa branch. A raiz do repositório é o diretório base. O arquivo de configuração define Node 24, comando `npm run build:netlify` e diretório de publicação `.next`. Mantenha a integração automática de Next.js da Netlify.
 3. Em **Environment variables**, adicione `LIZZO_DATABASE_URL` e cole somente a URI, sem o nome da variável. Marque como segredo. Inclua o escopo **Functions** e limite o valor ao contexto **Production** deste site de homologação. Aqui “Production” é o nome da publicação principal na Netlify. Não dê a previews de pull requests acesso ao banco compartilhado. Se seu plano não separar contextos, desative os previews com código não revisado e use projetos independentes.
 4. Configure também o [envio de recuperação por e-mail](../../docs/recuperacao.md) e, para ativar **Continuar com Google**, siga o [guia do Google](../../docs/google.md). Inicie o deploy e confira o resultado em **Deploys**. Alterações de ambiente só entram na próxima publicação.

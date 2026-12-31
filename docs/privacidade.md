@@ -55,3 +55,22 @@ Receber por canal divulgado, registrar protocolo, verificar identidade de modo p
 ### Resposta prevista para incidentes
 
 Conter o acesso, invalidar credenciais afetadas, preservar evidências com acesso restrito e identificar dados, pessoas e empresas alcançadas. Se a Lizzo estiver atuando como operadora, informar prontamente o controlador e colaborar na apuração. O controlador deve avaliar o risco e seguir os critérios, prazos e procedimentos da [ANPD para comunicação de incidentes](https://www.gov.br/anpd/pt-br/canais_atendimento/agente-de-tratamento/comunicado-de-incidente-de-seguranca-cis). Documentar a avaliação, as comunicações cabíveis e as medidas corretivas. Ensaiar esse procedimento antes do piloto.
+
+## 5. Conferência de credenciais antes da publicação
+
+Faça a revisão na raiz do projeto. Mantenha os arquivos locais de ambiente fora do Git e dê a cada colaborador acesso individual. Ao compartilhar um exemplo, use valores fictícios. Overrides locais do Git não acompanham um clone novo.
+
+1. Confira `git status --short`, depois `git diff --cached --name-only` e `git diff --cached --check`. Inspecione o conteúdo em um terminal privado. O [arquivo de exclusões](../.gitignore) não protege um arquivo que já foi rastreado ou adicionado com força.
+2. Se precisar salvar um ensaio privado de SQL, use uma pasta protegida fora do projeto. Os sufixos `.local.sql` e `.private.sql` são proteções adicionais. Revise manualmente migrações e pacotes exportados antes de compartilhar.
+3. Com o [Gitleaks](https://github.com/gitleaks/gitleaks) instalado, confira os arquivos preparados e o histórico disponível. Envie para revisão apenas o caminho, a regra e a localização. Não compartilhe o relatório bruto.
+
+```bash
+gitleaks git --staged --redact=100 --ignore-gitleaks-allow .
+gitleaks git --redact=100 --ignore-gitleaks-allow --log-opts="--all --reflog --full-history -m" .
+```
+
+A primeira verificação cobre as alterações preparadas. A segunda depende dos commits disponíveis no clone. Confira também arquivos ignorados, imagens, arquivos compactados, artefatos de build e logs dos serviços. O fato de um scanner não emitir alertas não garante ausência de segredos.
+
+**Saídas privadas.** Os comandos `supabase:admin` e `supabase:fundador` geram SQL com dados de cadastro e verificadores de senha. O instalador de senha do servidor altera a credencial e exibe o valor gerado. Evite compartilhar o terminal, o histórico do SQL Editor ou capturas dessas operações. Mantenha a URL do banco, chaves de integração e segredos de assinatura somente no servidor.
+
+**Se houver exposição.** Invalide a credencial no provedor, atualize os ambientes autorizados e confira a integração. Para a senha da aplicação, use o fluxo de recuperação da conta. Revise sessões e registros de acesso. Se um segredo entrou no Git, remover a linha atual é insuficiente. Avalie a limpeza do histórico com a equipe depois de revogar o valor exposto.
